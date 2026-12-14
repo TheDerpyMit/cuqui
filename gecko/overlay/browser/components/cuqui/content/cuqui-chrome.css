@@ -734,12 +734,23 @@ findbar {
   outline: 2px solid var(--cuqui-accent);
 }
 
-@media (-moz-windows-mica) and (forced-colors: none) {
-  #main-window[cuqui-frost]:not([inFullscreen], [inDOMFullscreen]) {
-    background: color-mix(in srgb, var(--cuqui-canvas) 58%, transparent) !important;
-  }
-  #main-window[cuqui-frost]:not([inFullscreen], [inDOMFullscreen]) > body {
+@media (-moz-platform: windows) and (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+  #main-window[cuqui-dwm]:is([data-cuqui-backdrop="clear"], [data-cuqui-backdrop="frost"]):not([inFullscreen], [inDOMFullscreen]) {
+    --toolbox-background-color: transparent;
+    --toolbox-background-color-inactive: transparent;
+    --toolbar-background-color: transparent;
+    --cuqui-toolbox-bg: color-mix(in srgb, var(--cuqui-canvas) 22%, transparent);
     background: transparent !important;
+    & > body, & #navigator-toolbox, & #browser, & #tabbrowser-tabbox {
+      background: transparent !important;
+    }
+    &[data-cuqui-backdrop="clear"] {
+      --cuqui-toolbox-bg: transparent;
+      & :is(#nav-bar, #sidebar-container, #sidebar-box) {
+        background: transparent !important;
+        backdrop-filter: none !important;
+      }
+    }
   }
 }
 
@@ -753,4 +764,32 @@ findbar {
   border-radius: 13px !important;
   overflow: clip !important;
   background-color: var(--cuqui-canvas);
+}
+
+.cuqui-snap {
+  position: fixed;
+  z-index: 2147483646;
+  border: 2px dashed var(--cuqui-accent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--cuqui-canvas) 84%, transparent);
+  color: var(--cuqui-ink);
+  display: grid;
+  place-items: center;
+  font: 600 13px system-ui;
+}
+.cuqui-snap[active] {
+  background: color-mix(in srgb, var(--cuqui-accent) 36%, var(--cuqui-canvas));
+  border-style: solid;
+}
+
+:root[cuqui-stacked]:not([inDOMFullscreen]) #tabbrowser-tabpanels[splitview] {
+  flex-direction: column !important;
+  gap: 6px;
+  & > .split-view-panel-active {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+  }
+  & > .split-view-splitter { display: none !important; }
 }

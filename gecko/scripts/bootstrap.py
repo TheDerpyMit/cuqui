@@ -234,6 +234,24 @@ def apply_illustration_overrides(src_dir: Path) -> None:
         f"chrome://global/skin/illustrations/{name}.svg": default_dog
         for name in ("kit-happy", "kit-concerned")
     }
+    overrides[Path("browser/components/privatebrowsing/content/aboutPrivateBrowsing.html")] = {
+        "chrome://browser/skin/privatebrowsing/favicon.svg": "chrome://branding/content/icon64.png",
+    }
+    overrides[Path("browser/themes/shared/privatebrowsing/aboutPrivateBrowsing.css")] = {
+        "chrome://browser/skin/privatebrowsing/pbm-logo.svg": "chrome://branding/content/about-logo-private.png",
+    }
+    private_icon = "chrome://branding/content/about-logo-private.png"
+    overrides[Path("browser/components/privatebrowsing/content/private-browsing-mask-intro.css")] = {
+        "chrome://browser/skin/privatebrowsing/kit-pbw.svg": private_icon,
+        "chrome://browser/skin/privatebrowsing/pbm-logo.svg": private_icon,
+    }
+    overrides[Path("browser/themes/shared/browser-shared.css")] = {
+        "chrome://browser/skin/privatebrowsing/pbm-logo.svg": "chrome://branding/content/icon64.png",
+    }
+    overrides[Path("browser/locales/en-US/browser/browser.ftl")] = {
+        "{ -brand-full-name } Private Browsing": "Cuqui Browser Private Browsing",
+        "{ -brand-shortcut-name } Private Browsing": "Cuqui Browser Private Browsing",
+    }
     for relative_path, replacements in overrides.items():
         path = src_dir / relative_path
         original = path.read_text(encoding="utf-8")

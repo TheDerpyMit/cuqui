@@ -74,7 +74,8 @@ function getAppearanceFromPrefs() {
     shader: VALID_SHADERS.has(shader) ? shader : "calm-mesh",
     layout: VALID_LAYOUTS.has(layout) ? layout : "compact-top-bar",
     showSpaces: Services.prefs.getBoolPref("cuqui.showSpaces", true),
-    frost: Services.prefs.getIntPref("widget.windows.mica.toplevel-backdrop", 0) === 2,
+    backdrop: Services.prefs.getStringPref("cuqui.backdrop",
+      Services.prefs.getIntPref("widget.windows.mica.toplevel-backdrop", 0) === 2 ? "frost" : "solid"),
     windows: Services.appinfo.OS === "WINNT",
     shaderPaused: Services.prefs.getBoolPref("cuqui.shaderPaused", false),
     onboardingCompleted: Services.prefs.getBoolPref(
@@ -111,8 +112,8 @@ function normalizeShortcuts(input) {
       n += 1;
     }
     used.add(id);
-    shortcuts.push({ id, label, url });
-    if (shortcuts.length >= 8) {
+    shortcuts.push({ id, label, url, icon: String(raw.icon || "").slice(0, 12) });
+    if (shortcuts.length >= 16) {
       break;
     }
   }
@@ -196,6 +197,8 @@ function syncToolbarButtons(win) {
   if (splitBtn) {
     const isSplit = Boolean(win.gBrowser?.selectedTab?.splitview);
     splitBtn.toggleAttribute("checked", isSplit);
+    doc.documentElement.toggleAttribute("cuqui-stacked",
+      Boolean(win.gBrowser?.selectedTab?.splitview?.hasAttribute("cuqui-stacked")));
   }
 }
 
@@ -205,11 +208,14 @@ function applyAppearanceToWindow(win) {
   }
   const doc = win.document;
   const root = doc.documentElement;
-  const { theme, glass, layout, showSpaces, frost } = getAppearanceFromPrefs();
+  const { theme, glass, layout, showSpaces, backdrop } = getAppearanceFromPrefs();
   const isLight = LIGHT_THEMES.has(theme);
 
   root.toggleAttribute("cuqui-hide-spaces", !showSpaces);
-  root.toggleAttribute("cuqui-frost", frost);
+  if (root.dataset.cuquiBackdrop !== backdrop) {
+    root.dataset.cuquiBackdrop = backdrop;
+    CuquiNative.applyBackdrop(win, backdrop);
+  }
   root.dataset.cuquiTheme = theme;
   root.dataset.cuquiGlass = glass;
   root.dataset.cuquiLayout = layout;
@@ -369,13 +375,10 @@ function attachWebUIBridge(doc) {
       if (typeof patch.showSpaces === "boolean") {
         Services.prefs.setBoolPref("cuqui.showSpaces", patch.showSpaces);
       }
-      if (typeof patch.frost === "boolean" && Services.appinfo.OS === "WINNT") {
-        const backdrop = "widget.windows.mica.toplevel-backdrop";
-        if (patch.frost) {
-          Services.prefs.setIntPref(backdrop, 2);
-        } else {
-          Services.prefs.clearUserPref(backdrop);
-        }
+      if (["solid", "frost", "clear"].includes(patch.backdrop) && Services.appinfo.OS === "WINNT") {
+        Services.prefs.setStringPref("cuqui.backdrop", patch.backdrop);
+        Services.prefs.setBoolPref("widget.windows.mica", patch.backdrop !== "clear");
+        Services.prefs.setIntPref("widget.windows.mica.toplevel-backdrop", patch.backdrop === "frost" ? 2 : 0);
       }
       if (typeof patch.shaderPaused === "boolean") {
         Services.prefs.setBoolPref("cuqui.shaderPaused", patch.shaderPaused);
@@ -425,6 +428,16 @@ function attachWebUIBridge(doc) {
         }
       }
       broadcastState();
+    },
+
+    getStartOptions() {
+      return Services.prefs.getStringPref("cuqui.startOptions", "{}");
+    },
+
+    setStartOptions(json) {
+      if (typeof json === "string" && json.length < 2048) {
+        Services.prefs.setStringPref("cuqui.startOptions", json);
+      }
     },
 
     setShortcuts(shortcuts) {
@@ -622,45 +635,92 @@ function injectToolbarControls(win) {
     syncToolbarButtons(win);
   });
 
+  const targets = [];
+  let dragged;
+  let partner;
+  function clearTargets() {
+    for (const box of targets) box.remove();
+    targets.length = 0;
+    splitBtn.removeAttribute("drop-target");
+    dragged = partner = null;
+  }
+
   function splitDrop(event) {
-    const transfer = event.dataTransfer;
-    const type = "application/x-moz-tabbrowser-tab";
-    if (!event.isTrusted || transfer.mozItemCount !== 1 ||
-        !transfer.mozTypesAt(0).contains(type)) {
-      return;
-    }
-    const tab = transfer.mozGetDataAt(type, 0);
-    const current = win.gBrowser.selectedTab;
-    if (tab?.ownerGlobal !== win || tab.localName !== "tab" || !current) {
-      return;
-    }
-    const eligible = candidate =>
-      !candidate.pinned && !candidate.closing && !candidate.hidden &&
-      !candidate.splitview && candidate.dataset.cuquiSpace === current.dataset.cuquiSpace;
-    if (!eligible(current) || !eligible(tab)) {
-      return;
-    }
-    // Gecko may select the dragged tab on pointer-down.
-    let partner = tab;
-    if (current === tab) {
-      partner = win.gBrowser.visibleTabs
-        .filter(candidate => candidate !== tab && eligible(candidate))
-        .sort((a, b) => b.lastAccessed - a.lastAccessed)[0];
-      if (!partner) {
-        return;
-      }
-    }
+    if (!event.isTrusted || !dragged || !partner) return;
     event.preventDefault();
     event.stopPropagation();
-    transfer.dropEffect = "move";
-    if (event.type === "drop") {
-      splitBtn.removeAttribute("drop-target");
-      CuquiSpaces.toggleSplitView(win, partner);
-      syncToolbarButtons(win);
-    } else {
-      splitBtn.setAttribute("drop-target", "true");
+    event.dataTransfer.dropEffect = "move";
+    const target = event.currentTarget;
+    if (event.type !== "drop") {
+      target.setAttribute(target === splitBtn ? "drop-target" : "active", "true");
+      return;
+    }
+    const tab = dragged;
+    const base = partner;
+    clearTargets();
+    if (![tab, base].every(eligibleTab)) return;
+    win.gBrowser.selectedTab = base;
+    CuquiSpaces.toggleSplitView(win, tab, target.dataset.edge || "right");
+    syncToolbarButtons(win);
+  }
+
+  function eligibleTab(tab) {
+    return tab?.ownerGlobal === win && tab.localName === "tab" && tab.isConnected &&
+      !tab.pinned && !tab.closing && !tab.hidden && !tab.splitview &&
+      tab.dataset.cuquiSpace === CuquiSpaces.getActiveSpace(win);
+  }
+
+  function showTargets(event) {
+    if (dragged) return;
+    const transfer = event.dataTransfer;
+    const type = "application/x-moz-tabbrowser-tab";
+    if (!event.isTrusted || transfer?.mozItemCount !== 1 ||
+        !transfer.mozTypesAt(0).contains(type)) return;
+    const tab = transfer.mozGetDataAt(type, 0);
+    if (!eligibleTab(tab)) return;
+    const current = win.gBrowser.selectedTab;
+    const base = current !== tab ? current : win.gBrowser.visibleTabs
+      .filter(candidate => candidate !== tab && eligibleTab(candidate))
+      .sort((a, b) => b.lastAccessed - a.lastAccessed)[0];
+    if (!eligibleTab(base)) return;
+    dragged = tab;
+    partner = base;
+    const rect = doc.getElementById("tabbrowser-tabpanels").getBoundingClientRect();
+    const width = Math.min(104, rect.width / 4);
+    for (const edge of ["left", "right", "bottom"]) {
+      const box = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
+      box.className = "cuqui-snap";
+      box.dataset.edge = edge;
+      box.textContent = "Split " + edge;
+      const bottom = edge === "bottom";
+      const x = bottom ? rect.left + rect.width * 0.3 :
+        edge === "left" ? rect.left + 10 : rect.right - width - 10;
+      Object.assign(box.style, {
+        left: x + "px", top: (bottom ? rect.bottom - 78 : rect.top + rect.height * 0.2) + "px",
+        width: (bottom ? rect.width * 0.4 : width) + "px",
+        height: (bottom ? 68 : rect.height * 0.6) + "px",
+      });
+      box.addEventListener("dragover", splitDrop);
+      box.addEventListener("drop", splitDrop);
+      box.addEventListener("dragleave", () => box.removeAttribute("active"));
+      doc.documentElement.appendChild(box);
+      targets.push(box);
     }
   }
+  win.addEventListener("dragover", showTargets, true);
+  win.addEventListener("dragend", clearTargets, true);
+  function finishDrop(event) {
+    if (!targets.includes(event.target) && !splitBtn.contains(event.target)) clearTargets();
+  }
+  win.addEventListener("drop", finishDrop, true);
+  win.addEventListener("blur", clearTargets);
+  win.__cuquiRemoveSnap = () => {
+    clearTargets();
+    win.removeEventListener("dragover", showTargets, true);
+    win.removeEventListener("dragend", clearTargets, true);
+    win.removeEventListener("drop", finishDrop, true);
+    win.removeEventListener("blur", clearTargets);
+  };
   splitBtn.addEventListener("dragover", splitDrop);
   splitBtn.addEventListener("drop", splitDrop);
   splitBtn.addEventListener("dragleave", () => splitBtn.removeAttribute("drop-target"));
@@ -1143,6 +1203,7 @@ export const CuquiChrome = {
   },
 
   uninit(win) {
+    win.__cuquiRemoveSnap?.();
     const timerId = windowTimers.get(win);
     if (timerId) {
       clearInterval(timerId);

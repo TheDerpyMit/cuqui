@@ -10,7 +10,7 @@ export interface CuquiGeckoState {
   shader: ShaderMood;
   layout: ChromeLayout;
   showSpaces: boolean;
-  frost: boolean;
+  backdrop: 'solid' | 'frost' | 'clear';
   windows: boolean;
   shaderPaused: boolean;
   activeSpace: SpaceKey;
@@ -29,7 +29,7 @@ export interface AppearancePatch {
   shader?: ShaderMood;
   layout?: ChromeLayout;
   showSpaces?: boolean;
-  frost?: boolean;
+  backdrop?: CuquiGeckoState['backdrop'];
   shaderPaused?: boolean;
   onboardingCompleted?: boolean;
 }
@@ -42,6 +42,8 @@ export interface CuquiGeckoBridge {
   sleepBackgroundTabsNow: () => number;
   switchSpace: (space: SpaceKey) => void;
   setSpaces: (spaces: CuquiSpace[]) => void;
+  getStartOptions: () => string;
+  setStartOptions: (json: string) => void;
   setShortcuts: (shortcuts: QuickShortcut[]) => void;
   navigate: (input: string) => void;
   completeOnboarding: () => void;
@@ -60,7 +62,7 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   shader: 'calm-mesh',
   layout: 'compact-top-bar',
   showSpaces: true,
-  frost: false,
+  backdrop: 'solid',
   windows: false,
   shaderPaused: false,
   activeSpace: 'personal',

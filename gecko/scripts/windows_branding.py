@@ -1,7 +1,9 @@
 """Apply Cuqui resources to the Windows launcher shipped by Gecko artifact builds."""
 
 import ctypes as ct
+import os
 import shutil
+import subprocess
 import struct
 import tempfile
 import zipfile
@@ -142,6 +144,31 @@ def brand_launcher(exe, icon):
         free(module)
 
 
+def build_private_launcher(folder, icon):
+    """Build Gecko's private launcher with the actual packaged executable name."""
+    installer = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer"
+    location = subprocess.check_output([
+        str(installer / "vswhere.exe"), "-latest", "-products", "*",
+        "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+        "-property", "installationPath",
+    ], text=True).strip()
+    vcvars = Path(location) / "VC/Auxiliary/Build/vcvars64.bat"
+    source = icon.parents[2] / "app/pbproxy/pbproxy.cpp"
+    shutil.copyfile(icon, folder / "cuqui.ico")
+    shutil.copyfile(source, folder / "pbproxy.cpp")
+    (folder / "app.h").write_text('#define MOZ_APP_NAME L"cuqui"\n')
+    (folder / "private.rc").write_text('1 ICON "cuqui.ico"\n')
+    (folder / "build.cmd").write_text(
+        f'@call "{vcvars}" || exit /b 1\n'
+        'rc /nologo private.rc || exit /b 1\n'
+        'cl /nologo /O2 /EHsc /MT /std:c++17 /DUNICODE /D_UNICODE /FIapp.h '
+        'pbproxy.cpp private.res shlwapi.lib user32.lib /Fe:private_browsing.exe '
+        '/link /SUBSYSTEM:WINDOWS\n'
+    )
+    subprocess.run(["cmd.exe", "/d", "/c", "build.cmd"], cwd=folder, check=True)
+    return folder / "private_browsing.exe"
+
+
 def brand_package(package: Path, icon: Path):
     with tempfile.TemporaryDirectory(dir=package.parent) as temporary:
         exe = Path(temporary) / "cuqui.exe"
@@ -162,6 +189,10 @@ def brand_package(package: Path, icon: Path):
             with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=2) as dest:
                 for entry in source.infolist():
                     path = entry.filename
+                    if path == prefix + "private_browsing.exe":
+                        private = build_private_launcher(Path(temporary), icon)
+                        dest.write(private, "cuqui/private_browsing.exe")
+                        continue
                     if path == launcher:
                         dest.write(exe, "cuqui/cuqui.exe")
                         continue

@@ -25,7 +25,7 @@ interface ThemeStudioProps {
   onReplayOnboarding: () => void;
   geckoMode?: boolean;
   showSpaces?: boolean;
-  frost?: boolean;
+  backdrop?: AppearancePatch['backdrop'];
   windows?: boolean;
   onAppearance?: (patch: AppearancePatch) => void;
   nativeRustLoaded?: boolean;
@@ -55,7 +55,7 @@ export function ThemeStudio({
   onSelectLayout,
   onToggleShaderPause,
   onReplayOnboarding,
-  showSpaces, frost, windows, onAppearance,
+  showSpaces, backdrop, windows, onAppearance,
   nativeRustLoaded = false,
   rustVersion = 'cuqui-core 0.1.0',
   idleSleepMs = 300_000,
@@ -101,9 +101,14 @@ export function ThemeStudio({
             onChange={e => onAppearance({ showSpaces: e.target.checked })} />
         </label>}
         {windows && onAppearance && <label>
-          <span>Frosted window<small>Uses Windows transparency effects where available.</small></span>
-          <input type="checkbox" role="switch" checked={frost}
-            onChange={e => onAppearance({ frost: e.target.checked })} />
+          <span>Window theme<small>Requires Windows transparency effects.</small></span>
+          <select value={backdrop} onChange={e => onAppearance({
+            backdrop: e.target.value as AppearancePatch['backdrop'],
+          })}>
+            <option value="solid">Solid</option>
+            <option value="frost">Frosted glass</option>
+            <option value="clear">Pure transparency</option>
+          </select>
         </label>}
         <label>Glass finish
           <select value={glass} onChange={e => onSelectGlass(e.target.value as GlassDensity)}>

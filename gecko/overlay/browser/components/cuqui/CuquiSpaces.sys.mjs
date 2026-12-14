@@ -256,7 +256,7 @@ export const CuquiSpaces = {
     return group;
   },
 
-  toggleSplitView(win, droppedTab = null) {
+  toggleSplitView(win, droppedTab = null, edge = "right") {
     const gBrowser = win?.gBrowser;
     if (!gBrowser) {
       return { active: false };
@@ -292,10 +292,13 @@ export const CuquiSpaces = {
       partner.dataset.cuquiSpace = activeSpace;
     }
 
-    const splitview = gBrowser.addTabSplitView([primary, partner], {
+    const tabs = edge === "left" ? [partner, primary] : [primary, partner];
+    const splitview = gBrowser.addTabSplitView(tabs, {
       insertBefore: primary,
     });
     if (splitview) {
+      splitview.toggleAttribute("cuqui-stacked", edge === "bottom");
+      win.document.documentElement.toggleAttribute("cuqui-stacked", edge === "bottom");
       for (const t of splitview.tabs || []) {
         t.dataset.cuquiSpace = activeSpace;
       }

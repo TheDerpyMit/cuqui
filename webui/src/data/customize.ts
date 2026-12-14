@@ -7,10 +7,11 @@ export interface QuickShortcut {
   id: string;
   label: string;
   url: string;
+  icon?: string;
 }
 
 export const MAX_SPACES = 6;
-export const MAX_SHORTCUTS = 8;
+export const MAX_SHORTCUTS = 16;
 
 export const DEFAULT_SPACES: CuquiSpace[] = [
   { id: 'personal', label: 'Personal' },
@@ -75,7 +76,7 @@ export function normalizeShortcuts(input: unknown): QuickShortcut[] {
     const label = String(item.label ?? '').trim().slice(0, 28) || url;
     if (!url || !label) continue;
     const id = uniqueId(slugifySpace(String(item.id ?? ''), slugifySpace(label, 'shortcut')), used);
-    shortcuts.push({ id, label, url });
+    shortcuts.push({ id, label, url, icon: String(item.icon ?? '').slice(0, 12) });
     if (shortcuts.length >= MAX_SHORTCUTS) break;
   }
   return shortcuts;

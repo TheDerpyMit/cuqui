@@ -41,6 +41,27 @@ function findLibraryPath() {
 }
 
 class CuquiNativeBridge {
+  applyBackdrop(win, mode) {
+    if (AppConstants.platform !== "win") return;
+    const root = win.document.documentElement;
+    let library;
+    try {
+      const handle = Number(win.docShell.treeOwner.nsIBaseWindow.nativeHandle);
+      library = ctypes.open("dwmapi.dll");
+      const setAttribute = library.declare("DwmSetWindowAttribute", ctypes.winapi_abi,
+        ctypes.int32_t, ctypes.uintptr_t, ctypes.uint32_t, ctypes.int32_t.ptr, ctypes.uint32_t);
+      // DWMWA_SYSTEMBACKDROP_TYPE: acrylic, none, or system default.
+      const value = ctypes.int32_t(mode === "frost" ? 3 : mode === "clear" ? 1 : 0);
+      const status = setAttribute(handle, 38, value.address(), ctypes.int32_t.size);
+      root.toggleAttribute("cuqui-dwm", status === 0);
+    } catch (err) {
+      root.removeAttribute("cuqui-dwm");
+      console.warn("Cuqui window backdrop unavailable", err);
+    } finally {
+      library?.close();
+    }
+  }
+
   #lib = null;
   #fns = null;
   #loaded = false;

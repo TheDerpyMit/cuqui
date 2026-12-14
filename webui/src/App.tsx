@@ -293,7 +293,7 @@ export function App() {
             {geckoPage === 'theme' && (
               <ThemeStudio
                 showSpaces={geckoState.showSpaces}
-                frost={geckoState.frost}
+                backdrop={geckoState.backdrop}
                 windows={geckoState.windows}
                 onAppearance={pushAppearance}
                 themeId={themeId}

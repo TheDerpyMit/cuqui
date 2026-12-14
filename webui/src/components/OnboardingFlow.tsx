@@ -166,7 +166,7 @@ export function OnboardingFlow({
               >
                 Welcome to
                 <br />
-                cuqui browser
+                <em style={{ color: '#ee883c' }}>Cuqui</em> browser
               </h1>
 
               <button
