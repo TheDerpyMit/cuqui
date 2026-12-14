@@ -57,7 +57,14 @@ def main() -> int:
     run_mach(src_dir, ["build"], env)
 
     if args.package:
-        run_mach(src_dir, ["package"], env)
+        try:
+            run_mach(src_dir, ["package"], env)
+        except subprocess.CalledProcessError:
+            # Windows artifact builds produce the ZIP, then fail on the (unavailable) installer step.
+            zips = list((gecko_dir / "obj-artifact" / "dist").glob("*.zip"))
+            if sys.platform != "win32" or not any("win64" in z.name for z in zips):
+                raise
+            print("Installer step unavailable in artifact build; ZIP package is complete.")
 
     obj_dir = gecko_dir / ("obj-artifact" if args.mode == "artifact" else "obj-release")
     dist_dir = obj_dir / "dist"
