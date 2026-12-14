@@ -1,41 +1,87 @@
-# Cuqui Browser
+<p align="center">
+  <img src="./cuqui-icon.png" width="156" alt="Cuqui curled up asleep around the globe">
+</p>
 
-> **Cozy Glassmorphic Atlas** — A fast, de-Mozilla'd **Firefox / Gecko (C++ + Rust)** browser fork with frosted glass chrome, living Paper Shaders, Spaces, native Firefox Add-ons support, and a calm distraction-free reader.
+<h1 align="center">Cuqui Browser</h1>
 
-## Quickstart
+<p align="center">
+  <em>A quieter place for your tabs.</em>
+</p>
 
-### 1. Check Environment Readiness
+<p align="center">
+  <a href="https://github.com/TheDerpyMit/cuqui/releases"><strong>Download the alpha</strong></a>
+  &nbsp; · &nbsp;
+  <a href="https://github.com/TheDerpyMit/cuqui/actions/workflows/build-gecko.yml">Browse builds</a>
+  &nbsp; · &nbsp;
+  <a href="https://github.com/TheDerpyMit/cuqui/issues/new">Report a bug</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/TheDerpyMit/cuqui/actions/workflows/build-gecko.yml"><img src="https://github.com/TheDerpyMit/cuqui/actions/workflows/build-gecko.yml/badge.svg?branch=main" alt="Desktop build status"></a>
+</p>
+
+Cuqui is a desktop browser built on Firefox’s Gecko engine. Keep school, work, and weekend tabs in separate Spaces, open two pages side by side, and bring your favorite Firefox extensions along.
+
+## Make it yours
+
+| Feature | What you can do |
+| :--- | :--- |
+| **Start page** | Pin your favorite sites, drag tiles into place, and choose what appears around the search bar. |
+| **Spaces** | Switch between sets of tabs and pick up where you left off in each one. |
+| **Split view** | Keep a reference open beside your notes without juggling windows. |
+| **Appearance** | Choose a tab layout and theme, or try frosted window frames on Windows. |
+
+## Try Cuqui
+
+Open [Releases](https://github.com/TheDerpyMit/cuqui/releases) and expand **Assets** to find the latest alpha for your platform. On Windows, extract the entire ZIP before launching Cuqui.
+
+For a more recent build, open a successful [desktop workflow run](https://github.com/TheDerpyMit/cuqui/actions/workflows/build-gecko.yml) and scroll to **Artifacts**. Builds target Windows, macOS, and Linux.
+
+> [!NOTE]
+> Cuqui is in alpha. If something breaks, please include your operating system, build version, and steps to reproduce it in your [bug report](https://github.com/TheDerpyMit/cuqui/issues/new).
+
+## Build from source
+
+Run these commands from the repository root. The artifact build uses precompiled Gecko binaries for the [pinned Firefox version](./gecko/VERSION) and builds Cuqui’s Rust components and web UI locally.
+
 ```bash
 python3 gecko/scripts/check_env.py
-```
-
-### 2. Build & Package the Native Gecko Browser (Fast Artifact Build)
-Fetches pinned Firefox 162.0 (`gecko/VERSION`), builds `crates/cuqui-ffi` + `webui/`, overlays Cuqui branding/chrome/Spaces/Necko Rust adblocker, pulls Mozilla's precompiled Gecko engine binaries, and compiles & packages Cuqui Browser:
-```bash
+python3 -m pip install Pillow
 python3 gecko/scripts/build.py --mode artifact --package
 ```
-To verify the compiled browser end-to-end (native Rust `js-ctypes` loading, live Necko adblocking, Cuqui WebUI, Space switching, and idle tab discarding):
-```bash
-python3 gecko/scripts/smoke_test.py
-```
 
-### 3. Full C++ + Rust ThinLTO Release Build (16+ Cores / Codespaces)
-Open in a **16-core GitHub Codespace** (`.devcontainer/devcontainer.json` included) or local workstation (16+ GB RAM, ~45 GB free disk):
+Find the package in `gecko/obj-artifact/dist/`. Run `python3 gecko/scripts/smoke_test.py` to check the packaged browser.
+
+<details>
+<summary><strong>Compile Gecko from source</strong></summary>
+
+For engine changes, use the [development container](./.devcontainer/devcontainer.json) or a workstation with at least 16 GB of RAM and roughly 45 GB of free disk space.
+
 ```bash
 python3 gecko/scripts/build.py --mode release --package
 ```
 
-### 4. Standalone UI & Rust Tests
-```bash
-# Rust workspace tests (cuqui-core, cuqui-adblock, cuqui-ffi)
-cargo test --workspace
+The release package lands in `gecko/obj-release/dist/`.
 
-# WebUI prototype standalone dev server
-cd webui && npm install && npm run dev
+</details>
+
+<details>
+<summary><strong>Test Rust or preview the web UI</strong></summary>
+
+Run the Rust workspace tests with `cargo test --workspace`. To preview the web UI independently, run the following commands.
+
+```bash
+npm --prefix webui ci
+npm --prefix webui run dev
 ```
 
-## Key Documents
-- [THEME.md](./THEME.md) — Color tokens, 4-layer glassmorphism, Paper Shaders presets, typography, and Paper artboard blueprint.
-- [DESIGN-apple.md](./DESIGN-apple.md) — Onboarding setup language (`Junicode` + `Bricolage Grotesque`).
-- [ARCHITECTURE.md](./ARCHITECTURE.md) — Firefox / Gecko patch-overlay layout, speed optimizations, and Rust FFI integration.
-- [HANDOFF.md](./HANDOFF.md) — Current verified state and development workflow.
+</details>
+
+---
+
+<p align="center">
+  <a href="./ARCHITECTURE.md">Architecture</a> &nbsp; · &nbsp;
+  <a href="./THEME.md">Theme guide</a> &nbsp; · &nbsp;
+  <a href="./DESIGN-apple.md">Onboarding design</a> &nbsp; · &nbsp;
+  <a href="./HANDOFF.md">Developer notes</a>
+</p>
