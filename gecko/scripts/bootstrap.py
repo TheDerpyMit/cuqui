@@ -94,8 +94,8 @@ def build_and_stage_webui(repo_root: Path, webui_stage_dir: Path, skip_webui: bo
     dist_dir = webui_dir / "dist"
     if not skip_webui or not dist_dir.exists():
         if not (webui_dir / "node_modules").exists():
-            run([npm_executable(), "--prefix", str(webui_dir), "install"], cwd=repo_root)
-        run([npm_executable(), "--prefix", str(webui_dir), "run", "build"], cwd=repo_root)
+            run([npm_executable(), "install"], cwd=webui_dir)
+        run([npm_executable(), "run", "build"], cwd=webui_dir)
 
     if webui_stage_dir.exists():
         shutil.rmtree(webui_stage_dir)
