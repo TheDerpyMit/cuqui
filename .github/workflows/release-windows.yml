@@ -42,9 +42,9 @@ jobs:
       - name: Build and package (artifact mode)
         shell: pwsh
         run: |
-          $ws = ($env:GITHUB_WORKSPACE -replace '\\','/' -replace '^([A-Za-z]):','/$1').ToLower()
-          $env:PATH = "$env:USERPROFILE\.cargo\bin;" + $env:PATH
-          & C:\mozilla-build\start-shell.bat -no-start-hg -here -c "cd '$ws' && export PATH=`$PATH:/c/Users/runneradmin/.cargo/bin:/c/hostedtoolcache/windows/node && python gecko/scripts/build.py --mode artifact --package"
+          $env:MOZILLABUILD = "C:\mozilla-build"
+          $env:PATH = "C:\mozilla-build\msys2\usr\bin;C:\mozilla-build\bin;$env:USERPROFILE\.cargo\bin;" + $env:PATH
+          python gecko/scripts/build.py --mode artifact --package
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Collect zip
         shell: pwsh
