@@ -1,0 +1,11 @@
+[package]
+name = "cuqui-ffi"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+cuqui-core = { path = "../cuqui-core" }
+cuqui-adblock = { path = "../cuqui-adblock" }

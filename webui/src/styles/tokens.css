@@ -1,0 +1,250 @@
+:root {
+  --font-display: 'Junicode', Georgia, serif;
+  --font-sans: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --radius-window: 22px;
+  --radius-viewport: 16px;
+  --radius-popover: 14px;
+  --radius-card: 12px;
+  --radius-control: 10px;
+  --radius-pill: 999px;
+
+  /* Apple DESIGN.md Radii */
+  --rounded-sm: 8px;
+  --rounded-md: 11px;
+  --rounded-lg: 18px;
+  --rounded-pill: 9999px;
+}
+
+:root,
+[data-theme="midnight-atlas"] {
+  color-scheme: dark;
+
+  --bg-canvas: #0b1120;
+  --bg-canvas-mid: #17223b;
+  --bg-canvas-glow: #303f6a;
+  --bg-viewport: rgba(13, 20, 38, 0.72);
+
+  --glass-inset: rgba(12, 19, 36, 0.44);
+  --glass-shell: rgba(20, 31, 56, 0.56);
+  --glass-card: rgba(25, 38, 68, 0.62);
+  --glass-elevated: rgba(28, 41, 72, 0.78);
+  --glass-hover: rgba(38, 54, 92, 0.68);
+  --glass-active: rgba(218, 154, 99, 0.16);
+
+  --border-glass: rgba(245, 237, 227, 0.14);
+  --border-glass-subtle: rgba(245, 237, 227, 0.08);
+  --border-specular-top: rgba(255, 248, 238, 0.22);
+
+  --ink-primary: #f6efe7;
+  --ink-secondary: rgba(246, 239, 231, 0.74);
+  --ink-muted: rgba(246, 239, 231, 0.50);
+
+  --accent-primary: #da9a63;
+  --accent-primary-hover: #e5ae7d;
+  --accent-primary-pressed: #b4754c;
+  --ink-on-accent: #1e140e;
+  --accent-secondary: #889887;
+  --accent-soft: rgba(218, 154, 99, 0.16);
+
+  --status-https: #889887;
+  --status-https-bg: rgba(136, 152, 135, 0.16);
+  --status-warning: #e5ae7d;
+  --status-danger: #d97c6c;
+  --collar-dot: #9c64a5;
+
+  --shadow-window: 0 28px 72px rgba(4, 8, 18, 0.62), 0 4px 18px rgba(4, 8, 18, 0.36);
+  --shadow-elevated: 0 18px 46px rgba(4, 8, 18, 0.54), 0 2px 10px rgba(4, 8, 18, 0.30);
+  --focus-ring: 0 0 0 3px rgba(218, 154, 99, 0.36);
+
+  /* Apple DESIGN.md × Zen Setup Tokens (Dark) */
+  --setup-glass: rgba(39, 39, 41, 0.74);
+  --setup-ink: #ffffff;
+  --setup-ink-muted: #cccccc;
+  --setup-tile-bg: rgba(42, 42, 44, 0.62);
+  --setup-tile-active: rgba(255, 255, 255, 0.10);
+  --setup-hairline: rgba(255, 255, 255, 0.12);
+  --setup-cta-bg: #efeae4;
+  --setup-cta-ink: #1d1d1f;
+  --setup-focus: #2997ff;
+}
+
+[data-theme="hearth-espresso"] {
+  color-scheme: dark;
+
+  --bg-canvas: #140d0a;
+  --bg-canvas-mid: #281a15;
+  --bg-canvas-glow: #4e352d;
+  --bg-viewport: rgba(24, 15, 12, 0.74);
+
+  --glass-inset: rgba(22, 14, 11, 0.48);
+  --glass-shell: rgba(40, 26, 21, 0.58);
+  --glass-card: rgba(51, 33, 27, 0.64);
+  --glass-elevated: rgba(56, 37, 30, 0.80);
+  --glass-hover: rgba(78, 53, 45, 0.66);
+  --glass-active: rgba(218, 154, 99, 0.18);
+
+  --border-glass: rgba(255, 240, 224, 0.14);
+  --border-glass-subtle: rgba(255, 240, 224, 0.08);
+  --border-specular-top: rgba(255, 244, 232, 0.21);
+
+  --ink-primary: #fbf3ea;
+  --ink-secondary: rgba(251, 243, 234, 0.74);
+  --ink-muted: rgba(251, 243, 234, 0.50);
+
+  --accent-primary: #da9a63;
+  --accent-primary-hover: #e4ad7d;
+  --accent-primary-pressed: #b4754c;
+  --ink-on-accent: #1e140e;
+  --accent-secondary: #d69b78;
+  --accent-cool-meta: #7d93c4;
+  --accent-soft: rgba(218, 154, 99, 0.18);
+
+  --status-https: #889887;
+  --status-https-bg: rgba(136, 152, 135, 0.16);
+  --status-warning: #d69b78;
+  --status-danger: #d97c6c;
+  --collar-dot: #9c64a5;
+
+  --shadow-window: 0 28px 72px rgba(10, 5, 3, 0.65), 0 4px 18px rgba(10, 5, 3, 0.38);
+  --shadow-elevated: 0 18px 46px rgba(10, 5, 3, 0.56), 0 2px 10px rgba(10, 5, 3, 0.32);
+  --focus-ring: 0 0 0 3px rgba(218, 154, 99, 0.38);
+
+  /* Apple DESIGN.md × Zen Setup Tokens (Dark Espresso) */
+  --setup-glass: rgba(38, 28, 24, 0.76);
+  --setup-ink: #ffffff;
+  --setup-ink-muted: #cccccc;
+  --setup-tile-bg: rgba(42, 42, 44, 0.54);
+  --setup-tile-active: rgba(255, 255, 255, 0.10);
+  --setup-hairline: rgba(255, 255, 255, 0.12);
+  --setup-cta-bg: #efeae4;
+  --setup-cta-ink: #1d1d1f;
+  --setup-focus: #2997ff;
+}
+
+[data-theme="morning-cuqui"] {
+  color-scheme: light;
+
+  --bg-canvas: #faf4ec;
+  --bg-canvas-mid: #f1e3d2;
+  --bg-canvas-glow: #e5ceb3;
+  --bg-viewport: rgba(255, 252, 247, 0.72);
+
+  --glass-inset: rgba(242, 232, 219, 0.52);
+  --glass-shell: rgba(255, 251, 245, 0.66);
+  --glass-card: rgba(255, 252, 248, 0.74);
+  --glass-elevated: rgba(255, 252, 248, 0.84);
+  --glass-hover: rgba(255, 255, 255, 0.86);
+  --glass-active: rgba(180, 117, 76, 0.13);
+
+  --border-glass: rgba(48, 63, 106, 0.10);
+  --border-glass-subtle: rgba(48, 63, 106, 0.06);
+  --border-specular-top: rgba(255, 255, 255, 0.76);
+
+  --ink-primary: #222e4f;
+  --ink-secondary: rgba(34, 46, 79, 0.72);
+  --ink-muted: rgba(34, 46, 79, 0.48);
+
+  --accent-primary: #b4754c;
+  --accent-primary-hover: #a1643d;
+  --accent-primary-pressed: #8c5431;
+  --ink-on-accent: #fffbf6;
+  --accent-secondary: #5a745c;
+  --accent-soft: rgba(180, 117, 76, 0.14);
+
+  --status-https: #5a745c;
+  --status-https-bg: rgba(90, 116, 92, 0.14);
+  --status-warning: #b4754c;
+  --status-danger: #b54d42;
+  --collar-dot: #9c64a5;
+
+  --shadow-window: 0 24px 64px rgba(48, 63, 106, 0.16), 0 4px 16px rgba(103, 67, 55, 0.08);
+  --shadow-elevated: 0 16px 40px rgba(48, 63, 106, 0.18), 0 2px 8px rgba(48, 63, 106, 0.08);
+  --focus-ring: 0 0 0 3px rgba(180, 117, 76, 0.28);
+
+  /* Apple DESIGN.md × Zen Setup Tokens (Light Parchment) */
+  --setup-glass: rgba(245, 245, 247, 0.80);
+  --setup-ink: #1d1d1f;
+  --setup-ink-muted: #7a7a7a;
+  --setup-tile-bg: #ffffff;
+  --setup-tile-active: #fafafc;
+  --setup-hairline: #e0e0e0;
+  --setup-cta-bg: #1d1d1f;
+  --setup-cta-ink: #ffffff;
+  --setup-focus: #0071e3;
+}
+
+[data-theme="meadow-collar"] {
+  color-scheme: light;
+
+  --bg-canvas: #edf3ed;
+  --bg-canvas-mid: #dce6dc;
+  --bg-canvas-glow: #c8d7c8;
+  --bg-viewport: rgba(250, 253, 250, 0.72);
+
+  --glass-inset: rgba(226, 236, 226, 0.54);
+  --glass-shell: rgba(248, 252, 248, 0.66);
+  --glass-card: rgba(251, 254, 251, 0.74);
+  --glass-elevated: rgba(252, 254, 252, 0.84);
+  --glass-hover: rgba(255, 255, 255, 0.88);
+  --glass-active: rgba(125, 75, 134, 0.12);
+
+  --border-glass: rgba(48, 63, 106, 0.10);
+  --border-glass-subtle: rgba(48, 63, 106, 0.06);
+  --border-specular-top: rgba(255, 255, 255, 0.78);
+
+  --ink-primary: #23304d;
+  --ink-secondary: rgba(35, 48, 77, 0.72);
+  --ink-muted: rgba(35, 48, 77, 0.48);
+
+  --accent-primary: #7d4b86;
+  --accent-primary-hover: #6c3e75;
+  --accent-primary-pressed: #593261;
+  --ink-on-accent: #faf6fb;
+  --accent-secondary: #b4754c;
+  --accent-soft: rgba(125, 75, 134, 0.13);
+
+  --status-https: #527356;
+  --status-https-bg: rgba(82, 115, 86, 0.14);
+  --status-warning: #b4754c;
+  --status-danger: #b54d42;
+  --collar-dot: #7d4b86;
+
+  --shadow-window: 0 24px 64px rgba(35, 48, 77, 0.15), 0 4px 16px rgba(82, 115, 86, 0.09);
+  --shadow-elevated: 0 16px 40px rgba(35, 48, 77, 0.18), 0 2px 8px rgba(35, 48, 77, 0.08);
+  --focus-ring: 0 0 0 3px rgba(125, 75, 134, 0.26);
+
+  /* Apple DESIGN.md × Zen Setup Tokens (Light Sage) */
+  --setup-glass: rgba(239, 244, 239, 0.80);
+  --setup-ink: #1d1d1f;
+  --setup-ink-muted: #7a7a7a;
+  --setup-tile-bg: #ffffff;
+  --setup-tile-active: #fafafc;
+  --setup-hairline: #e0e0e0;
+  --setup-cta-bg: #1d1d1f;
+  --setup-cta-ink: #ffffff;
+  --setup-focus: #0071e3;
+}
+
+:root,
+[data-glass="crystal"] {
+  --blur-shell: 28px;
+  --blur-elevated: 36px;
+  --sat-shell: 165%;
+  --sat-elevated: 185%;
+}
+
+[data-glass="soft"] {
+  --blur-shell: 20px;
+  --blur-elevated: 28px;
+  --sat-shell: 150%;
+  --sat-elevated: 170%;
+}
+
+[data-glass="mist"] {
+  --blur-shell: 38px;
+  --blur-elevated: 46px;
+  --sat-shell: 135%;
+  --sat-elevated: 150%;
+}

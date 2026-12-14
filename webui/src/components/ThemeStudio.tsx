@@ -1,0 +1,226 @@
+import { Pause, Play, RotateCcw } from 'lucide-react';
+import {
+  ChromeLayout,
+  GLASS_DENSITIES,
+  GlassDensity,
+  SHADER_MOODS,
+  ShaderMood,
+  THEMES,
+  ThemeId,
+} from '../data/themes';
+
+interface ThemeStudioProps {
+  themeId: ThemeId;
+  glass: GlassDensity;
+  shader: ShaderMood;
+  layout: ChromeLayout;
+  shaderPaused: boolean;
+  onSelectTheme: (id: ThemeId) => void;
+  onSelectGlass: (g: GlassDensity) => void;
+  onSelectShader: (s: ShaderMood) => void;
+  onSelectLayout: (l: ChromeLayout) => void;
+  onToggleShaderPause: () => void;
+  onReplayOnboarding: () => void;
+}
+
+export function ThemeStudio({
+  themeId,
+  glass,
+  shader,
+  layout,
+  shaderPaused,
+  onSelectTheme,
+  onSelectGlass,
+  onSelectShader,
+  onSelectLayout,
+  onToggleShaderPause,
+  onReplayOnboarding,
+}: ThemeStudioProps) {
+  return (
+    <div style={{ height: '100%', padding: '28px 36px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--accent-primary)', letterSpacing: '0.06em' }}>
+            CUQUI://THEME
+          </span>
+          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 600 }}>
+            Theme &amp; Glass Studio
+          </h1>
+        </div>
+        <button
+          type="button"
+          onClick={onReplayOnboarding}
+          className="cuqui-card"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '7px',
+            padding: '8px 14px',
+            borderRadius: 'var(--radius-pill)',
+            fontSize: '12px',
+            fontWeight: 500,
+          }}
+        >
+          <RotateCcw size={13} /> Replay Setup
+        </button>
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+        {THEMES.map((t) => {
+          const active = t.id === themeId;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => onSelectTheme(t.id)}
+              style={{
+                flex: '1 1 calc(50% - 6px)',
+                minWidth: '240px',
+                padding: '14px 16px',
+                borderRadius: 'var(--radius-card)',
+                background: t.previewBg,
+                border: active ? '1.5px solid var(--accent-primary)' : '1px solid var(--border-glass)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                textAlign: 'left',
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '14px', fontWeight: 600, color: t.previewInk }}>{t.name}</div>
+                <div style={{ fontSize: '12px', color: t.previewMuted }}>{t.subtitle}</div>
+              </div>
+              <div style={{ display: 'flex', gap: '5px' }}>
+                {t.swatches.map((hex) => (
+                  <span
+                    key={hex}
+                    style={{
+                      width: '14px',
+                      height: '14px',
+                      borderRadius: '999px',
+                      backgroundColor: hex,
+                      border: '1px solid rgba(128,128,128,0.3)',
+                    }}
+                  />
+                ))}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+        <div className="cuqui-card" style={{ flex: 1, minWidth: '240px', padding: '14px 16px', borderRadius: 'var(--radius-card)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <span style={{ fontSize: '13px', fontWeight: 600 }}>Glass Density</span>
+          <div style={{ display: 'flex', gap: '6px' }}>
+            {GLASS_DENSITIES.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => onSelectGlass(d.id)}
+                className="cuqui-inset"
+                style={{
+                  flex: 1,
+                  padding: '7px 10px',
+                  borderRadius: 'var(--radius-pill)',
+                  fontSize: '12px',
+                  fontWeight: glass === d.id ? 600 : 500,
+                  background: glass === d.id ? 'var(--accent-soft)' : undefined,
+                  borderColor: glass === d.id ? 'var(--accent-primary)' : undefined,
+                }}
+              >
+                {d.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="cuqui-card" style={{ flex: 1, minWidth: '240px', padding: '14px 16px', borderRadius: 'var(--radius-card)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '13px', fontWeight: 600 }}>Shader Atmosphere</span>
+            <button
+              type="button"
+              onClick={onToggleShaderPause}
+              style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: 'var(--accent-primary)' }}
+            >
+              {shaderPaused ? <Play size={12} /> : <Pause size={12} />}
+              {shaderPaused ? 'Resume' : 'Pause'}
+            </button>
+          </div>
+          <div style={{ display: 'flex', gap: '6px' }}>
+            {SHADER_MOODS.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => onSelectShader(m.id)}
+                className="cuqui-inset"
+                style={{
+                  flex: 1,
+                  padding: '7px 10px',
+                  borderRadius: 'var(--radius-pill)',
+                  fontSize: '12px',
+                  fontWeight: shader === m.id ? 600 : 500,
+                  background: shader === m.id ? 'var(--accent-soft)' : undefined,
+                  borderColor: shader === m.id ? 'var(--accent-primary)' : undefined,
+                }}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="cuqui-card" style={{ padding: '14px 16px', borderRadius: 'var(--radius-card)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div>
+          <div style={{ fontSize: '13px', fontWeight: 600 }}>Chrome Layout</div>
+          <div style={{ fontSize: '12px', color: 'var(--ink-muted)' }}>Instant switch with preserved tabs &amp; Spaces</div>
+        </div>
+        <div style={{ display: 'flex', gap: '6px' }}>
+          <button
+            type="button"
+            onClick={() => onSelectLayout('compact-top-bar')}
+            className="cuqui-inset"
+            style={{
+              padding: '7px 14px',
+              borderRadius: 'var(--radius-pill)',
+              fontSize: '12px',
+              background: layout === 'compact-top-bar' ? 'var(--accent-soft)' : undefined,
+              borderColor: layout === 'compact-top-bar' ? 'var(--accent-primary)' : undefined,
+            }}
+          >
+            Top Bar
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectLayout('vertical-sidebar')}
+            className="cuqui-inset"
+            style={{
+              padding: '7px 14px',
+              borderRadius: 'var(--radius-pill)',
+              fontSize: '12px',
+              background: layout === 'vertical-sidebar' ? 'var(--accent-soft)' : undefined,
+              borderColor: layout === 'vertical-sidebar' ? 'var(--accent-primary)' : undefined,
+            }}
+          >
+            Sidebar
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectLayout('collapsed-sidebar')}
+            className="cuqui-inset"
+            style={{
+              padding: '7px 14px',
+              borderRadius: 'var(--radius-pill)',
+              fontSize: '12px',
+              background: layout === 'collapsed-sidebar' ? 'var(--accent-soft)' : undefined,
+              borderColor: layout === 'collapsed-sidebar' ? 'var(--accent-primary)' : undefined,
+            }}
+          >
+            Collapsed
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

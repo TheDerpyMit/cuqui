@@ -1,0 +1,90 @@
+import React, { Component, useEffect, useState } from 'react';
+import { GrainGradient, MeshGradient, Warp } from '@paper-design/shaders-react';
+import { getThemeMeta, ShaderMood, ThemeId } from '../data/themes';
+
+interface ShaderBackdropProps {
+  themeId: ThemeId;
+  mood: ShaderMood;
+  paused: boolean;
+}
+
+class WebGLErrorBoundary extends Component<
+  { fallback: React.ReactNode; children: React.ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback;
+    }
+    return this.props.children;
+  }
+}
+
+export function ShaderBackdrop({ themeId, mood, paused }: ShaderBackdropProps) {
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReducedMotion(mq.matches);
+    const handler = (event: MediaQueryListEvent) => setReducedMotion(event.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+
+  const meta = getThemeMeta(themeId);
+  const frozen = paused || reducedMotion;
+
+  const fallback = (
+    <div
+      className="cuqui-ambient-fallback cuqui-theme-transition"
+      style={{ position: 'fixed', inset: 0 }}
+    />
+  );
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 0 }}>
+      <WebGLErrorBoundary fallback={fallback}>
+        {mood === 'calm-mesh' && (
+          <MeshGradient
+            style={{ width: '100%', height: '100%' }}
+            colors={meta.meshColors}
+            distortion={0.75}
+            swirl={0.25}
+            speed={frozen ? 0 : 0.22}
+          />
+        )}
+        {mood === 'tactile-grain' && (
+          <GrainGradient
+            style={{ width: '100%', height: '100%' }}
+            colorBack={meta.grainBack}
+            colors={meta.grainColors}
+            softness={0.62}
+            intensity={0.45}
+            noise={0.35}
+            shape="corners"
+            speed={frozen ? 0 : 0.28}
+          />
+        )}
+        {mood === 'fluid-warp' && (
+          <Warp
+            style={{ width: '100%', height: '100%' }}
+            colors={meta.warpColors}
+            proportion={0.45}
+            softness={0.85}
+            distortion={0.32}
+            swirl={0.55}
+            scale={1.15}
+            speed={frozen ? 0 : 0.24}
+          />
+        )}
+      </WebGLErrorBoundary>
+      <div className="cuqui-micro-grain" />
+    </div>
+  );
+}
