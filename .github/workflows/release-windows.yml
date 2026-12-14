@@ -62,5 +62,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:TAG Cuqui-Browser-win64.zip --title "Cuqui Browser $env:TAG (Windows)" --notes "Unsigned alpha build of Cuqui (Firefox 162 + Rust). Unzip and run firefox.exe. SmartScreen may warn." --prerelease
+          gh release create $env:TAG Cuqui-Browser-win64.zip --title "Cuqui Browser $env:TAG (Windows)" --notes "Unsigned alpha build of Cuqui Browser. Extract the ZIP and run cuqui.exe. SmartScreen may warn." --prerelease
           if ($LASTEXITCODE -ne 0) { gh release upload $env:TAG Cuqui-Browser-win64.zip --clobber }

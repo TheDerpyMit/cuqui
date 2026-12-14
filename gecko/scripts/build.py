@@ -56,18 +56,30 @@ def main() -> int:
 
     run_mach(src_dir, ["build"], env)
 
+    obj_dir = gecko_dir / ("obj-artifact" if args.mode == "artifact" else "obj-release")
+    dist_dir = obj_dir / "dist"
     if args.package:
+        previous = {p: p.stat().st_mtime_ns for p in dist_dir.glob("*.win64.zip")}
         try:
             run_mach(src_dir, ["package"], env)
         except subprocess.CalledProcessError:
             # Windows artifact builds produce the ZIP, then fail on the (unavailable) installer step.
-            zips = list((gecko_dir / "obj-artifact" / "dist").glob("*.zip"))
-            if sys.platform != "win32" or not any("win64" in z.name for z in zips):
+            if sys.platform != "win32" or args.mode != "artifact":
                 raise
-            print("Installer step unavailable in artifact build; ZIP package is complete.")
+            print("Checking for a complete Windows ZIP after the installer step failed.")
 
-    obj_dir = gecko_dir / ("obj-artifact" if args.mode == "artifact" else "obj-release")
-    dist_dir = obj_dir / "dist"
+        if sys.platform == "win32":
+            from windows_branding import brand_package
+
+            packages = [
+                p for p in dist_dir.glob("*.win64.zip")
+                if p.stat().st_mtime_ns != previous.get(p) and p.stat().st_size >= 50 * 1024**2
+            ]
+            if not packages:
+                raise RuntimeError("No new Windows browser package found")
+            brand_package(max(packages, key=lambda p: p.stat().st_size),
+                          src_dir / "browser/branding/cuqui/firefox.ico")
+
     print(f"\nBuild succeeded! Object directory: {obj_dir}")
     if dist_dir.exists():
         print("Dist contents:")

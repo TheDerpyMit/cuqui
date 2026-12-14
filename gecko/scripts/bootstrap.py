@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import platform
 import shutil
 import subprocess
@@ -104,11 +105,7 @@ def build_and_stage_webui(repo_root: Path, webui_stage_dir: Path, skip_webui: bo
 
 
 def generate_branding_icons(icon_src: Path, branding_dest: Path) -> None:
-    try:
-        from PIL import Image
-    except ImportError:
-        print("Pillow not installed; keeping template PNG icons.")
-        return
+    from PIL import Image
 
     img = Image.open(icon_src).convert("RGBA")
     for size in (16, 32, 48, 64, 128):
@@ -123,14 +120,45 @@ def generate_branding_icons(icon_src: Path, branding_dest: Path) -> None:
     img.resize((128, 128), Image.Resampling.LANCZOS).save(content_dir / "about-logo-private.png", format="PNG")
     img.resize((256, 256), Image.Resampling.LANCZOS).save(content_dir / "about-logo-private@2x.png", format="PNG")
 
+    png = base64.b64encode((content_dir / "about-logo@2x.png").read_bytes()).decode("ascii")
+    (content_dir / "about-logo.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">'
+        f'<image width="256" height="256" href="data:image/png;base64,{png}"/></svg>',
+        encoding="utf-8",
+    )
+    wordmark = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 99">'
+        '<text x="2" y="75" font-family="system-ui,sans-serif" font-weight="600" '
+        'font-size="85" fill="context-fill #8c7461">Cuqui</text></svg>'
+    )
+    for name in ("about-wordmark.svg", "firefox-wordmark.svg"):
+        (content_dir / name).write_text(wordmark, encoding="utf-8")
+
     img.resize((70, 70), Image.Resampling.LANCZOS).save(branding_dest / "VisualElements_70.png", format="PNG")
     img.resize((150, 150), Image.Resampling.LANCZOS).save(branding_dest / "VisualElements_150.png", format="PNG")
+    png = base64.b64encode((content_dir / "about-logo@2x.png").read_bytes()).decode("ascii")
+    (content_dir / "about-logo.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">'
+        f'<image width="256" height="256" href="data:image/png;base64,{png}"/></svg>',
+        encoding="utf-8",
+    )
+    wordmark = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 99">'
+        '<text x="2" y="75" font-family="system-ui,sans-serif" font-weight="600" '
+        'font-size="85" fill="context-fill #8c7461">Cuqui</text></svg>'
+    )
+    for name in ("about-wordmark.svg", "firefox-wordmark.svg"):
+        (content_dir / name).write_text(wordmark, encoding="utf-8")
+
     img.resize((70, 70), Image.Resampling.LANCZOS).save(branding_dest / "PrivateBrowsing_70.png", format="PNG")
     img.resize((150, 150), Image.Resampling.LANCZOS).save(branding_dest / "PrivateBrowsing_150.png", format="PNG")
 
     ico_sizes = [(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
     img.save(branding_dest / "firefox.ico", format="ICO", sizes=ico_sizes)
-    img.save(branding_dest / "document.ico", format="ICO", sizes=[(16, 16), (32, 32), (48, 48)])
+    for name in ("document", "newwindow", "newtab", "pbmode", "document_pdf"):
+        shutil.copyfile(branding_dest / "firefox.ico", branding_dest / f"{name}.ico")
+    if platform.system() == "Darwin":
+        img.save(branding_dest / "firefox.icns", format="ICNS")
 
 
 def apply_branding_overlay(repo_root: Path, src_dir: Path) -> None:
@@ -150,8 +178,7 @@ def apply_branding_overlay(repo_root: Path, src_dir: Path) -> None:
             shutil.copy2(src_file, target)
 
     icon_src = repo_root / "cuqui-icon.png"
-    if icon_src.exists():
-        generate_branding_icons(icon_src, dest_dir)
+    generate_branding_icons(icon_src, dest_dir)
     print(f"Applied Cuqui branding -> {dest_dir}")
 
 
@@ -178,6 +205,21 @@ def apply_cuqui_component_overlay(repo_root: Path, src_dir: Path) -> None:
             lines.append(f"  content/cuqui/webui/{rel:<38} (webui/{rel})")
     jar_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"Applied Cuqui component overlay -> {dest_comp}")
+
+
+def apply_browser_labels(src_dir: Path) -> None:
+    # Keep the Fluent keys stable and preserve names of external Mozilla services.
+    features = src_dir / "toolkit/locales/en-US/toolkit/branding/brandings.ftl"
+    labels = features.read_text(encoding="utf-8")
+    for feature in ("Screenshots", "Translations", "Suggest", "Home", "View", "Labs"):
+        labels = labels.replace(f"= Firefox {feature}", f"= Cuqui {feature}")
+    features.write_text(labels, encoding="utf-8")
+
+    bookmarks = src_dir / "browser/locales/en-US/browser/profile/default-bookmarks.ftl"
+    labels = bookmarks.read_text(encoding="utf-8")
+    labels = labels.replace("= Mozilla Firefox", "= Cuqui Browser")
+    labels = labels.replace("= Customize Firefox", "= Customize Cuqui")
+    bookmarks.write_text(labels, encoding="utf-8")
 
 
 def apply_illustration_overrides(src_dir: Path) -> None:
@@ -290,6 +332,7 @@ def bootstrap(skip_fetch: bool = False, skip_webui: bool = False) -> Path:
     build_rust_ffi(repo_root, overlay_comp / "native")
     build_and_stage_webui(repo_root, overlay_comp / "webui", skip_webui=skip_webui)
     apply_branding_overlay(repo_root, src_dir)
+    apply_browser_labels(src_dir)
     apply_cuqui_component_overlay(repo_root, src_dir)
     apply_illustration_overrides(src_dir)
     wire_upstream_hooks(src_dir)
