@@ -25,6 +25,7 @@ import {
   ShaderMood,
   ThemeId,
 } from '../data/themes';
+import { CuquiSpace, QuickShortcut, spaceLabel } from '../data/customize';
 import { QuietReader } from './QuietReader';
 import { StartPage } from './StartPage';
 import { ThemeStudio } from './ThemeStudio';
@@ -36,6 +37,10 @@ interface BrowserShellProps {
   shader: ShaderMood;
   layout: ChromeLayout;
   shaderPaused: boolean;
+  spaces: CuquiSpace[];
+  shortcuts: QuickShortcut[];
+  onChangeSpaces: (next: CuquiSpace[]) => void;
+  onChangeShortcuts: (next: QuickShortcut[]) => void;
   onSelectTheme: (id: ThemeId) => void;
   onCycleTheme: () => void;
   onSelectGlass: (g: GlassDensity) => void;
@@ -50,8 +55,6 @@ interface BrowserShellProps {
   onNavigate: (url: string) => void;
 }
 
-const SPACES = ['Personal', 'Studio', 'Roam'] as const;
-
 const TABS = [
   { title: 'Start Page', short: 'Start', url: 'cuqui://start', icon: Compass },
   { title: 'Theme Studio', short: 'Theme Studio', url: 'cuqui://theme', icon: Palette },
@@ -64,6 +67,10 @@ export function BrowserShell({
   shader,
   layout,
   shaderPaused,
+  spaces,
+  shortcuts,
+  onChangeSpaces,
+  onChangeShortcuts,
   onSelectTheme,
   onCycleTheme,
   onSelectGlass,
@@ -77,7 +84,10 @@ export function BrowserShell({
   activeUrl,
   onNavigate,
 }: BrowserShellProps) {
-  const [activeSpace, setActiveSpace] = useState<(typeof SPACES)[number]>('Personal');
+  const [activeSpace, setActiveSpace] = useState<string>(spaces[0]?.id ?? 'personal');
+  const activeSpaceId = spaces.some((space) => space.id === activeSpace)
+    ? activeSpace
+    : (spaces[0]?.id ?? 'personal');
   const [tourStep, setTourStep] = useState<number | null>(null);
   const themeMeta = getThemeMeta(themeId);
   const activeTarget = getActiveTourTarget(tourStep);
@@ -105,7 +115,12 @@ export function BrowserShell({
     }
     return (
       <StartPage
-        activeSpace={activeSpace}
+        activeSpace={activeSpaceId}
+        spaces={spaces}
+        shortcuts={shortcuts}
+        onSelectSpace={setActiveSpace}
+        onChangeSpaces={onChangeSpaces}
+        onChangeShortcuts={onChangeShortcuts}
         onOpenCommandPalette={onOpenCommandPalette}
         onNavigate={onNavigate}
       />
@@ -240,13 +255,14 @@ export function BrowserShell({
             </div>
 
             <div className="cuqui-inset" style={{ display: 'flex', gap: '4px', padding: '4px', borderRadius: 'var(--radius-pill)' }}>
-              {SPACES.map((space) => {
-                const active = activeSpace === space;
+              {spaces.map((space) => {
+                const active = activeSpaceId === space.id;
                 return (
                   <button
-                    key={space}
+                    key={space.id}
                     type="button"
-                    onClick={() => setActiveSpace(space)}
+                    onClick={() => setActiveSpace(space.id)}
+                    title={space.label}
                     style={{
                       position: 'relative',
                       flex: 1,
@@ -270,7 +286,7 @@ export function BrowserShell({
                         }}
                       />
                     )}
-                    <span style={{ position: 'relative', zIndex: 1 }}>{space}</span>
+                    <span style={{ position: 'relative', zIndex: 1 }}>{space.label}</span>
                   </button>
                 );
               })}
@@ -450,15 +466,16 @@ export function BrowserShell({
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
               <button
                 type="button"
-                title={`Space: ${activeSpace}`}
+                title={`Space: ${spaceLabel(spaces, activeSpaceId)}`}
                 onClick={() => {
-                  const next = SPACES[(SPACES.indexOf(activeSpace) + 1) % SPACES.length];
-                  setActiveSpace(next);
+                  const index = spaces.findIndex((space) => space.id === activeSpaceId);
+                  const next = spaces[(index + 1) % spaces.length];
+                  setActiveSpace(next?.id ?? activeSpaceId);
                 }}
                 className="cuqui-inset"
                 style={{ width: '32px', height: '24px', borderRadius: '999px', fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--ink-secondary)' }}
               >
-                {activeSpace[0]}
+                {spaceLabel(spaces, activeSpaceId)[0]}
               </button>
               <button
                 type="button"

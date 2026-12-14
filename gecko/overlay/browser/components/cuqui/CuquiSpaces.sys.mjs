@@ -8,6 +8,46 @@ export const CUQUI_SPACES = [
   { id: "roam", label: "Roam" },
 ];
 
+export const CUQUI_MAX_SPACES = 6;
+const CUQUI_SPACES_PREF = "cuqui.spaces";
+
+function spaceSlug(value, fallback = "space") {
+  const slug = String(value || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || fallback;
+}
+
+function sanitizeSpaces(input) {
+  const list = Array.isArray(input) ? input : [];
+  const used = new Set();
+  const spaces = [];
+  for (const raw of list) {
+    if (!raw || typeof raw !== "object") {
+      continue;
+    }
+    const label = String(raw.label || "")
+      .trim()
+      .slice(0, 24);
+    if (!label) {
+      continue;
+    }
+    let id = spaceSlug(raw.id || label);
+    let n = 2;
+    while (used.has(id)) {
+      id = `${spaceSlug(raw.id || label)}-${n}`;
+      n += 1;
+    }
+    used.add(id);
+    spaces.push({ id, label });
+    if (spaces.length >= CUQUI_MAX_SPACES) {
+      break;
+    }
+  }
+  return spaces.length > 0 ? spaces : CUQUI_SPACES.map(s => ({ ...s }));
+}
+
 const CUQUI_START_URL = "chrome://cuqui/content/webui/index.html?page=start";
 const CUQUI_THEME_URL = "chrome://cuqui/content/webui/index.html?page=theme";
 
@@ -26,6 +66,41 @@ function getWinState(win) {
 }
 
 export const CuquiSpaces = {
+  getSpaces() {
+    let raw = "[]";
+    try {
+      raw = Services.prefs.getStringPref(CUQUI_SPACES_PREF, "[]");
+    } catch {
+      raw = "[]";
+    }
+    let parsed = [];
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      parsed = [];
+    }
+    return sanitizeSpaces(parsed);
+  },
+
+  setSpaces(input) {
+    const spaces = sanitizeSpaces(input);
+    Services.prefs.setStringPref(CUQUI_SPACES_PREF, JSON.stringify(spaces));
+    for (const win of Services.wm.getEnumerator("navigator:browser")) {
+      if (win.closed) {
+        continue;
+      }
+      const state = getWinState(win);
+      if (!spaces.some(s => s.id === state.activeSpace)) {
+        state.activeSpace = spaces[0].id;
+        win.document?.documentElement?.setAttribute(
+          "data-cuqui-space",
+          state.activeSpace
+        );
+      }
+    }
+    return spaces;
+  },
+
   getActiveSpace(win) {
     return getWinState(win).activeSpace;
   },
@@ -66,9 +141,10 @@ export const CuquiSpaces = {
   },
 
   switchSpace(win, spaceId) {
-    const valid = CUQUI_SPACES.some((s) => s.id === spaceId)
+    const spaces = this.getSpaces();
+    const valid = spaces.some(s => s.id === spaceId)
       ? spaceId
-      : "personal";
+      : spaces[0].id;
     const gBrowser = win?.gBrowser;
     if (!gBrowser) {
       return valid;

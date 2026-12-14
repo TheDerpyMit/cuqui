@@ -10,10 +10,7 @@ import {
 } from "resource://gre/modules/Timer.sys.mjs";
 import { CuquiNative } from "moz-src:///browser/components/cuqui/CuquiNative.sys.mjs";
 import { CuquiAdblock } from "moz-src:///browser/components/cuqui/CuquiAdblock.sys.mjs";
-import {
-  CUQUI_SPACES,
-  CuquiSpaces,
-} from "moz-src:///browser/components/cuqui/CuquiSpaces.sys.mjs";
+import { CuquiSpaces } from "moz-src:///browser/components/cuqui/CuquiSpaces.sys.mjs";
 
 const CUQUI_WEBUI_BASE = "chrome://cuqui/content/webui/index.html";
 const VALID_THEMES = new Set([
@@ -84,10 +81,61 @@ function getAppearanceFromPrefs() {
   };
 }
 
+function normalizeShortcuts(input) {
+  const list = Array.isArray(input) ? input : [];
+  const used = new Set();
+  const shortcuts = [];
+  for (const raw of list) {
+    if (!raw || typeof raw !== "object") {
+      continue;
+    }
+    let url = String(raw.url || "").trim();
+    if (!url) {
+      continue;
+    }
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) {
+      url = `https://${url.replace(/^\/+/, "")}`;
+    }
+    const label = String(raw.label || "").trim().slice(0, 28) || url;
+    let id =
+      String(raw.id || label)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || "shortcut";
+    let n = 2;
+    while (used.has(id)) {
+      id = `${id}-${n}`;
+      n += 1;
+    }
+    used.add(id);
+    shortcuts.push({ id, label, url });
+    if (shortcuts.length >= 8) {
+      break;
+    }
+  }
+  return shortcuts;
+}
+
+function getShortcuts() {
+  let raw = "[]";
+  try {
+    raw = Services.prefs.getStringPref("cuqui.shortcuts", "[]");
+  } catch {
+    raw = "[]";
+  }
+  try {
+    return normalizeShortcuts(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
 function buildStateSnapshot(win) {
   const appearance = getAppearanceFromPrefs();
   return {
     ...appearance,
+    spaces: CuquiSpaces.getSpaces(),
+    shortcuts: getShortcuts(),
     activeSpace: win ? CuquiSpaces.getActiveSpace(win) : "personal",
     adblockEnabled: CuquiAdblock.isEnabled(),
     blockedCount: CuquiAdblock.blockedCount(),
@@ -372,6 +420,25 @@ function attachWebUIBridge(doc) {
       broadcastStateToAllWindows();
     },
 
+    setSpaces(spaces) {
+      CuquiSpaces.setSpaces(spaces);
+      for (const win of Services.wm.getEnumerator("navigator:browser")) {
+        if (!win.closed) {
+          refreshSpaceBar(win);
+        }
+      }
+      broadcastStateToAllWindows();
+    },
+
+    setShortcuts(shortcuts) {
+      const normalized = normalizeShortcuts(shortcuts);
+      Services.prefs.setStringPref(
+        "cuqui.shortcuts",
+        JSON.stringify(normalized)
+      );
+      broadcastStateToAllWindows();
+    },
+
     navigate(input) {
       const win = getChromeWin();
       if (!win?.gBrowser) {
@@ -475,6 +542,35 @@ function openOrFocusWebUIPage(win, page) {
   return tab;
 }
 
+function appendSpaceButtons(win, spaceBar) {
+  const doc = win.document;
+  for (const space of CuquiSpaces.getSpaces()) {
+    const btn = doc.createXULElement("toolbarbutton");
+    btn.className = "cuqui-space-btn";
+    btn.dataset.space = space.id;
+    btn.setAttribute("label", space.label);
+    if (space.id === CuquiSpaces.getActiveSpace(win)) {
+      btn.setAttribute("checked", "true");
+    }
+    btn.addEventListener("command", () => {
+      CuquiSpaces.switchSpace(win, space.id);
+    });
+    spaceBar.appendChild(btn);
+  }
+}
+
+function refreshSpaceBar(win) {
+  const doc = win?.document;
+  const spaceBar = doc?.getElementById("cuqui-space-bar");
+  if (!spaceBar) {
+    return;
+  }
+  while (spaceBar.firstChild) {
+    spaceBar.firstChild.remove();
+  }
+  appendSpaceButtons(win, spaceBar);
+}
+
 function injectToolbarControls(win) {
   const doc = win.document;
   if (doc.getElementById("cuqui-controls-group")) {
@@ -527,19 +623,7 @@ function injectToolbarControls(win) {
   spaceBar.id = "cuqui-space-bar";
   spaceBar.className = "cuqui-space-bar";
   spaceBar.setAttribute("align", "center");
-  for (const space of CUQUI_SPACES) {
-    const btn = doc.createXULElement("toolbarbutton");
-    btn.className = "cuqui-space-btn";
-    btn.dataset.space = space.id;
-    btn.setAttribute("label", space.label);
-    if (space.id === CuquiSpaces.getActiveSpace(win)) {
-      btn.setAttribute("checked", "true");
-    }
-    btn.addEventListener("command", () => {
-      CuquiSpaces.switchSpace(win, space.id);
-    });
-    spaceBar.appendChild(btn);
-  }
+  appendSpaceButtons(win, spaceBar);
 
   const themeBtn = doc.createXULElement("toolbarbutton");
   themeBtn.id = "cuqui-theme-btn";

@@ -1,6 +1,7 @@
 import { ChromeLayout, GlassDensity, ShaderMood, ThemeId } from '../data/themes';
+import { CuquiSpace, DEFAULT_SPACES, QuickShortcut } from '../data/customize';
 
-export type SpaceKey = 'personal' | 'studio' | 'roam';
+export type SpaceKey = string;
 export type GeckoPageMode = 'start' | 'theme' | 'welcome' | 'reading';
 
 export interface CuquiGeckoState {
@@ -10,6 +11,8 @@ export interface CuquiGeckoState {
   layout: ChromeLayout;
   shaderPaused: boolean;
   activeSpace: SpaceKey;
+  spaces: CuquiSpace[];
+  shortcuts: QuickShortcut[];
   adblockEnabled: boolean;
   blockedCount: number;
   nativeRustLoaded: boolean;
@@ -34,6 +37,8 @@ export interface CuquiGeckoBridge {
   setIdleSleepMs: (ms: number) => void;
   sleepBackgroundTabsNow: () => number;
   switchSpace: (space: SpaceKey) => void;
+  setSpaces: (spaces: CuquiSpace[]) => void;
+  setShortcuts: (shortcuts: QuickShortcut[]) => void;
   navigate: (input: string) => void;
   completeOnboarding: () => void;
   onStateChange: (cb: (state: CuquiGeckoState) => void) => () => void;
@@ -52,6 +57,8 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   layout: 'compact-top-bar',
   shaderPaused: false,
   activeSpace: 'personal',
+  spaces: [...DEFAULT_SPACES],
+  shortcuts: [],
   adblockEnabled: true,
   blockedCount: 0,
   nativeRustLoaded: false,

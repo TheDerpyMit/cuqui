@@ -11,10 +11,20 @@ import {
   AppearancePatch,
   CuquiGeckoState,
   DEFAULT_GECKO_STATE,
-  formatSpaceLabel,
   GeckoPageMode,
   getGeckoPageMode,
 } from './bridge/gecko';
+import {
+  CuquiSpace,
+  DEFAULT_SPACES,
+  normalizeShortcuts,
+  normalizeSpaces,
+  QuickShortcut,
+  readStoredJson,
+  SHORTCUTS_STORAGE_KEY,
+  SPACES_STORAGE_KEY,
+  writeStoredJson,
+} from './data/customize';
 import {
   ChromeLayout,
   GlassDensity,
@@ -40,6 +50,18 @@ export function App() {
   const [shader, setShader] = useState<ShaderMood>(geckoState.shader);
   const [layout, setLayout] = useState<ChromeLayout>(geckoState.layout);
   const [shaderPaused, setShaderPaused] = useState(geckoState.shaderPaused);
+  const [spaces, setSpaces] = useState<CuquiSpace[]>(() => {
+    if (Array.isArray(geckoState.spaces) && geckoState.spaces.length > 0) {
+      return normalizeSpaces(geckoState.spaces);
+    }
+    return normalizeSpaces(readStoredJson(SPACES_STORAGE_KEY, DEFAULT_SPACES));
+  });
+  const [shortcuts, setShortcuts] = useState<QuickShortcut[]>(() => {
+    if (Array.isArray(geckoState.shortcuts)) {
+      return normalizeShortcuts(geckoState.shortcuts);
+    }
+    return normalizeShortcuts(readStoredJson(SHORTCUTS_STORAGE_KEY, []));
+  });
   const [showOnboarding, setShowOnboarding] = useState(true);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [activeUrl, setActiveUrl] = useState('cuqui://start');
@@ -51,6 +73,12 @@ export function App() {
     setShader(next.shader);
     setLayout(next.layout);
     setShaderPaused(next.shaderPaused);
+    if (Array.isArray(next.spaces) && next.spaces.length > 0) {
+      setSpaces(normalizeSpaces(next.spaces));
+    }
+    if (Array.isArray(next.shortcuts)) {
+      setShortcuts(normalizeShortcuts(next.shortcuts));
+    }
   }, []);
 
   useEffect(() => {
@@ -164,6 +192,34 @@ export function App() {
     });
   }, [pushAppearance]);
 
+  const handleChangeSpaces = useCallback((next: CuquiSpace[]) => {
+    const normalized = normalizeSpaces(next);
+    setSpaces(normalized);
+    if (window.cuquiGecko) {
+      window.cuquiGecko.setSpaces(normalized);
+      return;
+    }
+    writeStoredJson(SPACES_STORAGE_KEY, normalized);
+  }, []);
+
+  const handleChangeShortcuts = useCallback((next: QuickShortcut[]) => {
+    const normalized = normalizeShortcuts(next);
+    setShortcuts(normalized);
+    if (window.cuquiGecko) {
+      window.cuquiGecko.setShortcuts(normalized);
+      return;
+    }
+    writeStoredJson(SHORTCUTS_STORAGE_KEY, normalized);
+  }, []);
+
+  const handleSelectSpace = useCallback((spaceId: string) => {
+    if (window.cuquiGecko) {
+      window.cuquiGecko.switchSpace(spaceId);
+      return;
+    }
+    setGeckoState((prev) => ({ ...prev, activeSpace: spaceId }));
+  }, []);
+
   const handleGeckoNavigate = useCallback((target: string) => {
     if (window.cuquiGecko) {
       window.cuquiGecko.navigate(target);
@@ -268,10 +324,13 @@ export function App() {
 
             {geckoPage === 'start' && (
               <StartPage
-                activeSpace={formatSpaceLabel(geckoState.activeSpace)}
+                activeSpace={geckoState.activeSpace}
+                spaces={spaces}
+                shortcuts={shortcuts}
+                onSelectSpace={handleSelectSpace}
+                onChangeSpaces={handleChangeSpaces}
+                onChangeShortcuts={handleChangeShortcuts}
                 onNavigate={handleGeckoNavigate}
-                adblockEnabled={geckoState.adblockEnabled}
-                blockedCount={geckoState.blockedCount}
                 geckoMode
               />
             )}
@@ -305,6 +364,10 @@ export function App() {
             shader={shader}
             layout={layout}
             shaderPaused={shaderPaused}
+            spaces={spaces}
+            shortcuts={shortcuts}
+            onChangeSpaces={handleChangeSpaces}
+            onChangeShortcuts={handleChangeShortcuts}
             onSelectTheme={handleSelectTheme}
             onCycleTheme={cycleTheme}
             onSelectGlass={handleSelectGlass}

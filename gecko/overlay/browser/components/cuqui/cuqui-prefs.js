@@ -59,6 +59,8 @@ pref("cuqui.onboardingCompleted", false);
 pref("cuqui.adblock.enabled", true);
 pref("cuqui.adblock.allowedSites", "[]");
 pref("cuqui.idleSleepMs", 300000);
+pref("cuqui.spaces", "[]");
+pref("cuqui.shortcuts", "[]");
 
 // Cuqui Internal Start & Welcome Routes
 pref("browser.startup.homepage", "chrome://cuqui/content/webui/index.html?page=start");
