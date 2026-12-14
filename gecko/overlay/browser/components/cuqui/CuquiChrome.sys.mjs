@@ -287,7 +287,6 @@ function broadcastStateToAllWindows() {
       continue;
     }
     applyAppearanceToWindow(win);
-    updateShieldButton(win);
 
     const snapshot = buildStateSnapshot(win);
     for (const tab of Array.from(win.gBrowser?.tabs || [])) {
