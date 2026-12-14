@@ -724,3 +724,33 @@ findbar {
   margin-inline-start: 2px;
   pointer-events: none;
 }
+
+:root[cuqui-hide-spaces] #cuqui-space-bar {
+  display: none !important;
+}
+
+#cuqui-split-btn[drop-target] {
+  background: var(--cuqui-accent-soft) !important;
+  outline: 2px solid var(--cuqui-accent);
+}
+
+@media (-moz-windows-mica) and (forced-colors: none) {
+  #main-window[cuqui-frost]:not([inFullscreen], [inDOMFullscreen]) {
+    background: color-mix(in srgb, var(--cuqui-canvas) 58%, transparent) !important;
+  }
+  #main-window[cuqui-frost]:not([inFullscreen], [inDOMFullscreen]) > body {
+    background: transparent !important;
+  }
+}
+
+:root:not([inDOMFullscreen], [inFullscreen]) #tabbrowser-tabpanels .browserContainer {
+  border-radius: 14px !important;
+  overflow: clip !important;
+  clip-path: inset(0 round 14px);
+}
+
+:root:not([inDOMFullscreen], [inFullscreen]) #tabbrowser-tabpanels .browserStack {
+  border-radius: 13px !important;
+  overflow: clip !important;
+  background-color: var(--cuqui-canvas);
+}

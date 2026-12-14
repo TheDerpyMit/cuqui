@@ -86,7 +86,7 @@ export function App() {
     root?.setAttribute('data-cuqui-ready', 'true');
     root?.setAttribute('data-cuqui-page', geckoPage ?? 'shell');
     if (geckoPage === 'start') document.title = 'Start Page';
-    else if (geckoPage === 'theme') document.title = 'Theme Studio';
+    else if (geckoPage === 'theme') document.title = 'Cuqui Settings';
     else if (geckoPage === 'welcome') document.title = 'Welcome to Cuqui';
     else if (geckoPage === 'reading') document.title = 'Quiet Reader';
   }, [geckoPage]);
@@ -292,6 +292,10 @@ export function App() {
 
             {geckoPage === 'theme' && (
               <ThemeStudio
+                showSpaces={geckoState.showSpaces}
+                frost={geckoState.frost}
+                windows={geckoState.windows}
+                onAppearance={pushAppearance}
                 themeId={themeId}
                 glass={glass}
                 shader={shader}

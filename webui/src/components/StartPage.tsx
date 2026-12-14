@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Check, Globe, Paintbrush, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { ArrowRight, Check, Circle, Settings, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import {
   CuquiSpace,
   MAX_SHORTCUTS,
@@ -19,13 +19,6 @@ interface StartPageProps {
   onOpenCommandPalette?: () => void;
   onNavigate: (url: string) => void;
   geckoMode?: boolean;
-}
-
-function getGreeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return 'Good morning';
-  if (hour < 18) return 'Good afternoon';
-  return 'Good evening';
 }
 
 const rowStyle = {
@@ -55,7 +48,7 @@ const smallIconButton = {
 } as const;
 
 const sectionLabel = {
-  fontFamily: 'var(--font-mono)',
+  fontFamily: 'var(--font-sans)',
   fontSize: '10px',
   letterSpacing: '0.08em',
   color: 'var(--ink-muted)',
@@ -70,7 +63,7 @@ export function StartPage({
   onChangeShortcuts,
   onOpenCommandPalette,
   onNavigate,
-  geckoMode = false,
+
 }: StartPageProps) {
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState(false);
@@ -132,168 +125,32 @@ export function StartPage({
   };
 
   return (
-    <div
-      style={{
-        position: 'relative',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        height: '100%',
-        padding: '32px',
-        gap: '24px',
-        overflowY: 'auto',
-      }}
-    >
-      <button
-        type="button"
-        onClick={() => onNavigate('cuqui://theme')}
-        title="Open Cuqui settings and themes"
-        aria-label="Open Cuqui settings and themes"
-        style={{
-          position: 'absolute',
-          right: '22px',
-          bottom: '22px',
-          width: '42px',
-          height: '42px',
-          borderRadius: '999px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: 'var(--glass-card)',
-          border: '1px solid var(--border-glass)',
-          color: 'var(--accent-primary)',
-          backdropFilter: 'blur(18px) saturate(150%)',
-          boxShadow: '0 6px 18px rgba(0, 0, 0, 0.18)',
-        }}
-      >
-        <Paintbrush size={17} />
-      </button>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
-        <h1
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: '42px',
-            fontWeight: 400,
-            lineHeight: '48px',
-            letterSpacing: '-0.015em',
-          }}
-        >
-          {getGreeting()}
-        </h1>
-      </div>
-
-      <form
-        onSubmit={handleSubmit}
-        className="cuqui-card"
-        style={{
-          width: '100%',
-          maxWidth: '540px',
-          padding: '10px 16px',
-          borderRadius: 'var(--radius-pill)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '10px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: 0 }}>
-          <Search size={16} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
+    <div className="start-page">
+      <div className="start-content">
+        <h1><img src="./cuqui-icon.png" alt="" />Cuqui</h1>
+        <form className="start-search" onSubmit={handleSubmit}>
+          <Search size={20} />
           <input
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search the web or enter URL..."
-            aria-label="Search the web or enter URL"
-            style={{
-              flex: 1,
-              minWidth: 0,
-              fontSize: '14px',
-              color: 'var(--ink-primary)',
-            }}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="Search the web or enter an address"
+            aria-label="Search the web or enter an address"
           />
-        </div>
-        {onOpenCommandPalette ? (
-          <button
-            type="button"
-            onClick={onOpenCommandPalette}
-            className="cuqui-inset"
-            style={{
-              padding: '3px 8px',
-              borderRadius: '7px',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '11px',
-              color: 'var(--ink-secondary)',
-              flexShrink: 0,
-            }}
-          >
-            ⌘K
+          <button type="submit" aria-label="Go" disabled={!query.trim() && !onOpenCommandPalette}>
+            <ArrowRight size={19} />
           </button>
-        ) : (
-          <button
-            type="submit"
-            className="cuqui-inset"
-            style={{
-              padding: '4px 10px',
-              borderRadius: '7px',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '11px',
-              color: 'var(--ink-secondary)',
-              flexShrink: 0,
-            }}
-          >
-            Go ↵
-          </button>
+        </form>
+        {shortcuts.length > 0 && (
+          <div className="start-links">
+            {shortcuts.map(item => (
+              <button key={item.id} title={item.url} onClick={() => onNavigate(item.url)}>
+                <span aria-hidden="true">{item.label.slice(0, 1).toUpperCase()}</span>
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </div>
         )}
-      </form>
-
-      {shortcuts.length > 0 && (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
-            gap: '12px',
-            width: '100%',
-            maxWidth: '540px',
-          }}
-        >
-          {shortcuts.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onNavigate(item.url)}
-              className="cuqui-card"
-              style={{
-                height: '94px',
-                padding: '14px',
-                borderRadius: 'var(--radius-card)',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                textAlign: 'left',
-              }}
-            >
-              <Globe size={16} style={{ color: 'var(--accent-primary)' }} />
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '12px', fontWeight: 600 }}>{item.label}</div>
-                <div
-                  style={{
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: '10px',
-                    color: 'var(--ink-muted)',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {item.url.replace(/^https?:\/\//, '')}
-                </div>
-              </div>
-            </button>
-          ))}
-        </div>
-      )}
-
       {editing && (
         <div
           className="cuqui-card"
@@ -309,7 +166,7 @@ export function StartPage({
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={sectionLabel}>SPACES</span>
+              <span style={sectionLabel}>Spaces</span>
               <button
                 type="button"
                 onClick={addSpace}
@@ -319,7 +176,7 @@ export function StartPage({
                   width: 'auto',
                   padding: '0 8px',
                   gap: '4px',
-                  fontFamily: 'var(--font-mono)',
+                  fontFamily: 'var(--font-sans)',
                   fontSize: '10px',
                   opacity: spaces.length >= MAX_SPACES ? 0.45 : 1,
                 }}
@@ -342,7 +199,7 @@ export function StartPage({
                       space.id === activeSpace ? 'var(--accent-primary)' : 'var(--ink-muted)',
                   }}
                 >
-                  {space.id === activeSpace ? <Check size={12} /> : <span style={{ fontSize: '9px' }}>○</span>}
+                  {space.id === activeSpace ? <Check size={12} /> : <Circle size={10} />}
                 </button>
                 <input
                   type="text"
@@ -368,7 +225,7 @@ export function StartPage({
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={sectionLabel}>QUICK SHORTCUTS</span>
+              <span style={sectionLabel}>Shortcuts</span>
               <button
                 type="button"
                 onClick={addShortcut}
@@ -378,7 +235,7 @@ export function StartPage({
                   width: 'auto',
                   padding: '0 8px',
                   gap: '4px',
-                  fontFamily: 'var(--font-mono)',
+                  fontFamily: 'var(--font-sans)',
                   fontSize: '10px',
                   opacity: shortcuts.length >= MAX_SHORTCUTS ? 0.45 : 1,
                 }}
@@ -412,7 +269,7 @@ export function StartPage({
                     updateShortcut(shortcut.id, { url: normalizeShortcutUrl(e.target.value) })
                   }
                   className="cuqui-inset"
-                  style={{ ...inputStyle, fontFamily: 'var(--font-mono)', fontSize: '11px' }}
+                  style={{ ...inputStyle, fontFamily: 'var(--font-sans)', fontSize: '11px' }}
                 />
                 <button
                   type="button"
@@ -428,27 +285,16 @@ export function StartPage({
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={() => setEditing((prev) => !prev)}
-        className="cuqui-inset"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '6px',
-          padding: '6px 12px',
-          borderRadius: 'var(--radius-pill)',
-          fontFamily: 'var(--font-mono)',
-          fontSize: '10px',
-          letterSpacing: '0.06em',
-          color: 'var(--ink-secondary)',
-        }}
-        title={editing ? 'Close customization' : 'Customize spaces and shortcuts'}
-      >
-        {editing ? <X size={12} /> : <SlidersHorizontal size={12} />}
-        {editing ? 'CLOSE' : 'CUSTOMIZE'}
-        {geckoMode && !editing && <span style={{ opacity: 0.6 }}>· {activeSpace}</span>}
-      </button>
+      </div>
+      <div className="start-tools">
+        <button onClick={() => setEditing(!editing)} aria-expanded={editing}>
+          {editing ? <X size={16} /> : <SlidersHorizontal size={16} />}
+          {editing ? 'Done' : 'Customize'}
+        </button>
+        <button onClick={() => onNavigate('cuqui://theme')} aria-label="Cuqui settings" title="Cuqui settings">
+          <Settings size={18} />
+        </button>
+      </div>
     </div>
   );
 }

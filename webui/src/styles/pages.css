@@ -1,0 +1,121 @@
+@keyframes arrive {
+  from { opacity: 0; transform: translateY(9px); }
+}
+
+.start-page, .preferences {
+  height: 100%;
+  overflow: auto;
+  font: 14px system-ui, sans-serif;
+}
+
+.start-page {
+  display: flex;
+  flex-direction: column;
+  padding: 38px 20px 88px;
+}
+
+.start-content {
+  width: min(100%, 620px);
+  margin: auto;
+  display: grid;
+  justify-items: center;
+  gap: 26px;
+}
+
+.start-content h1, .start-search, .start-tools, .start-tools button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.start-content h1 {
+  font: 650 44px/1 system-ui, sans-serif;
+  letter-spacing: -1.8px;
+}
+
+.start-content h1 img { width: 72px; height: 72px; object-fit: contain; }
+.start-search {
+  width: 100%;
+  padding: 9px 12px 9px 19px;
+  border-radius: 15px;
+  color: var(--ink-secondary);
+  background: color-mix(in srgb, var(--bg-canvas-mid) 88%, transparent);
+  border: 1px solid var(--border-glass);
+  box-shadow: 0 5px 24px #0002;
+  transition: box-shadow 160ms, border-color 160ms;
+}
+
+.start-search:focus-within {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--glass-active), 0 8px 30px #0002;
+}
+
+.start-search input { min-width: 0; flex: 1; font-size: 16px; color: var(--ink-primary); }
+.start-search input::placeholder { color: var(--ink-secondary); }
+.start-search button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; }
+.start-search button:disabled { opacity: 0; cursor: default; }
+.start-search button:enabled { background: var(--glass-active); color: var(--accent-primary); }
+.start-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 100%; }
+.start-links button { width: 88px; padding: 10px 4px; border-radius: 12px; font-size: 13px; }
+.start-links span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.start-links span:first-child {
+  margin: 0 auto 8px;
+  width: 48px;
+  line-height: 48px;
+  background: var(--glass-elevated);
+  border-radius: 14px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.start-tools { position: absolute; bottom: 18px; right: 20px; gap: 4px; background: var(--glass-elevated); border-radius: 12px; }
+.start-tools button { height: 38px; padding-inline: 12px; gap: 7px; border-radius: 10px; font-size: 13px; }
+.start-tools button:hover, .start-links button:hover, .preferences button:hover { background: var(--glass-hover); }
+.preferences { background: var(--bg-canvas); }
+.preferences-body { max-width: 730px; margin: auto; padding: 48px 24px 72px; }
+.preferences h1 { font-size: 28px; font-weight: 650; letter-spacing: -0.7px; }
+.preferences h2 { font-size: 17px; margin: 32px 0 10px; font-weight: 600; }
+.preferences label, .preferences-body > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 4px;
+  border-bottom: 1px solid var(--border-glass-subtle);
+  text-align: left;
+}
+.preferences small { display: block; color: var(--ink-secondary); font-size: 12px; margin-top: 5px; }
+.preferences select {
+  max-width: 52%;
+  background: var(--bg-canvas-mid);
+  color: inherit;
+  font: inherit;
+  border: 1px solid var(--border-glass);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.preferences input { appearance: auto; accent-color: var(--accent-primary); width: 18px; height: 18px; flex: none; cursor: pointer; }
+.preferences :focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 3px; }
+.theme-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(100px,1fr)); gap: 10px; margin: 18px 0; }
+.theme-options button { font-size: 13px; border-radius: 10px; padding: 4px; }
+.theme-preview {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22% 1fr;
+  gap: 4px;
+  height: 76px;
+  padding: 14px 6px 6px;
+  border-radius: 9px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border-glass);
+}
+.theme-preview span { border-radius: 5px; }
+.theme-preview svg { position: absolute; right: 12px; bottom: 12px; }
+.theme-options [aria-pressed=true] .theme-preview { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .start-content h1, .preferences-body { animation: arrive 200ms ease-out backwards; }
+  .start-search { animation: arrive 220ms 35ms ease-out backwards; }
+  .start-links, .start-content > .cuqui-card { animation: arrive 220ms 70ms ease-out backwards; }
+  .start-links button:hover { transform: translateY(-3px); }
+}

@@ -185,29 +185,42 @@ export const CuquiSpaces = {
     }
 
     for (const tab of spaceTabs) {
-      gBrowser.showTab(tab);
+      if (tab.hidden) gBrowser.showTab(tab);
     }
 
-    gBrowser.showTab(targetTab);
+    if (targetTab.hidden) gBrowser.showTab(targetTab);
     gBrowser.selectedTab = targetTab;
     state.lastTabBySpace.set(valid, targetTab);
 
-    for (const tab of Array.from(gBrowser.tabs)) {
-      if (!tab.pinned && tab !== targetTab && tab.dataset.cuquiSpace !== valid) {
+    for (const tab of allTabs) {
+      if (!tab.hidden && !tab.pinned && tab !== targetTab && tab.dataset.cuquiSpace !== valid) {
         gBrowser.hideTab(tab, "cuqui-spaces");
       }
     }
 
     this.syncGroupAndSplitVisibility(win, valid);
 
+    if (prevSpace !== valid && !win.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const direction = spaces.findIndex(s => s.id === valid) >
+        spaces.findIndex(s => s.id === prevSpace) ? 1 : -1;
+      win.document.getElementById("tabbrowser-tabpanels")?.animate(
+        [{ opacity: 0.8, transform: `translateX(${direction * 10}px)` },
+         { opacity: 1, transform: "none" }],
+        { duration: 145, easing: "ease-out" }
+      );
+    }
     win.document.documentElement.dataset.cuquiSpace = valid;
     const spaceButtons = win.document.querySelectorAll(
       "#cuqui-space-bar .cuqui-space-btn"
     );
     for (const btn of spaceButtons) {
-      btn.toggleAttribute("checked", btn.dataset.space === valid);
+      if (btn.dataset.space === valid) {
+        btn.setAttribute("checked", "true");
+      } else {
+        btn.removeAttribute("checked");
+      }
     }
-    Services.obs.notifyObservers(null, "cuqui-state-dirty", "");
+    Services.obs.notifyObservers(win, "cuqui-state-dirty", "");
     return valid;
   },
 
@@ -243,7 +256,7 @@ export const CuquiSpaces = {
     return group;
   },
 
-  toggleSplitView(win) {
+  toggleSplitView(win, droppedTab = null) {
     const gBrowser = win?.gBrowser;
     if (!gBrowser) {
       return { active: false };
@@ -264,7 +277,7 @@ export const CuquiSpaces = {
       this.ensureTabTagged(win, primary);
     }
 
-    let partner = Array.from(gBrowser.tabs).find(
+    let partner = droppedTab ?? Array.from(gBrowser.tabs).find(
       (t) =>
         t !== primary &&
         !t.pinned &&

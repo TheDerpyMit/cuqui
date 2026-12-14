@@ -73,6 +73,9 @@ function getAppearanceFromPrefs() {
     glass: VALID_GLASS.has(glass) ? glass : "crystal",
     shader: VALID_SHADERS.has(shader) ? shader : "calm-mesh",
     layout: VALID_LAYOUTS.has(layout) ? layout : "compact-top-bar",
+    showSpaces: Services.prefs.getBoolPref("cuqui.showSpaces", true),
+    frost: Services.prefs.getIntPref("widget.windows.mica.toplevel-backdrop", 0) === 2,
+    windows: Services.appinfo.OS === "WINNT",
     shaderPaused: Services.prefs.getBoolPref("cuqui.shaderPaused", false),
     onboardingCompleted: Services.prefs.getBoolPref(
       "cuqui.onboardingCompleted",
@@ -202,9 +205,11 @@ function applyAppearanceToWindow(win) {
   }
   const doc = win.document;
   const root = doc.documentElement;
-  const { theme, glass, layout } = getAppearanceFromPrefs();
+  const { theme, glass, layout, showSpaces, frost } = getAppearanceFromPrefs();
   const isLight = LIGHT_THEMES.has(theme);
 
+  root.toggleAttribute("cuqui-hide-spaces", !showSpaces);
+  root.toggleAttribute("cuqui-frost", frost);
   root.dataset.cuquiTheme = theme;
   root.dataset.cuquiGlass = glass;
   root.dataset.cuquiLayout = layout;
@@ -273,7 +278,7 @@ function applyLayoutToWindow(win, layout) {
 function isDefaultBrowser() {
   try {
     const { ShellService } = ChromeUtils.importESModule(
-      "resource:///modules/ShellService.sys.mjs"
+      "moz-src:///browser/components/shell/ShellService.sys.mjs"
     );
     return Boolean(ShellService.isDefaultBrowser());
   } catch {
@@ -281,12 +286,15 @@ function isDefaultBrowser() {
   }
 }
 
-function broadcastStateToAllWindows() {
-  for (const win of Services.wm.getEnumerator("navigator:browser")) {
+function broadcastState(spaceWindow = null) {
+  const windows = spaceWindow ? [spaceWindow] : Services.wm.getEnumerator("navigator:browser");
+  for (const win of windows) {
     if (win.closed) {
       continue;
     }
-    applyAppearanceToWindow(win);
+    if (!spaceWindow) {
+      applyAppearanceToWindow(win);
+    }
 
     const snapshot = buildStateSnapshot(win);
     for (const tab of Array.from(win.gBrowser?.tabs || [])) {
@@ -358,6 +366,17 @@ function attachWebUIBridge(doc) {
         const win = getChromeWin();
         applyLayoutToWindow(win, patch.layout);
       }
+      if (typeof patch.showSpaces === "boolean") {
+        Services.prefs.setBoolPref("cuqui.showSpaces", patch.showSpaces);
+      }
+      if (typeof patch.frost === "boolean" && Services.appinfo.OS === "WINNT") {
+        const backdrop = "widget.windows.mica.toplevel-backdrop";
+        if (patch.frost) {
+          Services.prefs.setIntPref(backdrop, 2);
+        } else {
+          Services.prefs.clearUserPref(backdrop);
+        }
+      }
       if (typeof patch.shaderPaused === "boolean") {
         Services.prefs.setBoolPref("cuqui.shaderPaused", patch.shaderPaused);
       }
@@ -367,25 +386,25 @@ function attachWebUIBridge(doc) {
           patch.onboardingCompleted
         );
       }
-      broadcastStateToAllWindows();
+      broadcastState();
     },
 
     async setDefaultBrowser() {
       try {
         const { ShellService } = ChromeUtils.importESModule(
-          "resource:///modules/ShellService.sys.mjs"
+          "moz-src:///browser/components/shell/ShellService.sys.mjs"
         );
         await ShellService.setDefaultBrowser();
       } catch (err) {
         console.warn("Cuqui: could not set default browser", err);
       }
-      broadcastStateToAllWindows();
+      broadcastState();
     },
 
     setIdleSleepMs(ms) {
       const value = Math.max(0, Number(ms) || 0);
       Services.prefs.setIntPref("cuqui.idleSleepMs", value);
-      broadcastStateToAllWindows();
+      broadcastState();
     },
 
     sleepBackgroundTabsNow() {
@@ -396,7 +415,6 @@ function attachWebUIBridge(doc) {
     switchSpace(spaceId) {
       const win = getChromeWin();
       CuquiSpaces.switchSpace(win, spaceId);
-      broadcastStateToAllWindows();
     },
 
     setSpaces(spaces) {
@@ -406,7 +424,7 @@ function attachWebUIBridge(doc) {
           refreshSpaceBar(win);
         }
       }
-      broadcastStateToAllWindows();
+      broadcastState();
     },
 
     setShortcuts(shortcuts) {
@@ -415,7 +433,7 @@ function attachWebUIBridge(doc) {
         "cuqui.shortcuts",
         JSON.stringify(normalized)
       );
-      broadcastStateToAllWindows();
+      broadcastState();
     },
 
     navigate(input) {
@@ -438,7 +456,7 @@ function attachWebUIBridge(doc) {
             Services.scriptSecurityManager.getSystemPrincipal(),
         });
       }
-      broadcastStateToAllWindows();
+      broadcastState();
     },
 
     onStateChange(cb) {
@@ -472,7 +490,7 @@ function ensureGlobalObservers() {
           hideRemovedSettings(subject);
         }
       } else if (topic === "cuqui-state-dirty") {
-        broadcastStateToAllWindows();
+        broadcastState(subject);
       }
     },
   };
@@ -487,7 +505,7 @@ function setLayout(win, layout) {
   }
   Services.prefs.setStringPref("cuqui.layout", layout);
   applyLayoutToWindow(win, layout);
-  broadcastStateToAllWindows();
+  broadcastState();
 }
 
 function cycleLayout(win) {
@@ -597,12 +615,55 @@ function injectToolbarControls(win) {
   splitBtn.className = "cuqui-icon-btn";
   splitBtn.setAttribute(
     "tooltiptext",
-    "Toggle Split View (Ctrl+Alt+S)"
+    "Split view (Ctrl+Alt+S) or drop a tab here"
   );
   splitBtn.addEventListener("command", () => {
     CuquiSpaces.toggleSplitView(win);
     syncToolbarButtons(win);
   });
+
+  function splitDrop(event) {
+    const transfer = event.dataTransfer;
+    const type = "application/x-moz-tabbrowser-tab";
+    if (!event.isTrusted || transfer.mozItemCount !== 1 ||
+        !transfer.mozTypesAt(0).contains(type)) {
+      return;
+    }
+    const tab = transfer.mozGetDataAt(type, 0);
+    const current = win.gBrowser.selectedTab;
+    if (tab?.ownerGlobal !== win || tab.localName !== "tab" || !current) {
+      return;
+    }
+    const eligible = candidate =>
+      !candidate.pinned && !candidate.closing && !candidate.hidden &&
+      !candidate.splitview && candidate.dataset.cuquiSpace === current.dataset.cuquiSpace;
+    if (!eligible(current) || !eligible(tab)) {
+      return;
+    }
+    // Gecko may select the dragged tab on pointer-down.
+    let partner = tab;
+    if (current === tab) {
+      partner = win.gBrowser.visibleTabs
+        .filter(candidate => candidate !== tab && eligible(candidate))
+        .sort((a, b) => b.lastAccessed - a.lastAccessed)[0];
+      if (!partner) {
+        return;
+      }
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    transfer.dropEffect = "move";
+    if (event.type === "drop") {
+      splitBtn.removeAttribute("drop-target");
+      CuquiSpaces.toggleSplitView(win, partner);
+      syncToolbarButtons(win);
+    } else {
+      splitBtn.setAttribute("drop-target", "true");
+    }
+  }
+  splitBtn.addEventListener("dragover", splitDrop);
+  splitBtn.addEventListener("drop", splitDrop);
+  splitBtn.addEventListener("dragleave", () => splitBtn.removeAttribute("drop-target"));
 
   const groupBtn = doc.createXULElement("toolbarbutton");
   groupBtn.id = "cuqui-group-btn";
@@ -671,9 +732,31 @@ function hideRemovedSettings(doc) {
   if (!doc || doc.getElementById("cuqui-pruned-settings")) {
     return;
   }
-  const style = doc.createElement("style");
+  const style = doc.createElementNS("http://www.w3.org/1999/xhtml", "style");
   style.id = "cuqui-pruned-settings";
   style.textContent = `
+    :root {
+      font-family: system-ui, sans-serif;
+      --border-radius-medium: 10px;
+      --border-radius-large: 12px;
+    }
+    #categories {
+      font: 14px system-ui, sans-serif;
+      padding-block: 16px;
+      background: color-mix(in srgb, currentColor 4%, transparent);
+      border-inline-end: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+    }
+    #categories moz-page-nav-button { margin-block: 2px; }
+    .main-content .pane-container {
+      max-width: 760px;
+      width: 100%;
+      margin-inline: auto;
+      box-sizing: border-box;
+      padding-inline: clamp(12px, 3vw, 36px);
+    }
+    #mainPrefPane { font: 14px/1.5 system-ui, sans-serif; }
+    #mainPrefPane :is(h1, h2, h3) { font-family: inherit; font-weight: 600; }
+    #mainPrefPane setting-group { margin-block-end: 22px; }
     #category-experimental,
     #category-more-from-mozilla,
     #helpButton,
@@ -844,7 +927,11 @@ async function runSmokeTest(win) {
     );
 
     // 1. Open Cuqui Start Page (Compact Top Bar + Midnight Atlas)
-    const webuiTab = openOrFocusWebUIPage(win, "start");
+    if (win.BROWSER_NEW_TAB_URL !== pageUrl("start")) {
+      throw new Error("Unexpected new tab route: " + win.BROWSER_NEW_TAB_URL);
+    }
+    const webuiTab = win.gBrowser.addTrustedTab(win.BROWSER_NEW_TAB_URL);
+    win.gBrowser.selectedTab = webuiTab;
     const webuiOk = await waitForTabReady(webuiTab, (tab) => {
       const doc = tab.linkedBrowser?.contentDocument;
       const root = doc?.getElementById("root");
@@ -918,7 +1005,7 @@ async function runSmokeTest(win) {
     // 4. Switch to Collapsed Icon Rail + Morning Cuqui (Apple Light Glass)
     Services.prefs.setStringPref("cuqui.theme", "morning-cuqui");
     setLayout(win, "collapsed-sidebar");
-    broadcastStateToAllWindows();
+    broadcastState();
     await waitFrames(win, 400);
     report.railCollapsedWidth = Math.round(
       win.document.getElementById("sidebar-container")?.getBoundingClientRect()
@@ -934,7 +1021,7 @@ async function runSmokeTest(win) {
     if (shotsDir) {
       Services.prefs.setStringPref("cuqui.theme", "midnight-atlas");
       setLayout(win, "compact-top-bar");
-      broadcastStateToAllWindows();
+      broadcastState();
       const welcomeTab = openOrFocusWebUIPage(win, "welcome");
       await waitForTabReady(welcomeTab, (tab) => {
         const doc = tab.linkedBrowser?.contentDocument;
@@ -997,6 +1084,13 @@ export const CuquiChrome = {
     }
 
     ensureGlobalObservers();
+    // The home page may have loaded before delayed startup installed the observer.
+    for (const browser of win.gBrowser.browsers) {
+      if (browser.currentURI?.spec.startsWith(CUQUI_WEBUI_BASE) &&
+          browser.contentDocument?.documentURI.startsWith(CUQUI_WEBUI_BASE)) {
+        attachWebUIBridge(browser.contentDocument);
+      }
+    }
     setTimeout(() => CuquiAddons.ensureDefaultAddons(), 3000);
 
     const layout = Services.prefs.getStringPref(

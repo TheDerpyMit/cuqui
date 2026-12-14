@@ -9,6 +9,9 @@ export interface CuquiGeckoState {
   glass: GlassDensity;
   shader: ShaderMood;
   layout: ChromeLayout;
+  showSpaces: boolean;
+  frost: boolean;
+  windows: boolean;
   shaderPaused: boolean;
   activeSpace: SpaceKey;
   spaces: CuquiSpace[];
@@ -25,6 +28,8 @@ export interface AppearancePatch {
   glass?: GlassDensity;
   shader?: ShaderMood;
   layout?: ChromeLayout;
+  showSpaces?: boolean;
+  frost?: boolean;
   shaderPaused?: boolean;
   onboardingCompleted?: boolean;
 }
@@ -54,6 +59,9 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   glass: 'crystal',
   shader: 'calm-mesh',
   layout: 'compact-top-bar',
+  showSpaces: true,
+  frost: false,
+  windows: false,
   shaderPaused: false,
   activeSpace: 'personal',
   spaces: [...DEFAULT_SPACES],

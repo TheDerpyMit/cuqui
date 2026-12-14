@@ -69,7 +69,7 @@ pref("browser.preferences.moreFromMozilla.enabled", false);
 pref("browser.startup.page", 1);
 pref("browser.startup.homepage", "chrome://cuqui/content/webui/index.html?page=start");
 pref("browser.newtabpage.enabled", true);
-pref("browser.newtab.url", "chrome://cuqui/content/webui/index.html?page=start");
+pref("cuqui.showSpaces", true);
 pref("browser.startup.homepage_override.mstone", "ignore");
 pref("browser.shell.checkDefaultBrowser", false);
 pref("trailhead.firstrun.didSeeAboutWelcome", true);

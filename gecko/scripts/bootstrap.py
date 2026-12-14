@@ -205,6 +205,22 @@ def apply_illustration_overrides(src_dir: Path) -> None:
 
 
 def wire_upstream_hooks(src_dir: Path) -> None:
+    # Resolve ordinary new tabs before delayed startup, including Ctrl+T.
+    utility = src_dir / "browser/base/content/utilityOverlay.js"
+    source = utility.read_text(encoding="utf-8")
+    anchor = "    return AboutNewTab.newTabURL;"
+    route = """    if (AboutNewTab.newTabURL === "about:newtab" &&
+        !AboutNewTab.newTabURLOverridden &&
+        !PrivateBrowsingUtils.isWindowPrivate(window) &&
+        Services.prefs.getBoolPref("browser.newtabpage.enabled", true)) {
+      return "chrome://cuqui/content/webui/index.html?page=start";
+    }
+"""
+    if route not in source:
+        if source.count(anchor) != 1:
+            raise RuntimeError(f"New tab route missing in {utility}")
+        utility.write_text(source.replace(anchor, route + anchor), encoding="utf-8")
+
     # 1. browser/components/moz.build
     moz_build = src_dir / "browser" / "components" / "moz.build"
     text = moz_build.read_text(encoding="utf-8")
