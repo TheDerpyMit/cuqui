@@ -658,7 +658,7 @@ function injectTabBarLogo(win) {
   }
   const tabsToolbar = doc.getElementById("TabsToolbar");
   const tabBrowserTabs = doc.getElementById("tabbrowser-tabs");
-  if (!tabsToolbar || !tabBrowserTabs) {
+  if (!tabsToolbar?.contains(tabBrowserTabs)) {
     return;
   }
   const logo = doc.createXULElement("image");
@@ -666,7 +666,7 @@ function injectTabBarLogo(win) {
   logo.className = "cuqui-tabbar-logo";
   logo.setAttribute("src", "chrome://branding/content/icon16.png");
   logo.setAttribute("aria-hidden", "true");
-  tabsToolbar.insertBefore(logo, tabBrowserTabs);
+  tabBrowserTabs.before(logo);
 }
 
 function hideRemovedSettings(doc) {

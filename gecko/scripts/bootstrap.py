@@ -180,6 +180,30 @@ def apply_cuqui_component_overlay(repo_root: Path, src_dir: Path) -> None:
     print(f"Applied Cuqui component overlay -> {dest_comp}")
 
 
+def apply_illustration_overrides(src_dir: Path) -> None:
+    extensions = Path("toolkit/mozapps/extensions/content/components")
+    puzzle_dog = "chrome://cuqui/content/cuqui-extensions.webp"
+    default_dog = "chrome://cuqui/content/cuqui-default-browser.webp"
+    overrides = {
+        extensions / name: {"chrome://mozapps/skin/extensions/kit-addons.svg": puzzle_dog}
+        for name in ("addon-list.mjs", "recommended-extensions-footer.mjs", "recommended-footer.mjs")
+    }
+    overrides[Path("browser/components/preferences/config/default-browser.mjs")] = {
+        f"chrome://global/skin/illustrations/{name}.svg": default_dog
+        for name in ("kit-happy", "kit-concerned")
+    }
+    for relative_path, replacements in overrides.items():
+        path = src_dir / relative_path
+        original = path.read_text(encoding="utf-8")
+        updated = original
+        for upstream, cuqui in replacements.items():
+            if upstream not in original and cuqui not in original:
+                raise RuntimeError(f"Could not find illustration {upstream!r} in {path}")
+            updated = updated.replace(upstream, cuqui)
+        if updated != original:
+            path.write_text(updated, encoding="utf-8")
+
+
 def wire_upstream_hooks(src_dir: Path) -> None:
     # 1. browser/components/moz.build
     moz_build = src_dir / "browser" / "components" / "moz.build"
@@ -251,6 +275,7 @@ def bootstrap(skip_fetch: bool = False, skip_webui: bool = False) -> Path:
     build_and_stage_webui(repo_root, overlay_comp / "webui", skip_webui=skip_webui)
     apply_branding_overlay(repo_root, src_dir)
     apply_cuqui_component_overlay(repo_root, src_dir)
+    apply_illustration_overrides(src_dir)
     wire_upstream_hooks(src_dir)
     return src_dir
 
