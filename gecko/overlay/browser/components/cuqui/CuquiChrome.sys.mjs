@@ -656,16 +656,15 @@ function injectTabBarLogo(win) {
     return;
   }
   const tabsToolbar = doc.getElementById("TabsToolbar");
-  const tabBrowserTabs = doc.getElementById("tabbrowser-tabs");
-  if (!tabsToolbar?.contains(tabBrowserTabs)) {
+  if (!tabsToolbar) {
     return;
   }
   const logo = doc.createXULElement("image");
   logo.id = "cuqui-tabbar-logo";
   logo.className = "cuqui-tabbar-logo";
-  logo.setAttribute("src", "chrome://branding/content/icon16.png");
+  logo.setAttribute("src", "chrome://branding/content/about-logo.png");
   logo.setAttribute("aria-hidden", "true");
-  tabBrowserTabs.before(logo);
+  tabsToolbar.prepend(logo);
 }
 
 function hideRemovedSettings(doc) {
