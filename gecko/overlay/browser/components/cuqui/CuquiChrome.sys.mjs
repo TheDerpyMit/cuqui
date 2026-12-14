@@ -68,14 +68,18 @@ function getAppearanceFromPrefs() {
   const glass = Services.prefs.getStringPref("cuqui.glass", "crystal");
   const shader = Services.prefs.getStringPref("cuqui.shader", "calm-mesh");
   const layout = Services.prefs.getStringPref("cuqui.layout", "compact-top-bar");
+  const backdrop = Services.prefs.getStringPref("cuqui.backdrop",
+    Services.prefs.getIntPref("widget.windows.mica.toplevel-backdrop", 0) === 2 ? "frost" : "solid");
+  const windowTransparency = Services.prefs.getIntPref(
+    "cuqui.windowTransparency", backdrop === "clear" ? 100 : 84);
   return {
     theme: VALID_THEMES.has(theme) ? theme : "midnight-atlas",
     glass: VALID_GLASS.has(glass) ? glass : "crystal",
     shader: VALID_SHADERS.has(shader) ? shader : "calm-mesh",
     layout: VALID_LAYOUTS.has(layout) ? layout : "compact-top-bar",
     showSpaces: Services.prefs.getBoolPref("cuqui.showSpaces", true),
-    backdrop: Services.prefs.getStringPref("cuqui.backdrop",
-      Services.prefs.getIntPref("widget.windows.mica.toplevel-backdrop", 0) === 2 ? "frost" : "solid"),
+    backdrop,
+    windowTransparency: Math.max(0, Math.min(100, windowTransparency)),
     windows: Services.appinfo.OS === "WINNT",
     shaderPaused: Services.prefs.getBoolPref("cuqui.shaderPaused", false),
     onboardingCompleted: Services.prefs.getBoolPref(
@@ -208,9 +212,13 @@ function applyAppearanceToWindow(win) {
   }
   const doc = win.document;
   const root = doc.documentElement;
-  const { theme, glass, layout, showSpaces, backdrop } = getAppearanceFromPrefs();
+  const { theme, glass, layout, showSpaces, backdrop, windows, windowTransparency } =
+    getAppearanceFromPrefs();
   const isLight = LIGHT_THEMES.has(theme);
 
+  if (windows) {
+    root.style.setProperty("--cuqui-window-tint", `${100 - windowTransparency}%`);
+  }
   root.toggleAttribute("cuqui-hide-spaces", !showSpaces);
   if (root.dataset.cuquiBackdrop !== backdrop) {
     root.dataset.cuquiBackdrop = backdrop;
@@ -384,6 +392,10 @@ function attachWebUIBridge(doc) {
         Services.prefs.setStringPref("cuqui.backdrop", patch.backdrop);
         Services.prefs.setBoolPref("widget.windows.mica", patch.backdrop !== "clear");
         Services.prefs.setIntPref("widget.windows.mica.toplevel-backdrop", patch.backdrop === "frost" ? 2 : 0);
+      }
+      if (Services.appinfo.OS === "WINNT" && Number.isInteger(patch.windowTransparency) &&
+          patch.windowTransparency >= 0 && patch.windowTransparency <= 100) {
+        Services.prefs.setIntPref("cuqui.windowTransparency", patch.windowTransparency);
       }
       if (typeof patch.shaderPaused === "boolean") {
         Services.prefs.setBoolPref("cuqui.shaderPaused", patch.shaderPaused);

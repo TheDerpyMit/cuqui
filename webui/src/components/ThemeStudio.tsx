@@ -26,6 +26,7 @@ interface ThemeStudioProps {
   geckoMode?: boolean;
   showSpaces?: boolean;
   backdrop?: AppearancePatch['backdrop'];
+  windowTransparency?: number;
   windows?: boolean;
   onAppearance?: (patch: AppearancePatch) => void;
   nativeRustLoaded?: boolean;
@@ -55,7 +56,7 @@ export function ThemeStudio({
   onSelectLayout,
   onToggleShaderPause,
   onReplayOnboarding,
-  showSpaces, backdrop, windows, onAppearance,
+  showSpaces, backdrop, windowTransparency = 84, windows, onAppearance,
   nativeRustLoaded = false,
   rustVersion = 'cuqui-core 0.1.0',
   idleSleepMs = 300_000,
@@ -110,6 +111,17 @@ export function ThemeStudio({
             <option value="clear">Pure transparency</option>
           </select>
         </label>}
+        {windows && onAppearance && (backdrop === 'frost' || backdrop === 'clear') && (
+          <label>
+            <span>Window transparency<small>Applies to the frame around webpages.</small></span>
+            <span className="window-transparency-control">
+              <input type="range" min={0} max={100} value={windowTransparency}
+                aria-label="Window transparency" aria-valuetext={`${windowTransparency}%`}
+                onChange={e => onAppearance({ windowTransparency: e.target.valueAsNumber })} />
+              <span aria-hidden="true">{windowTransparency}%</span>
+            </span>
+          </label>
+        )}
         <label>Glass finish
           <select value={glass} onChange={e => onSelectGlass(e.target.value as GlassDensity)}>
             {GLASS_DENSITIES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}

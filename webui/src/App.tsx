@@ -294,6 +294,7 @@ export function App() {
               <ThemeStudio
                 showSpaces={geckoState.showSpaces}
                 backdrop={geckoState.backdrop}
+                windowTransparency={geckoState.windowTransparency}
                 windows={geckoState.windows}
                 onAppearance={pushAppearance}
                 themeId={themeId}

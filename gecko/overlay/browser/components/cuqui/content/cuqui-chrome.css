@@ -752,11 +752,11 @@ findbar {
       backdrop-filter: none !important;
     }
 
-    &[data-cuqui-backdrop="frost"] > body {
-      background: color-mix(in srgb, var(--cuqui-canvas) 16%, transparent) !important;
+    & > body {
+      background: color-mix(in srgb, var(--cuqui-canvas) var(--cuqui-window-tint), transparent) !important;
     }
     &[data-cuqui-backdrop="frost"] :is(#nav-bar, #sidebar-container) {
-      background: color-mix(in srgb, var(--cuqui-canvas) 12%, transparent) !important;
+      background: color-mix(in srgb, var(--cuqui-canvas) calc(var(--cuqui-window-tint) * 0.75), transparent) !important;
     }
   }
 }

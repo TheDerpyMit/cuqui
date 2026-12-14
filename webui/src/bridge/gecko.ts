@@ -11,6 +11,7 @@ export interface CuquiGeckoState {
   layout: ChromeLayout;
   showSpaces: boolean;
   backdrop: 'solid' | 'frost' | 'clear';
+  windowTransparency: number;
   windows: boolean;
   shaderPaused: boolean;
   activeSpace: SpaceKey;
@@ -30,6 +31,7 @@ export interface AppearancePatch {
   layout?: ChromeLayout;
   showSpaces?: boolean;
   backdrop?: CuquiGeckoState['backdrop'];
+  windowTransparency?: number;
   shaderPaused?: boolean;
   onboardingCompleted?: boolean;
 }
@@ -63,6 +65,7 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   layout: 'compact-top-bar',
   showSpaces: true,
   backdrop: 'solid',
+  windowTransparency: 84,
   windows: false,
   shaderPaused: false,
   activeSpace: 'personal',
