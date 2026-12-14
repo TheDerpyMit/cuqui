@@ -281,6 +281,30 @@ def wire_upstream_hooks(src_dir: Path) -> None:
             raise RuntimeError(f"New tab route missing in {utility}")
         utility.write_text(source.replace(anchor, route + anchor), encoding="utf-8")
 
+    # Pick a single Cuqui startup page before Gecko creates any tabs.
+    handler = src_dir / "browser/components/BrowserContentHandler.sys.mjs"
+    source = handler.read_text(encoding="utf-8")
+    anchor = "    var startPage = this.getNewWindowArgs(skipStartPage && !willRestoreSession);"
+    startup = """
+    const cuquiHome = "chrome://cuqui/content/webui/index.html?page=start";
+    const cuquiWelcome = "chrome://cuqui/content/webui/index.html?page=welcome";
+    const homePages = new Set(["about:home", cuquiHome]);
+    if (startPage.split("|").every(url => homePages.has(url))) {
+      startPage = cuquiHome;
+      if (homePages.has(overridePage) || overridePage === cuquiWelcome) {
+        overridePage = "";
+      }
+      if (!willRestoreSession && !prefb.getBoolPref("cuqui.onboardingCompleted", false) &&
+          !Services.env.exists("CUQUI_SMOKE_TEST_OUT")) {
+        startPage = cuquiWelcome;
+      }
+    }
+"""
+    if startup not in source:
+        if source.count(anchor) != 1:
+            raise RuntimeError(f"Startup route missing in {handler}")
+        handler.write_text(source.replace(anchor, anchor + startup), encoding="utf-8")
+
     # 1. browser/components/moz.build
     moz_build = src_dir / "browser" / "components" / "moz.build"
     text = moz_build.read_text(encoding="utf-8")

@@ -734,22 +734,29 @@ findbar {
   outline: 2px solid var(--cuqui-accent);
 }
 
-@media (-moz-platform: windows) and (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
-  #main-window[cuqui-dwm]:is([data-cuqui-backdrop="clear"], [data-cuqui-backdrop="frost"]):not([inFullscreen], [inDOMFullscreen]) {
-    --toolbox-background-color: transparent;
-    --toolbox-background-color-inactive: transparent;
-    --toolbar-background-color: transparent;
-    --cuqui-toolbox-bg: color-mix(in srgb, var(--cuqui-canvas) 22%, transparent);
+/* Keep the document opaque. Only the surrounding chrome exposes the DWM surface. */
+@media (-moz-platform: windows) and (forced-colors: none) {
+  #main-window:is([data-cuqui-backdrop="frost"], [data-cuqui-backdrop="clear"]):not([inFullscreen], [inDOMFullscreen]) {
+    --lwt-accent-color: transparent !important;
+    --toolbox-background-image: none !important;
+    --toolbox-background-color: transparent !important;
+    --toolbox-background-color-inactive: transparent !important;
+    --toolbar-background-color: transparent !important;
+    --toolbar-bgcolor: transparent !important;
+    --cuqui-toolbox-bg: transparent;
     background: transparent !important;
-    & > body, & #navigator-toolbox, & #browser, & #tabbrowser-tabbox {
+
+    & > body, & :is(#navigator-toolbox, #browser, #tabbrowser-tabbox, #TabsToolbar,
+                    #sidebar-main, #sidebar-box, #sidebar-container, #nav-bar, #PersonalToolbar) {
       background: transparent !important;
+      backdrop-filter: none !important;
     }
-    &[data-cuqui-backdrop="clear"] {
-      --cuqui-toolbox-bg: transparent;
-      & :is(#nav-bar, #sidebar-container, #sidebar-box) {
-        background: transparent !important;
-        backdrop-filter: none !important;
-      }
+
+    &[data-cuqui-backdrop="frost"] > body {
+      background: color-mix(in srgb, var(--cuqui-canvas) 16%, transparent) !important;
+    }
+    &[data-cuqui-backdrop="frost"] :is(#nav-bar, #sidebar-container) {
+      background: color-mix(in srgb, var(--cuqui-canvas) 12%, transparent) !important;
     }
   }
 }

@@ -40,7 +40,7 @@ function resolveInputToUrl(raw) {
   if (!trimmed) {
     return pageUrl("start");
   }
-  if (trimmed === "cuqui://start") return pageUrl("start");
+  if (trimmed === "cuqui://start" || trimmed === "about:home") return pageUrl("start");
   if (trimmed === "cuqui://theme") return pageUrl("theme");
   if (trimmed === "cuqui://reading") return pageUrl("reading");
   if (trimmed === "cuqui://welcome") return pageUrl("welcome");
@@ -214,7 +214,12 @@ function applyAppearanceToWindow(win) {
   root.toggleAttribute("cuqui-hide-spaces", !showSpaces);
   if (root.dataset.cuquiBackdrop !== backdrop) {
     root.dataset.cuquiBackdrop = backdrop;
-    CuquiNative.applyBackdrop(win, backdrop);
+    if (Services.appinfo.OS === "WINNT") {
+      // Gecko observes attribute removal/addition to reconfigure an existing HWND.
+      root.removeAttribute("windowsmica");
+      if (backdrop === "frost") root.setAttribute("windowsmica", "true");
+      CuquiNative.applyBackdrop(win, backdrop);
+    }
   }
   root.dataset.cuquiTheme = theme;
   root.dataset.cuquiGlass = glass;
@@ -465,6 +470,7 @@ function attachWebUIBridge(doc) {
       const win = getChromeWin();
       if (win?.gBrowser) {
         win.gBrowser.loadURI(Services.io.newURI(pageUrl("start")), {
+          loadFlags: Ci.nsIWebNavigation.LOAD_FLAGS_REPLACE_HISTORY,
           triggeringPrincipal:
             Services.scriptSecurityManager.getSystemPrincipal(),
         });
@@ -529,6 +535,17 @@ function cycleLayout(win) {
   );
   const next = order[(order.indexOf(current) + 1) % order.length];
   setLayout(win, next);
+}
+
+function routeHome(browser) {
+  if (browser?.currentURI?.spec !== "about:home" ||
+      browser.browsingContext?.usePrivateBrowsing) {
+    return;
+  }
+  browser.loadURI(Services.io.newURI(pageUrl("start")), {
+    triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+    loadFlags: Ci.nsIWebNavigation.LOAD_FLAGS_REPLACE_HISTORY,
+  });
 }
 
 function openOrFocusWebUIPage(win, page) {
@@ -990,7 +1007,10 @@ async function runSmokeTest(win) {
     if (win.BROWSER_NEW_TAB_URL !== pageUrl("start")) {
       throw new Error("Unexpected new tab route: " + win.BROWSER_NEW_TAB_URL);
     }
-    const webuiTab = win.gBrowser.addTrustedTab(win.BROWSER_NEW_TAB_URL);
+    const homeTabs = Array.from(win.gBrowser.tabs).filter(tab =>
+      tab.linkedBrowser.currentURI?.spec === pageUrl("start"));
+    if (homeTabs.length > 1) throw new Error("Duplicate home tabs at startup");
+    const webuiTab = win.gBrowser.addTrustedTab("about:home");
     win.gBrowser.selectedTab = webuiTab;
     const webuiOk = await waitForTabReady(webuiTab, (tab) => {
       const doc = tab.linkedBrowser?.contentDocument;
@@ -1146,6 +1166,7 @@ export const CuquiChrome = {
     ensureGlobalObservers();
     // The home page may have loaded before delayed startup installed the observer.
     for (const browser of win.gBrowser.browsers) {
+      routeHome(browser);
       if (browser.currentURI?.spec.startsWith(CUQUI_WEBUI_BASE) &&
           browser.contentDocument?.documentURI.startsWith(CUQUI_WEBUI_BASE)) {
         attachWebUIBridge(browser.contentDocument);
@@ -1181,11 +1202,14 @@ export const CuquiChrome = {
       });
 
       const progressListener = {
-        onLocationChange() {
-          syncToolbarButtons(win);
+        onLocationChange(browser, progress, request, location) {
+          if (progress?.isTopLevel && location?.spec === "about:home") {
+            win.setTimeout(() => routeHome(browser), 0);
+          }
+          if (browser === gBrowser.selectedBrowser) syncToolbarButtons(win);
         },
       };
-      gBrowser.addProgressListener(progressListener);
+      gBrowser.addTabsProgressListener(progressListener);
       win.__cuquiProgressListener = progressListener;
     }
 
@@ -1197,8 +1221,6 @@ export const CuquiChrome = {
 
     if (Services.env.exists("CUQUI_SMOKE_TEST_OUT")) {
       runSmokeTest(win);
-    } else if (!Services.prefs.getBoolPref("cuqui.onboardingCompleted", false)) {
-      openOrFocusWebUIPage(win, "welcome");
     }
   },
 
@@ -1219,7 +1241,7 @@ export const CuquiChrome = {
     }
     if (win?.__cuquiProgressListener && win.gBrowser) {
       try {
-        win.gBrowser.removeProgressListener(win.__cuquiProgressListener);
+        win.gBrowser.removeTabsProgressListener(win.__cuquiProgressListener);
       } catch {
         // Ignore teardown errors.
       }
