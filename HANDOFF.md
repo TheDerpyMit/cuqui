@@ -1,31 +1,37 @@
 # Cuqui Browser — Session Handoff
 
-Use this file to pick up seamlessly on a remote build machine or fresh agent session.
+Use this file to pick up seamlessly on a remote build machine, Codespace, or fresh agent session.
 
 ## 1. Project Direction
-- **Engine**: Brave-style **Chromium Fork (C++ + Rust)** patch-overlay architecture targeting faster real-world page loads and lower RAM than Chrome, Arc, and Brave (`chromium/args.gn` de-Googled ThinLTO/official flags + Rust pre-Blink adblocking + aggressive idle Space/tab sleeping).
+- **Engine**: **Firefox / Gecko 162.0 (C++ + Rust)** Zen-style patch-overlay browser (`gecko/VERSION` pinned to `3b3517624c5bab67b528f761ad4f6b2320c0454c`).
+  - **Artifact Mode (`gecko/mozconfig.artifact`)**: Pulls precompiled Gecko binaries from Mozilla Taskcluster + compiles/bundles Cuqui's native Rust `libcuqui_ffi`, `webui/`, branding, and chrome/Necko overlay in minutes on any machine (8 GB+ RAM, ~12 GB free disk).
+  - **Full Release Mode (`gecko/mozconfig.release`)**: Full C++ + Rust `--enable-lto=thin` compilation on 16+ core machines (`.devcontainer/devcontainer.json` configured for GitHub Codespaces).
 - **Repo Structure**:
-  - `crates/cuqui-core` — Spaces (`Personal`, `Studio`, `Roam`), idle tab sleeper, appearance & layout state.
-  - `crates/cuqui-adblock` — Native Rust request filter engine (ready to expand with `adblock-rust` / EasyList).
-  - `crates/cuqui-ffi` — C-ABI `staticlib` + `include/cuqui_ffi.h` wired into Chromium via `chromium/BUILD.gn`.
-  - `chromium/` — GN build flags (`args.gn`), GN targets (`BUILD.gn`), patch scripts (`scripts/`), and C++ hooks (`src/cuqui/`).
-  - `webui/` — React + TypeScript + Vite + `@paper-design/shaders-react` + `motion/react` browser UI.
+  - `crates/cuqui-core` — Spaces (`Personal`, `Studio`, `Roam`), idle tab sleeping, JSON serializer, theme/layout state (zero external Cargo dependencies).
+  - `crates/cuqui-adblock` — Zero-allocation host & fragment ad/tracker blocker with global toggle, custom hosts, and per-site allowlist.
+  - `crates/cuqui-ffi` — C-ABI `staticlib` + `cdylib` + `include/cuqui_ffi.h` loaded via Gecko `ctypes.sys.mjs`.
+  - `gecko/` — Pinned Firefox 162.0 overlay (`branding/cuqui`, `components/cuqui`, `cuqui-prefs.js`) + automated `bootstrap.py`, `build.py`, and `smoke_test.py`.
+  - `webui/` — React + TypeScript + Vite + `@paper-design/shaders-react` + `motion/react` packaged into `chrome://cuqui/content/webui/index.html` (`?page=welcome|start|theme|reading`) and bridged live to Firefox via `window.cuquiGecko`.
 
 ## 2. Design & Typography Decisions
 - **Palette & Glass**: See [THEME.md](./THEME.md) (4 themes from `cuqui-icon.png`: *Midnight Atlas*, *Hearth Espresso*, *Morning Cuqui*, *Meadow & Collar*; 4-layer frosted glass; Paper Shaders `MeshGradient` / `GrainGradient` / `Warp`).
-- **Apple × Zen Setup Language**: See [DESIGN-apple.md](./DESIGN-apple.md).
-  - **Fonts (Zen Browser verified only, no slop fonts)**: `Junicode` (display serif) and `Bricolage Grotesque` (UI/body).
-  - **Setup Screen (`webui/src/components/OnboardingFlow.tsx`)**: Minimalist opaque frosted glass window with *"Welcome to cuqui browser"*, Light/Dark switcher, Apple radius scale (`8px` / `18px` / `9999px`), `400`/`600` weight ladder, zero inner shadows, `scale(0.95)` press feedback, and no redundant Cuqui logos.
+- **Apple × Zen Setup Language**: See [DESIGN-apple.md](./DESIGN-apple.md) (`Junicode` + `Bricolage Grotesque`).
 - **3 Chrome Layouts (Default = Top Bar)**:
-  1. `compact-top-bar` (**Default**) — Unified `58px` frosted top header.
-  2. `vertical-sidebar` — `248px` left rail with Spaces, pinned tiles, and open tabs.
-  3. `collapsed-sidebar` — Zen-style `56px` compact icon rail.
+  1. `compact-top-bar` (**Default**) — Horizontal frosted top chrome.
+  2. `vertical-sidebar` — Expanded left vertical tabs sidebar (`sidebar.verticalTabs = true`).
+  3. `collapsed-sidebar` — Zen-style compact left icon rail.
 
-## 3. Verified State & Next Steps on Remote Machine
-- **Verified locally**:
-  - `cargo check --workspace` passes (`0` warnings/errors in code).
-  - `npm --prefix webui run build` (`tsc --noEmit && vite build`) passes (`0` errors).
-- **Next steps on the remote 32 GB+ machine**:
-  1. Run `python chromium/scripts/check_env.py` and `cargo test --workspace` (requires C++ linker / MSVC on Windows or `clang`/`lld` on Linux).
-  2. Fetch a pinned Chromium checkout into `chromium/src/third_party/chromium/`, wire `chromium/BUILD.gn` + `chromium/args.gn`, and implement `chromium/patches/` (`cuqui://` WebUI hosts, frameless glass window, and `CuquiNetworkThrottle` adblock hook).
-  3. Alternatively, wrap `webui/dist/` in a fast Electron/Chromium `WebContentsView` shell for immediate daily-driver testing.
+## 3. Build, Test & Packaging Commands
+```bash
+# 1. Rust unit & FFI tests (zero warnings)
+cargo test --workspace
+
+# 2. Build WebUI production bundle
+npm --prefix webui run build
+
+# 3. Bootstrap, build & package real Gecko Cuqui Browser
+python3 gecko/scripts/build.py --mode artifact --package
+
+# 4. Run live Xvfb/headless Gecko + Rust FFI + Necko adblock smoke test
+python3 gecko/scripts/smoke_test.py
+```

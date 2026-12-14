@@ -1,0 +1,271 @@
+"""Fetch pinned Firefox/Gecko 162.0 source and apply Cuqui's Rust FFI, WebUI, branding, and chrome overlay."""
+
+from __future__ import annotations
+
+import argparse
+import platform
+import shutil
+import subprocess
+from pathlib import Path
+
+
+def parse_version_file(path: Path) -> dict[str, str]:
+    info: dict[str, str] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        info[k.strip()] = v.strip()
+    return info
+
+
+def run(cmd: list[str], cwd: Path) -> None:
+    print(f"+ {' '.join(cmd)}")
+    subprocess.run(cmd, cwd=str(cwd), check=True)
+
+
+def npm_executable() -> str:
+    return shutil.which("npm.cmd") or shutil.which("npm") or "npm"
+
+
+def cargo_executable() -> str:
+    return shutil.which("cargo") or "cargo"
+
+
+def native_lib_name() -> str:
+    system = platform.system()
+    if system == "Windows":
+        return "cuqui_ffi.dll"
+    if system == "Darwin":
+        return "libcuqui_ffi.dylib"
+    return "libcuqui_ffi.so"
+
+
+def ensure_firefox_checkout(src_dir: Path, repo_url: str, commit: str, skip_fetch: bool) -> None:
+    if not (src_dir / ".git").exists():
+        if skip_fetch:
+            raise RuntimeError(f"Firefox checkout missing at {src_dir} and --skip-fetch was passed.")
+        src_dir.mkdir(parents=True, exist_ok=True)
+        run(["git", "init", "-q"], cwd=src_dir)
+        run(["git", "remote", "add", "origin", repo_url], cwd=src_dir)
+
+    head = subprocess.run(
+        ["git", "rev-parse", "--verify", "HEAD"],
+        cwd=str(src_dir),
+        capture_output=True,
+        text=True,
+    )
+    current = head.stdout.strip() if head.returncode == 0 else ""
+    if current != commit:
+        if skip_fetch:
+            raise RuntimeError(
+                f"Firefox HEAD is {current or 'none'}, expected {commit} (--skip-fetch)."
+            )
+        run(["git", "fetch", "--depth", "1", "origin", commit], cwd=src_dir)
+        run(["git", "checkout", "-f", "FETCH_HEAD"], cwd=src_dir)
+
+    # Restore upstream files touched by surgical wiring before re-applying cleanly.
+    surgical_files = [
+        "browser/base/content/browser.xhtml",
+        "browser/components/moz.build",
+        "browser/components/BrowserComponents.manifest",
+        "browser/themes/shared/browser-shared.css",
+        "browser/installer/package-manifest.in",
+    ]
+    run(["git", "checkout", "--", *surgical_files], cwd=src_dir)
+
+
+def build_rust_ffi(repo_root: Path, native_stage_dir: Path) -> Path:
+    run([cargo_executable(), "build", "--release", "-p", "cuqui-ffi"], cwd=repo_root)
+    lib_name = native_lib_name()
+    built_lib = repo_root / "target" / "release" / lib_name
+    if not built_lib.exists():
+        raise FileNotFoundError(f"Expected Rust FFI library at {built_lib}")
+    native_stage_dir.mkdir(parents=True, exist_ok=True)
+    staged_lib = native_stage_dir / lib_name
+    shutil.copy2(built_lib, staged_lib)
+    print(f"Staged Rust FFI library -> {staged_lib}")
+    return staged_lib
+
+
+def build_and_stage_webui(repo_root: Path, webui_stage_dir: Path, skip_webui: bool) -> None:
+    webui_dir = repo_root / "webui"
+    dist_dir = webui_dir / "dist"
+    if not skip_webui or not dist_dir.exists():
+        if not (webui_dir / "node_modules").exists():
+            run([npm_executable(), "--prefix", str(webui_dir), "install"], cwd=repo_root)
+        run([npm_executable(), "--prefix", str(webui_dir), "run", "build"], cwd=repo_root)
+
+    if webui_stage_dir.exists():
+        shutil.rmtree(webui_stage_dir)
+    shutil.copytree(dist_dir, webui_stage_dir)
+    print(f"Staged WebUI bundle -> {webui_stage_dir}")
+
+
+def generate_branding_icons(icon_src: Path, branding_dest: Path) -> None:
+    try:
+        from PIL import Image
+    except ImportError:
+        print("Pillow not installed; keeping template PNG icons.")
+        return
+
+    img = Image.open(icon_src).convert("RGBA")
+    for size in (16, 32, 48, 64, 128):
+        resized = img.resize((size, size), Image.Resampling.LANCZOS)
+        resized.save(branding_dest / f"default{size}.png", format="PNG")
+
+    content_dir = branding_dest / "content"
+    content_dir.mkdir(parents=True, exist_ok=True)
+    img.resize((128, 128), Image.Resampling.LANCZOS).save(content_dir / "about.png", format="PNG")
+    img.resize((128, 128), Image.Resampling.LANCZOS).save(content_dir / "about-logo.png", format="PNG")
+    img.resize((256, 256), Image.Resampling.LANCZOS).save(content_dir / "about-logo@2x.png", format="PNG")
+    img.resize((128, 128), Image.Resampling.LANCZOS).save(content_dir / "about-logo-private.png", format="PNG")
+    img.resize((256, 256), Image.Resampling.LANCZOS).save(content_dir / "about-logo-private@2x.png", format="PNG")
+
+    img.resize((70, 70), Image.Resampling.LANCZOS).save(branding_dest / "VisualElements_70.png", format="PNG")
+    img.resize((150, 150), Image.Resampling.LANCZOS).save(branding_dest / "VisualElements_150.png", format="PNG")
+    img.resize((70, 70), Image.Resampling.LANCZOS).save(branding_dest / "PrivateBrowsing_70.png", format="PNG")
+    img.resize((150, 150), Image.Resampling.LANCZOS).save(branding_dest / "PrivateBrowsing_150.png", format="PNG")
+
+    ico_sizes = [(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
+    img.save(branding_dest / "firefox.ico", format="ICO", sizes=ico_sizes)
+    img.save(branding_dest / "document.ico", format="ICO", sizes=[(16, 16), (32, 32), (48, 48)])
+
+
+def apply_branding_overlay(repo_root: Path, src_dir: Path) -> None:
+    unofficial_dir = src_dir / "browser" / "branding" / "unofficial"
+    dest_dir = src_dir / "browser" / "branding" / "cuqui"
+    overlay_branding = repo_root / "gecko" / "overlay" / "browser" / "branding" / "cuqui"
+
+    if dest_dir.exists():
+        shutil.rmtree(dest_dir)
+    shutil.copytree(unofficial_dir, dest_dir)
+
+    for src_file in overlay_branding.rglob("*"):
+        if src_file.is_file():
+            rel = src_file.relative_to(overlay_branding)
+            target = dest_dir / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src_file, target)
+
+    icon_src = repo_root / "cuqui-icon.png"
+    if icon_src.exists():
+        generate_branding_icons(icon_src, dest_dir)
+    print(f"Applied Cuqui branding -> {dest_dir}")
+
+
+def apply_cuqui_component_overlay(repo_root: Path, src_dir: Path) -> None:
+    overlay_comp = repo_root / "gecko" / "overlay" / "browser" / "components" / "cuqui"
+    dest_comp = src_dir / "browser" / "components" / "cuqui"
+
+    if dest_comp.exists():
+        shutil.rmtree(dest_comp)
+    shutil.copytree(overlay_comp, dest_comp)
+
+    # Dynamically append all SVG chrome icons and built WebUI files into jar.mn.
+    jar_path = dest_comp / "jar.mn"
+    lines = jar_path.read_text(encoding="utf-8").splitlines()
+    icons_root = dest_comp / "content" / "icons"
+    if icons_root.exists():
+        for icon in sorted(icons_root.glob("*.svg")):
+            rel = icon.name
+            lines.append(f"  content/cuqui/icons/{rel:<38} (content/icons/{rel})")
+    webui_root = dest_comp / "webui"
+    for asset in sorted(webui_root.rglob("*")):
+        if asset.is_file():
+            rel = asset.relative_to(webui_root).as_posix()
+            lines.append(f"  content/cuqui/webui/{rel:<38} (webui/{rel})")
+    jar_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"Applied Cuqui component overlay -> {dest_comp}")
+
+
+def wire_upstream_hooks(src_dir: Path) -> None:
+    # 1. browser/components/moz.build
+    moz_build = src_dir / "browser" / "components" / "moz.build"
+    text = moz_build.read_text(encoding="utf-8")
+    if '"cuqui",' not in text:
+        anchor = '    "contextualidentity",'
+        if anchor not in text:
+            raise RuntimeError(f"Could not find {anchor!r} in {moz_build}")
+        text = text.replace(anchor, f'{anchor}\n    "cuqui",', 1)
+        moz_build.write_text(text, encoding="utf-8")
+
+    # 2. browser/components/BrowserComponents.manifest
+    manifest = src_dir / "browser" / "components" / "BrowserComponents.manifest"
+    m_text = manifest.read_text(encoding="utf-8")
+    if "CuquiChrome.sys.mjs" not in m_text:
+        m_text = (
+            m_text.rstrip()
+            + "\n\n# Cuqui Browser components\n"
+            + "category browser-before-ui-startup moz-src:///browser/components/cuqui/CuquiAdblock.sys.mjs CuquiAdblock.init\n"
+            + "category browser-window-delayed-startup moz-src:///browser/components/cuqui/CuquiChrome.sys.mjs CuquiChrome.init\n"
+            + "category browser-window-unload-delayed-startup moz-src:///browser/components/cuqui/CuquiChrome.sys.mjs CuquiChrome.uninit\n"
+        )
+        manifest.write_text(m_text, encoding="utf-8")
+
+    # 3. browser/base/content/browser.xhtml
+    browser_xhtml = src_dir / "browser" / "base" / "content" / "browser.xhtml"
+    xhtml_text = browser_xhtml.read_text(encoding="utf-8")
+    cuqui_link = '<link rel="stylesheet" href="chrome://cuqui/content/cuqui-chrome.css" />'
+    if cuqui_link not in xhtml_text:
+        anchor = (
+            '  <link\n'
+            '    rel="stylesheet"\n'
+            '    href="chrome://global/content/resistfingerprinting/letterboxing.css"\n'
+            '  />'
+        )
+        if anchor not in xhtml_text:
+            raise RuntimeError(f"Could not find letterboxing.css anchor in {browser_xhtml}")
+        xhtml_text = xhtml_text.replace(anchor, f"{anchor}\n  {cuqui_link}", 1)
+        browser_xhtml.write_text(xhtml_text, encoding="utf-8")
+
+    # 4. browser/installer/package-manifest.in
+    pkg_manifest = src_dir / "browser" / "installer" / "package-manifest.in"
+    pkg_text = pkg_manifest.read_text(encoding="utf-8")
+    ffi_line = "@BINPATH@/@DLL_PREFIX@cuqui_ffi@DLL_SUFFIX@"
+    if ffi_line not in pkg_text:
+        anchor = "@BINPATH@/@DLL_PREFIX@xul@DLL_SUFFIX@"
+        if anchor not in pkg_text:
+            raise RuntimeError(f"Could not find {anchor!r} in {pkg_manifest}")
+        pkg_text = pkg_text.replace(anchor, f"{anchor}\n{ffi_line}", 1)
+        pkg_manifest.write_text(pkg_text, encoding="utf-8")
+
+    print("Wired Cuqui hooks into Firefox source tree cleanly.")
+
+
+def bootstrap(skip_fetch: bool = False, skip_webui: bool = False) -> Path:
+    repo_root = Path(__file__).resolve().parent.parent.parent
+    gecko_dir = repo_root / "gecko"
+    version_info = parse_version_file(gecko_dir / "VERSION")
+    src_dir = gecko_dir / "src" / "firefox"
+
+    ensure_firefox_checkout(
+        src_dir=src_dir,
+        repo_url=version_info["FIREFOX_REPO"],
+        commit=version_info["FIREFOX_COMMIT"],
+        skip_fetch=skip_fetch,
+    )
+
+    overlay_comp = gecko_dir / "overlay" / "browser" / "components" / "cuqui"
+    build_rust_ffi(repo_root, overlay_comp / "native")
+    build_and_stage_webui(repo_root, overlay_comp / "webui", skip_webui=skip_webui)
+    apply_branding_overlay(repo_root, src_dir)
+    apply_cuqui_component_overlay(repo_root, src_dir)
+    wire_upstream_hooks(src_dir)
+    return src_dir
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Bootstrap Cuqui Browser on Firefox/Gecko.")
+    parser.add_argument("--skip-fetch", action="store_true", help="Do not fetch from GitHub.")
+    parser.add_argument("--skip-webui", action="store_true", help="Reuse existing webui/dist.")
+    args = parser.parse_args()
+
+    src_dir = bootstrap(skip_fetch=args.skip_fetch, skip_webui=args.skip_webui)
+    print(f"\nBootstrap complete. Firefox + Cuqui tree ready at: {src_dir}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

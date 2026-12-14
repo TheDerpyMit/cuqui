@@ -1,18 +1,59 @@
-import { BookOpen, Bookmark, Compass, Palette, Search } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { BookOpen, Compass, Palette, Puzzle, Search, SlidersHorizontal } from 'lucide-react';
 
 interface StartPageProps {
   activeSpace: string;
-  onOpenCommandPalette: () => void;
+  onOpenCommandPalette?: () => void;
   onNavigate: (url: string) => void;
+  adblockEnabled?: boolean;
+  blockedCount?: number;
+  geckoMode?: boolean;
 }
 
-export function StartPage({ activeSpace, onOpenCommandPalette, onNavigate }: StartPageProps) {
-  const shortcuts = [
-    { label: 'Theme Studio', sub: 'cuqui://theme', icon: Palette, url: 'cuqui://theme' },
-    { label: 'Quiet Reader', sub: 'cuqui://reading', icon: BookOpen, url: 'cuqui://reading' },
-    { label: 'Daily Digest', sub: '4 stories', icon: Compass, url: 'cuqui://reading' },
-    { label: 'Bookmarks', sub: '12 saved', icon: Bookmark, url: 'cuqui://theme' },
-  ];
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+export function StartPage({
+  activeSpace,
+  onOpenCommandPalette,
+  onNavigate,
+  adblockEnabled = true,
+  blockedCount = 0,
+  geckoMode = false,
+}: StartPageProps) {
+  const [query, setQuery] = useState('');
+
+  const shortcuts = geckoMode
+    ? [
+        { label: 'Theme Studio', sub: 'cuqui://theme', icon: Palette, url: 'cuqui://theme' },
+        { label: 'Quiet Reader', sub: 'cuqui://reading', icon: BookOpen, url: 'cuqui://reading' },
+        { label: 'Firefox Add-ons', sub: 'addons.mozilla.org', icon: Puzzle, url: 'https://addons.mozilla.org' },
+        { label: 'Preferences', sub: 'about:preferences', icon: SlidersHorizontal, url: 'about:preferences' },
+      ]
+    : [
+        { label: 'Theme Studio', sub: 'cuqui://theme', icon: Palette, url: 'cuqui://theme' },
+        { label: 'Quiet Reader', sub: 'cuqui://reading', icon: BookOpen, url: 'cuqui://reading' },
+        { label: 'Daily Digest', sub: '4 stories', icon: Compass, url: 'cuqui://reading' },
+        { label: 'Preferences', sub: 'cuqui://theme', icon: SlidersHorizontal, url: 'cuqui://theme' },
+      ];
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = query.trim();
+    if (!trimmed) {
+      onOpenCommandPalette?.();
+      return;
+    }
+    onNavigate(trimmed);
+  };
+
+  const shieldLabel = adblockEnabled
+    ? `RUST ADBLOCK ACTIVE${blockedCount > 0 ? ` · ${blockedCount} BLOCKED` : ''}`
+    : 'RUST ADBLOCK PAUSED';
 
   return (
     <div
@@ -36,7 +77,7 @@ export function StartPage({ activeSpace, onOpenCommandPalette, onNavigate }: Sta
             letterSpacing: '-0.015em',
           }}
         >
-          Good afternoon
+          {getGreeting()}
         </h1>
         <span
           style={{
@@ -46,43 +87,73 @@ export function StartPage({ activeSpace, onOpenCommandPalette, onNavigate }: Sta
             letterSpacing: '0.03em',
           }}
         >
-          {activeSpace.toUpperCase()} SPACE · RUST ADBLOCK ACTIVE
+          {activeSpace.toUpperCase()} SPACE · {shieldLabel}
         </span>
       </div>
 
-      <button
-        type="button"
-        onClick={onOpenCommandPalette}
+      <form
+        onSubmit={handleSubmit}
         className="cuqui-card"
         style={{
           width: '100%',
           maxWidth: '540px',
-          padding: '13px 18px',
+          padding: '10px 16px',
           borderRadius: 'var(--radius-pill)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: '10px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <Search size={16} style={{ color: 'var(--accent-primary)' }} />
-          <span style={{ fontSize: '14px', color: 'var(--ink-muted)' }}>
-            Search the web or enter URL...
-          </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: 0 }}>
+          <Search size={16} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search the web or enter URL..."
+            aria-label="Search the web or enter URL"
+            style={{
+              flex: 1,
+              minWidth: 0,
+              fontSize: '14px',
+              color: 'var(--ink-primary)',
+            }}
+          />
         </div>
-        <span
-          className="cuqui-inset"
-          style={{
-            padding: '3px 8px',
-            borderRadius: '7px',
-            fontFamily: 'var(--font-mono)',
-            fontSize: '11px',
-            color: 'var(--ink-secondary)',
-          }}
-        >
-          ⌘K
-        </span>
-      </button>
+        {onOpenCommandPalette ? (
+          <button
+            type="button"
+            onClick={onOpenCommandPalette}
+            className="cuqui-inset"
+            style={{
+              padding: '3px 8px',
+              borderRadius: '7px',
+              fontFamily: 'var(--font-mono)',
+              fontSize: '11px',
+              color: 'var(--ink-secondary)',
+              flexShrink: 0,
+            }}
+          >
+            ⌘K
+          </button>
+        ) : (
+          <button
+            type="submit"
+            className="cuqui-inset"
+            style={{
+              padding: '4px 10px',
+              borderRadius: '7px',
+              fontFamily: 'var(--font-mono)',
+              fontSize: '11px',
+              color: 'var(--ink-secondary)',
+              flexShrink: 0,
+            }}
+          >
+            Go ↵
+          </button>
+        )}
+      </form>
 
       <div style={{ display: 'flex', gap: '12px', width: '100%', maxWidth: '540px' }}>
         {shortcuts.map((item) => {

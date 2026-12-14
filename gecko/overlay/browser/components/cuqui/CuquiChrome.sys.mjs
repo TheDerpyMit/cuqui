@@ -1,0 +1,984 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+import {
+  setInterval,
+  clearInterval,
+  setTimeout,
+  clearTimeout,
+} from "resource://gre/modules/Timer.sys.mjs";
+import { CuquiNative } from "moz-src:///browser/components/cuqui/CuquiNative.sys.mjs";
+import { CuquiAdblock } from "moz-src:///browser/components/cuqui/CuquiAdblock.sys.mjs";
+import {
+  CUQUI_SPACES,
+  CuquiSpaces,
+} from "moz-src:///browser/components/cuqui/CuquiSpaces.sys.mjs";
+
+const CUQUI_WEBUI_BASE = "chrome://cuqui/content/webui/index.html";
+const VALID_THEMES = new Set([
+  "midnight-atlas",
+  "hearth-espresso",
+  "morning-cuqui",
+  "meadow-collar",
+]);
+const LIGHT_THEMES = new Set(["morning-cuqui", "meadow-collar"]);
+const VALID_GLASS = new Set(["soft", "crystal", "mist"]);
+const VALID_SHADERS = new Set(["calm-mesh", "tactile-grain", "fluid-warp"]);
+const VALID_LAYOUTS = new Set([
+  "compact-top-bar",
+  "vertical-sidebar",
+  "collapsed-sidebar",
+]);
+
+const windowTimers = new WeakMap();
+let globalObserversInstalled = false;
+
+function pageUrl(page) {
+  return `${CUQUI_WEBUI_BASE}?page=${page}`;
+}
+
+function resolveInputToUrl(raw) {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) {
+    return pageUrl("start");
+  }
+  if (trimmed === "cuqui://start") return pageUrl("start");
+  if (trimmed === "cuqui://theme") return pageUrl("theme");
+  if (trimmed === "cuqui://reading") return pageUrl("reading");
+  if (trimmed === "cuqui://welcome") return pageUrl("welcome");
+
+  if (/^(https?:|about:|chrome:|file:|data:|moz-extension:)/i.test(trimmed)) {
+    return trimmed;
+  }
+
+  if (
+    !trimmed.includes(" ") &&
+    /^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?(\/.*)?$/i.test(trimmed)
+  ) {
+    return `http://${trimmed}`;
+  }
+
+  if (!trimmed.includes(" ") && trimmed.includes(".")) {
+    return `https://${trimmed}`;
+  }
+
+  return `https://duckduckgo.com/?q=${encodeURIComponent(trimmed)}`;
+}
+
+function getAppearanceFromPrefs() {
+  const theme = Services.prefs.getStringPref("cuqui.theme", "midnight-atlas");
+  const glass = Services.prefs.getStringPref("cuqui.glass", "crystal");
+  const shader = Services.prefs.getStringPref("cuqui.shader", "calm-mesh");
+  const layout = Services.prefs.getStringPref("cuqui.layout", "compact-top-bar");
+  return {
+    theme: VALID_THEMES.has(theme) ? theme : "midnight-atlas",
+    glass: VALID_GLASS.has(glass) ? glass : "crystal",
+    shader: VALID_SHADERS.has(shader) ? shader : "calm-mesh",
+    layout: VALID_LAYOUTS.has(layout) ? layout : "compact-top-bar",
+    shaderPaused: Services.prefs.getBoolPref("cuqui.shaderPaused", false),
+    onboardingCompleted: Services.prefs.getBoolPref(
+      "cuqui.onboardingCompleted",
+      false
+    ),
+  };
+}
+
+function buildStateSnapshot(win) {
+  const appearance = getAppearanceFromPrefs();
+  return {
+    ...appearance,
+    activeSpace: win ? CuquiSpaces.getActiveSpace(win) : "personal",
+    adblockEnabled: CuquiAdblock.isEnabled(),
+    blockedCount: CuquiAdblock.blockedCount(),
+    nativeRustLoaded: CuquiNative.isNativeLoaded(),
+    rustVersion: CuquiNative.version(),
+    idleSleepMs: Services.prefs.getIntPref("cuqui.idleSleepMs", 300000),
+  };
+}
+
+function syncSpaceBarPlacement(win, layout) {
+  const doc = win?.document;
+  if (!doc || win.closed) {
+    return;
+  }
+  const spaceBar = doc.getElementById("cuqui-space-bar");
+  const controlsGroup = doc.getElementById("cuqui-controls-group");
+  const verticalTabs = doc.getElementById("vertical-tabs");
+  if (!spaceBar || !controlsGroup) {
+    return;
+  }
+
+  if (layout === "vertical-sidebar" && verticalTabs) {
+    if (spaceBar.parentElement !== verticalTabs) {
+      verticalTabs.prepend(spaceBar);
+    }
+  } else {
+    const themeBtn = doc.getElementById("cuqui-theme-btn");
+    if (spaceBar.parentElement !== controlsGroup) {
+      if (themeBtn && themeBtn.parentElement === controlsGroup) {
+        controlsGroup.insertBefore(spaceBar, themeBtn);
+      } else {
+        controlsGroup.appendChild(spaceBar);
+      }
+    }
+  }
+}
+
+function syncToolbarButtons(win) {
+  const doc = win?.document;
+  if (!doc || win.closed) {
+    return;
+  }
+  const { layout } = getAppearanceFromPrefs();
+  const layoutBtn = doc.getElementById("cuqui-layout-btn");
+  if (layoutBtn) {
+    const tip =
+      layout === "vertical-sidebar"
+        ? "Layout: Vertical Glass Sidebar (Ctrl+Shift+L to cycle)"
+        : layout === "collapsed-sidebar"
+          ? "Layout: Collapsed Icon Rail (Ctrl+Shift+L to cycle)"
+          : "Layout: Compact Top Bar (Ctrl+Shift+L to cycle)";
+    layoutBtn.setAttribute("tooltiptext", tip);
+  }
+
+  const splitBtn = doc.getElementById("cuqui-split-btn");
+  if (splitBtn) {
+    const isSplit = Boolean(win.gBrowser?.selectedTab?.splitview);
+    splitBtn.toggleAttribute("checked", isSplit);
+  }
+}
+
+function applyAppearanceToWindow(win) {
+  if (!win || win.closed) {
+    return;
+  }
+  const doc = win.document;
+  const root = doc.documentElement;
+  const { theme, glass, layout } = getAppearanceFromPrefs();
+  const isLight = LIGHT_THEMES.has(theme);
+
+  root.dataset.cuquiTheme = theme;
+  root.dataset.cuquiGlass = glass;
+  root.dataset.cuquiLayout = layout;
+  root.dataset.cuquiPolarity = isLight ? "light" : "dark";
+  root.dataset.cuquiSpace = CuquiSpaces.getActiveSpace(win);
+
+  try {
+    // Harmonize light-dark() system surfaces (menus, popups, scrollbars) with active Cuqui theme.
+    Services.prefs.setIntPref("ui.systemUsesDarkTheme", isLight ? 0 : 1);
+  } catch {
+    // Ignore if pref is locked in test harness.
+  }
+
+  syncSpaceBarPlacement(win, layout);
+  syncToolbarButtons(win);
+}
+
+function applyLayoutToWindow(win, layout) {
+  if (!win || win.closed) {
+    return;
+  }
+  try {
+    if (layout === "compact-top-bar") {
+      Services.prefs.setBoolPref("sidebar.verticalTabs", false);
+      Services.prefs.setStringPref("sidebar.visibility", "hide-launcher");
+      if (win.SidebarController?._state) {
+        win.SidebarController._state.enterVisibilityMode?.("hide-launcher");
+        win.SidebarController._state.userLauncherVisible = false;
+        win.SidebarController._state.launcherExpanded = false;
+        win.SidebarController.updateToolbarButton?.();
+      }
+    } else if (layout === "vertical-sidebar") {
+      Services.prefs.setBoolPref("sidebar.revamp", true);
+      Services.prefs.setBoolPref("sidebar.verticalTabs", true);
+      Services.prefs.setStringPref("sidebar.visibility", "always-show");
+      if (win.SidebarController?._state) {
+        win.SidebarController._state.enterVisibilityMode?.("always-show");
+        win.SidebarController._state.launcherExpanded = true;
+        win.SidebarController.updateToolbarButton?.();
+      }
+    } else if (layout === "collapsed-sidebar") {
+      Services.prefs.setBoolPref("sidebar.revamp", true);
+      Services.prefs.setBoolPref("sidebar.verticalTabs", true);
+      Services.prefs.setStringPref("sidebar.visibility", "always-show");
+      const collapse = () => {
+        if (!win.closed && win.SidebarController?._state) {
+          win.SidebarController._state.launcherExpanded = false;
+          win.SidebarController.updateToolbarButton?.();
+        }
+      };
+      collapse();
+      setTimeout(collapse, 80);
+    }
+  } catch {
+    // Ignore sidebar layout errors during early window teardown.
+  }
+  applyAppearanceToWindow(win);
+  setTimeout(() => {
+    if (!win.closed) {
+      syncSpaceBarPlacement(win, layout);
+      syncToolbarButtons(win);
+    }
+  }, 100);
+}
+
+function updateShieldButton(win) {
+  if (!win || win.closed) {
+    return;
+  }
+  const btn = win.document.getElementById("cuqui-shield-btn");
+  if (!btn) {
+    return;
+  }
+  const enabled = CuquiAdblock.isEnabled();
+  const count = CuquiAdblock.blockedCount();
+  let currentHost = "";
+  try {
+    const uri = win.gBrowser?.selectedBrowser?.currentURI;
+    if (uri && (uri.schemeIs("http") || uri.schemeIs("https"))) {
+      currentHost = uri.host || "";
+    }
+  } catch {
+    currentHost = "";
+  }
+  const siteAllowed = currentHost
+    ? CuquiAdblock.isSiteAllowed(currentHost)
+    : false;
+
+  btn.setAttribute("label", enabled ? String(count) : "Off");
+  btn.toggleAttribute("disabled-shield", !enabled || siteAllowed);
+  btn.setAttribute(
+    "tooltiptext",
+    !enabled
+      ? "Cuqui Rust Adblock is paused globally (click to manage)"
+      : siteAllowed
+        ? `Shield paused on ${currentHost} (click to resume)`
+        : currentHost
+          ? `Cuqui Rust Adblock active on ${currentHost} (${count} blocked)`
+          : `Cuqui Rust Adblock active (${count} blocked)`
+  );
+}
+
+function broadcastStateToAllWindows() {
+  for (const win of Services.wm.getEnumerator("navigator:browser")) {
+    if (win.closed) {
+      continue;
+    }
+    applyAppearanceToWindow(win);
+    updateShieldButton(win);
+
+    const snapshot = buildStateSnapshot(win);
+    for (const tab of Array.from(win.gBrowser?.tabs || [])) {
+      try {
+        const browser = tab.linkedBrowser;
+        const href = browser?.currentURI?.spec || "";
+        if (!href.startsWith("chrome://cuqui/content/webui/")) {
+          continue;
+        }
+        const contentWin = browser.contentWindow;
+        if (!contentWin) {
+          continue;
+        }
+        const detail = Cu.cloneInto(snapshot, contentWin);
+        contentWin.dispatchEvent(
+          new contentWin.CustomEvent("cuqui-state-changed", { detail })
+        );
+      } catch {
+        // Ignore cross-compartment or closing tab frames.
+      }
+    }
+  }
+}
+
+function attachWebUIBridge(doc) {
+  const contentWin = doc?.defaultView;
+  if (!contentWin || contentWin.__cuquiBridgeAttached) {
+    return;
+  }
+  contentWin.__cuquiBridgeAttached = true;
+
+  const getChromeWin = () =>
+    contentWin.browsingContext?.topChromeWindow ||
+    Services.wm.getMostRecentWindow("navigator:browser");
+
+  const listeners = new Set();
+  const handleStateChanged = (ev) => {
+    const state = ev?.detail || buildStateSnapshot(getChromeWin());
+    for (const cb of listeners) {
+      try {
+        cb(state);
+      } catch {
+        // Ignore stale listener.
+      }
+    }
+  };
+  contentWin.addEventListener("cuqui-state-changed", handleStateChanged);
+
+  const api = {
+    getState() {
+      return Cu.cloneInto(buildStateSnapshot(getChromeWin()), contentWin);
+    },
+
+    setAppearance(patch) {
+      if (!patch || typeof patch !== "object") {
+        return;
+      }
+      if (typeof patch.theme === "string" && VALID_THEMES.has(patch.theme)) {
+        Services.prefs.setStringPref("cuqui.theme", patch.theme);
+      }
+      if (typeof patch.glass === "string" && VALID_GLASS.has(patch.glass)) {
+        Services.prefs.setStringPref("cuqui.glass", patch.glass);
+      }
+      if (typeof patch.shader === "string" && VALID_SHADERS.has(patch.shader)) {
+        Services.prefs.setStringPref("cuqui.shader", patch.shader);
+      }
+      if (typeof patch.layout === "string" && VALID_LAYOUTS.has(patch.layout)) {
+        Services.prefs.setStringPref("cuqui.layout", patch.layout);
+        const win = getChromeWin();
+        applyLayoutToWindow(win, patch.layout);
+      }
+      if (typeof patch.shaderPaused === "boolean") {
+        Services.prefs.setBoolPref("cuqui.shaderPaused", patch.shaderPaused);
+      }
+      if (typeof patch.onboardingCompleted === "boolean") {
+        Services.prefs.setBoolPref(
+          "cuqui.onboardingCompleted",
+          patch.onboardingCompleted
+        );
+      }
+      broadcastStateToAllWindows();
+    },
+
+    setAdblockEnabled(enabled) {
+      CuquiAdblock.setEnabled(Boolean(enabled));
+      broadcastStateToAllWindows();
+    },
+
+    setIdleSleepMs(ms) {
+      const value = Math.max(0, Number(ms) || 0);
+      Services.prefs.setIntPref("cuqui.idleSleepMs", value);
+      broadcastStateToAllWindows();
+    },
+
+    sleepBackgroundTabsNow() {
+      const win = getChromeWin();
+      return CuquiSpaces.sleepBackgroundTabsNow(win);
+    },
+
+    switchSpace(spaceId) {
+      const win = getChromeWin();
+      CuquiSpaces.switchSpace(win, spaceId);
+      broadcastStateToAllWindows();
+    },
+
+    navigate(input) {
+      const win = getChromeWin();
+      if (!win?.gBrowser) {
+        return;
+      }
+      const targetUrl = resolveInputToUrl(input);
+      win.gBrowser.loadURI(Services.io.newURI(targetUrl), {
+        triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+      });
+    },
+
+    completeOnboarding() {
+      Services.prefs.setBoolPref("cuqui.onboardingCompleted", true);
+      const win = getChromeWin();
+      if (win?.gBrowser) {
+        win.gBrowser.loadURI(Services.io.newURI(pageUrl("start")), {
+          triggeringPrincipal:
+            Services.scriptSecurityManager.getSystemPrincipal(),
+        });
+      }
+      broadcastStateToAllWindows();
+    },
+
+    onStateChange(cb) {
+      if (typeof cb !== "function") {
+        return () => {};
+      }
+      listeners.add(cb);
+      return () => {
+        listeners.delete(cb);
+      };
+    },
+  };
+
+  contentWin.cuquiGecko = api;
+  contentWin.dispatchEvent(new contentWin.CustomEvent("cuqui-gecko-ready"));
+}
+
+function ensureGlobalObservers() {
+  if (globalObserversInstalled) {
+    return;
+  }
+  globalObserversInstalled = true;
+
+  const observer = {
+    observe(subject, topic) {
+      if (topic === "document-element-inserted") {
+        const href = subject?.location?.href || "";
+        if (href.startsWith("chrome://cuqui/content/webui/")) {
+          attachWebUIBridge(subject);
+        }
+      } else if (
+        topic === "cuqui-adblock-blocked" ||
+        topic === "cuqui-state-dirty"
+      ) {
+        broadcastStateToAllWindows();
+      }
+    },
+  };
+
+  Services.obs.addObserver(observer, "document-element-inserted");
+  Services.obs.addObserver(observer, "cuqui-adblock-blocked");
+  Services.obs.addObserver(observer, "cuqui-state-dirty");
+}
+
+function setLayout(win, layout) {
+  if (!VALID_LAYOUTS.has(layout)) {
+    return;
+  }
+  Services.prefs.setStringPref("cuqui.layout", layout);
+  applyLayoutToWindow(win, layout);
+  broadcastStateToAllWindows();
+}
+
+function cycleLayout(win) {
+  const order = ["compact-top-bar", "vertical-sidebar", "collapsed-sidebar"];
+  const current = Services.prefs.getStringPref(
+    "cuqui.layout",
+    "compact-top-bar"
+  );
+  const next = order[(order.indexOf(current) + 1) % order.length];
+  setLayout(win, next);
+}
+
+function openOrFocusWebUIPage(win, page) {
+  const target = pageUrl(page);
+  const gBrowser = win?.gBrowser;
+  if (!gBrowser) {
+    return null;
+  }
+  const existing = Array.from(gBrowser.tabs).find(
+    (tab) => tab.linkedBrowser?.currentURI?.spec === target
+  );
+  if (existing) {
+    gBrowser.showTab(existing);
+    gBrowser.selectedTab = existing;
+    return existing;
+  }
+  const tab = gBrowser.addTrustedTab(target);
+  gBrowser.selectedTab = tab;
+  return tab;
+}
+
+function injectToolbarControls(win) {
+  const doc = win.document;
+  if (doc.getElementById("cuqui-controls-group")) {
+    return;
+  }
+
+  const navBar = doc.getElementById("nav-bar");
+  if (!navBar) {
+    return;
+  }
+
+  const group = doc.createXULElement("hbox");
+  group.id = "cuqui-controls-group";
+  group.className = "cuqui-toolbar-group";
+  group.setAttribute("align", "center");
+
+  const layoutBtn = doc.createXULElement("toolbarbutton");
+  layoutBtn.id = "cuqui-layout-btn";
+  layoutBtn.className = "cuqui-icon-btn";
+  layoutBtn.setAttribute(
+    "tooltiptext",
+    "Cycle Cuqui Layout (Ctrl+Shift+L)"
+  );
+  layoutBtn.addEventListener("command", () => cycleLayout(win));
+
+  const splitBtn = doc.createXULElement("toolbarbutton");
+  splitBtn.id = "cuqui-split-btn";
+  splitBtn.className = "cuqui-icon-btn";
+  splitBtn.setAttribute(
+    "tooltiptext",
+    "Toggle Split View (Ctrl+Alt+S)"
+  );
+  splitBtn.addEventListener("command", () => {
+    CuquiSpaces.toggleSplitView(win);
+    syncToolbarButtons(win);
+  });
+
+  const groupBtn = doc.createXULElement("toolbarbutton");
+  groupBtn.id = "cuqui-group-btn";
+  groupBtn.className = "cuqui-icon-btn";
+  groupBtn.setAttribute(
+    "tooltiptext",
+    "Group Current Tab (Ctrl+Shift+G)"
+  );
+  groupBtn.addEventListener("command", () => {
+    CuquiSpaces.createTabGroup(win);
+  });
+
+  const spaceBar = doc.createXULElement("hbox");
+  spaceBar.id = "cuqui-space-bar";
+  spaceBar.className = "cuqui-space-bar";
+  spaceBar.setAttribute("align", "center");
+  for (const space of CUQUI_SPACES) {
+    const btn = doc.createXULElement("toolbarbutton");
+    btn.className = "cuqui-space-btn";
+    btn.dataset.space = space.id;
+    btn.setAttribute("label", space.label);
+    if (space.id === CuquiSpaces.getActiveSpace(win)) {
+      btn.setAttribute("checked", "true");
+    }
+    btn.addEventListener("command", () => {
+      CuquiSpaces.switchSpace(win, space.id);
+    });
+    spaceBar.appendChild(btn);
+  }
+
+  const themeBtn = doc.createXULElement("toolbarbutton");
+  themeBtn.id = "cuqui-theme-btn";
+  themeBtn.className = "cuqui-icon-btn";
+  themeBtn.setAttribute("tooltiptext", "Open Cuqui Theme & Glass Studio");
+  themeBtn.addEventListener("command", () => openOrFocusWebUIPage(win, "theme"));
+
+  const shieldBtn = doc.createXULElement("toolbarbutton");
+  shieldBtn.id = "cuqui-shield-btn";
+  shieldBtn.className = "cuqui-pill-btn cuqui-shield-btn";
+  shieldBtn.setAttribute("label", "0");
+  shieldBtn.addEventListener("command", () => {
+    let currentHost = "";
+    try {
+      const uri = win.gBrowser?.selectedBrowser?.currentURI;
+      if (uri && (uri.schemeIs("http") || uri.schemeIs("https"))) {
+        currentHost = uri.host || "";
+      }
+    } catch {
+      currentHost = "";
+    }
+    if (currentHost) {
+      CuquiAdblock.toggleSiteAllowed(currentHost);
+      win.gBrowser?.reload?.();
+    } else {
+      openOrFocusWebUIPage(win, "theme");
+    }
+  });
+
+  group.appendChild(layoutBtn);
+  group.appendChild(splitBtn);
+  group.appendChild(groupBtn);
+  group.appendChild(spaceBar);
+  group.appendChild(themeBtn);
+  group.appendChild(shieldBtn);
+
+  const anchor =
+    doc.getElementById("nav-bar-overflow-button") ||
+    doc.getElementById("PanelUI-button");
+  if (anchor && anchor.parentElement === navBar) {
+    navBar.insertBefore(group, anchor);
+  } else {
+    navBar.appendChild(group);
+  }
+
+  for (const iconName of ["layout-top.svg", "layout-sidebar.svg", "layout-rail.svg"]) {
+    const preloader = new win.Image();
+    preloader.src = `chrome://cuqui/content/icons/${iconName}`;
+  }
+}
+
+function attachShortcuts(win) {
+  const onKeyDown = (ev) => {
+    const mod = ev.ctrlKey || ev.metaKey;
+    if (!mod) {
+      return;
+    }
+    const key = ev.key?.toLowerCase();
+    if (ev.shiftKey && key === "l") {
+      ev.preventDefault();
+      cycleLayout(win);
+    } else if (ev.altKey && key === "s") {
+      ev.preventDefault();
+      CuquiSpaces.toggleSplitView(win);
+      syncToolbarButtons(win);
+    } else if (ev.shiftKey && key === "g") {
+      ev.preventDefault();
+      CuquiSpaces.createTabGroup(win);
+    }
+  };
+  win.addEventListener("keydown", onKeyDown, true);
+  win.__cuquiKeyHandler = onKeyDown;
+}
+
+function waitForTabReady(tab, predicate, timeoutMs = 15000) {
+  return new Promise((resolve) => {
+    const start = Date.now();
+    const poll = () => {
+      try {
+        if (predicate(tab)) {
+          resolve(true);
+          return;
+        }
+      } catch {
+        // Retry until timeout.
+      }
+      if (Date.now() - start >= timeoutMs) {
+        resolve(false);
+        return;
+      }
+      setTimeout(poll, 100);
+    };
+    poll();
+  });
+}
+
+async function waitFrames(win, extraMs = 250) {
+  const raf = (targetWin) =>
+    new Promise((resolve) => {
+      const id = setTimeout(resolve, 60);
+      try {
+        targetWin.requestAnimationFrame(() => {
+          clearTimeout(id);
+          resolve();
+        });
+      } catch {
+        clearTimeout(id);
+        resolve();
+      }
+    });
+  for (let i = 0; i < 4; i++) {
+    await raf(win);
+    const contentWin = win.gBrowser?.selectedBrowser?.contentWindow;
+    if (contentWin && !contentWin.closed) {
+      try {
+        await raf(contentWin);
+      } catch {
+        // Ignore cross-compartment or closing content frames.
+      }
+    }
+  }
+  if (extraMs > 0) {
+    await new Promise((r) => setTimeout(r, extraMs));
+  }
+}
+
+async function captureWindowPng(win, outFile) {
+  const doc = win.document;
+  const width = Math.max(win.innerWidth || 1280, 960);
+  const height = Math.max(win.innerHeight || 800, 640);
+  const canvas = doc.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+
+  const { theme } = getAppearanceFromPrefs();
+  const clearColor =
+    theme === "morning-cuqui"
+      ? "rgb(250, 244, 236)"
+      : theme === "meadow-collar"
+        ? "rgb(237, 243, 237)"
+        : theme === "hearth-espresso"
+          ? "rgb(20, 13, 10)"
+          : "rgb(11, 17, 32)";
+
+  const snapshot = await win.browsingContext.currentWindowGlobal.drawSnapshot(
+    new win.DOMRect(0, 0, width, height),
+    1,
+    clearColor
+  );
+  ctx.drawImage(snapshot, 0, 0);
+  snapshot.close();
+
+  const blob = await new Promise((resolve) =>
+    canvas.toBlob(resolve, "image/png")
+  );
+  const buffer = await blob.arrayBuffer();
+  await IOUtils.write(outFile, new Uint8Array(buffer));
+}
+
+async function runSmokeTest(win) {
+  const outPath = Services.env.get("CUQUI_SMOKE_TEST_OUT");
+  const testUrl = Services.env.get("CUQUI_SMOKE_TEST_URL");
+  const shotsDir = Services.env.exists("CUQUI_SCREENSHOTS_DIR")
+    ? Services.env.get("CUQUI_SCREENSHOTS_DIR")
+    : "";
+
+  const report = {
+    nativeLoaded: CuquiNative.isNativeLoaded(),
+    nativeLoadError: CuquiNative.loadError(),
+    rustVersion: CuquiNative.version(),
+    chromeCssLoaded: false,
+    controlsVisible: false,
+    railCollapsedWidth: 0,
+    topbarSidebarHidden: false,
+    welcomeWindowVisible: false,
+    webuiLoaded: false,
+    webuiHasBridge: false,
+    webuiPageAttr: "",
+    testPageLoaded: false,
+    testPageUrl: testUrl || "",
+    spacesSwitched: false,
+    tabGroupCreated: false,
+    splitViewCreated: false,
+    tabDiscarded: false,
+    discardedCount: 0,
+    adblockBlockedCount: 0,
+    screenshots: [],
+    error: null,
+  };
+
+  try {
+    if (shotsDir) {
+      await IOUtils.makeDirectory(shotsDir, { ignoreExisting: true });
+      win.resizeTo(1280, 800);
+    }
+    await waitFrames(win, 300);
+
+    report.chromeCssLoaded = Boolean(
+      win
+        .getComputedStyle(win.document.documentElement)
+        .getPropertyValue("--cuqui-accent")
+        .trim()
+    );
+    report.controlsVisible = Boolean(
+      (win.document.getElementById("cuqui-controls-group")?.getBoundingClientRect()
+        .width || 0) > 120
+    );
+
+    // 1. Open Cuqui Start Page (Compact Top Bar + Midnight Atlas)
+    const webuiTab = openOrFocusWebUIPage(win, "start");
+    const webuiOk = await waitForTabReady(webuiTab, (tab) => {
+      const doc = tab.linkedBrowser?.contentDocument;
+      const root = doc?.getElementById("root");
+      return (
+        doc?.readyState === "complete" &&
+        root?.getAttribute("data-cuqui-ready") === "true"
+      );
+    });
+    const webuiDoc = webuiTab.linkedBrowser?.contentDocument;
+    report.webuiLoaded = Boolean(webuiOk);
+    report.webuiHasBridge = Boolean(
+      webuiTab.linkedBrowser?.contentWindow?.cuquiGecko
+    );
+    report.webuiPageAttr =
+      webuiDoc?.getElementById("root")?.getAttribute("data-cuqui-page") || "";
+
+    if (shotsDir) {
+      await waitFrames(win, 300);
+      const p1 = PathUtils.join(shotsDir, "01-topbar-midnight-atlas.png");
+      await captureWindowPng(win, p1);
+      report.screenshots.push(p1);
+    }
+
+    // 2. Load local HTTP test page & exercise live Rust Necko adblocking
+    let httpTab = null;
+    if (testUrl) {
+      httpTab = win.gBrowser.addTrustedTab(testUrl);
+      win.gBrowser.selectedTab = httpTab;
+      const httpOk = await waitForTabReady(httpTab, (tab) => {
+        const uri = tab.linkedBrowser?.currentURI?.spec || "";
+        return uri.startsWith(testUrl) && !tab.hasAttribute("busy");
+      });
+      await waitFrames(win, 700);
+      report.testPageLoaded = Boolean(httpOk);
+    }
+
+    // 3. Switch to Vertical Glass Sidebar + create Tab Group + toggle Split View
+    setLayout(win, "vertical-sidebar");
+    await waitFrames(win, 250);
+
+    const themeTab = openOrFocusWebUIPage(win, "theme");
+    await waitForTabReady(themeTab, (tab) => {
+      const doc = tab.linkedBrowser?.contentDocument;
+      return (
+        doc?.getElementById("root")?.getAttribute("data-cuqui-ready") === "true"
+      );
+    });
+
+    const createdGroup = CuquiSpaces.createTabGroup(win, "Design", "orange");
+    report.tabGroupCreated = Boolean(createdGroup && createdGroup.tabs?.length >= 1);
+
+    const splitResult = CuquiSpaces.toggleSplitView(win);
+    syncToolbarButtons(win);
+    report.splitViewCreated = Boolean(
+      splitResult.active && win.gBrowser.splitViews?.length >= 1
+    );
+
+    if (shotsDir) {
+      await waitFrames(win, 350);
+      const p2 = PathUtils.join(shotsDir, "02-sidebar-splitview-tabgroups.png");
+      await captureWindowPng(win, p2);
+      report.screenshots.push(p2);
+    }
+
+    // Dissolve split view cleanly before testing Rail + Morning Cuqui
+    if (win.gBrowser.selectedTab?.splitview) {
+      CuquiSpaces.toggleSplitView(win);
+      syncToolbarButtons(win);
+    }
+
+    // 4. Switch to Collapsed Icon Rail + Morning Cuqui (Apple Light Glass)
+    Services.prefs.setStringPref("cuqui.theme", "morning-cuqui");
+    setLayout(win, "collapsed-sidebar");
+    broadcastStateToAllWindows();
+    await waitFrames(win, 400);
+    report.railCollapsedWidth = Math.round(
+      win.document.getElementById("sidebar-container")?.getBoundingClientRect()
+        .width || 0
+    );
+    if (shotsDir) {
+      const p3 = PathUtils.join(shotsDir, "03-rail-morning-cuqui.png");
+      await captureWindowPng(win, p3);
+      report.screenshots.push(p3);
+    }
+
+    // 5. Switch to Welcome Onboarding + Compact Top Bar + Midnight Atlas
+    if (shotsDir) {
+      Services.prefs.setStringPref("cuqui.theme", "midnight-atlas");
+      setLayout(win, "compact-top-bar");
+      broadcastStateToAllWindows();
+      const welcomeTab = openOrFocusWebUIPage(win, "welcome");
+      await waitForTabReady(welcomeTab, (tab) => {
+        const doc = tab.linkedBrowser?.contentDocument;
+        const cWin = tab.linkedBrowser?.contentWindow;
+        const ready =
+          doc?.getElementById("root")?.getAttribute("data-cuqui-ready") === "true";
+        const setupEl = doc?.querySelector(".cuqui-setup-window");
+        if (!ready || !setupEl || !cWin) {
+          return false;
+        }
+        const rect = setupEl.getBoundingClientRect();
+        const op = parseFloat(cWin.getComputedStyle(setupEl).opacity || "0");
+        return rect.height > 300 && op >= 0.9;
+      });
+      await waitFrames(win, 300);
+      const sc = win.document.getElementById("sidebar-container");
+      report.topbarSidebarHidden = Boolean(
+        sc?.hidden || (sc?.getBoundingClientRect().width || 0) === 0
+      );
+      const wDoc = welcomeTab.linkedBrowser?.contentDocument;
+      const wWin = welcomeTab.linkedBrowser?.contentWindow;
+      const wSetup = wDoc?.querySelector(".cuqui-setup-window");
+      report.welcomeWindowVisible = Boolean(
+        wSetup &&
+          wWin &&
+          wSetup.getBoundingClientRect().height > 300 &&
+          parseFloat(wWin.getComputedStyle(wSetup).opacity || "0") >= 0.9
+      );
+      const p4 = PathUtils.join(shotsDir, "04-welcome-onboarding.png");
+      await captureWindowPng(win, p4);
+      report.screenshots.push(p4);
+    }
+
+    // 6. Test Space switching & background remote tab discarding
+    const studioActive = CuquiSpaces.switchSpace(win, "studio");
+    const discardedCount = CuquiSpaces.sleepBackgroundTabsNow(win);
+    const personalActive = CuquiSpaces.switchSpace(win, "personal");
+    report.spacesSwitched =
+      studioActive === "studio" && personalActive === "personal";
+    report.discardedCount = discardedCount;
+    report.tabDiscarded = discardedCount >= 1 || !httpTab;
+    report.adblockBlockedCount = CuquiAdblock.blockedCount();
+  } catch (err) {
+    report.error = String(err);
+  } finally {
+    try {
+      await IOUtils.writeUTF8(outPath, JSON.stringify(report, null, 2));
+    } catch {
+      // Ignore write failures on exit.
+    }
+    setTimeout(() => {
+      Services.startup.quit(Ci.nsIAppStartup.eForceQuit);
+    }, 100);
+  }
+}
+
+export const CuquiChrome = {
+  init(win) {
+    if (!win || win.closed) {
+      return;
+    }
+
+    CuquiAdblock.init();
+    ensureGlobalObservers();
+
+    const layout = Services.prefs.getStringPref(
+      "cuqui.layout",
+      "compact-top-bar"
+    );
+    injectToolbarControls(win);
+    applyLayoutToWindow(win, layout);
+    updateShieldButton(win);
+    attachShortcuts(win);
+
+    const gBrowser = win.gBrowser;
+    if (gBrowser) {
+      for (const tab of Array.from(gBrowser.tabs)) {
+        CuquiSpaces.ensureTabTagged(win, tab);
+      }
+
+      const tabContainer = gBrowser.tabContainer;
+      tabContainer.addEventListener("TabOpen", (ev) => {
+        CuquiSpaces.ensureTabTagged(win, ev.target);
+      });
+      tabContainer.addEventListener("TabSelect", (ev) => {
+        const tab = ev.target;
+        if (tab?.dataset?.cuquiSleeping) {
+          delete tab.dataset.cuquiSleeping;
+        }
+        CuquiSpaces.ensureTabTagged(win, tab);
+        updateShieldButton(win);
+        syncToolbarButtons(win);
+      });
+
+      const progressListener = {
+        onLocationChange() {
+          updateShieldButton(win);
+          syncToolbarButtons(win);
+        },
+      };
+      gBrowser.addProgressListener(progressListener);
+      win.__cuquiProgressListener = progressListener;
+    }
+
+    const timerId = setInterval(() => {
+      const thresholdMs = Services.prefs.getIntPref("cuqui.idleSleepMs", 300000);
+      CuquiSpaces.sleepIdleTabs(win, thresholdMs);
+    }, 30000);
+    windowTimers.set(win, timerId);
+
+    if (Services.env.exists("CUQUI_SMOKE_TEST_OUT")) {
+      runSmokeTest(win);
+    } else if (!Services.prefs.getBoolPref("cuqui.onboardingCompleted", false)) {
+      openOrFocusWebUIPage(win, "welcome");
+    }
+  },
+
+  uninit(win) {
+    const timerId = windowTimers.get(win);
+    if (timerId) {
+      clearInterval(timerId);
+      windowTimers.delete(win);
+    }
+    if (win?.__cuquiKeyHandler) {
+      try {
+        win.removeEventListener("keydown", win.__cuquiKeyHandler, true);
+      } catch {
+        // Ignore teardown errors.
+      }
+      delete win.__cuquiKeyHandler;
+    }
+    if (win?.__cuquiProgressListener && win.gBrowser) {
+      try {
+        win.gBrowser.removeProgressListener(win.__cuquiProgressListener);
+      } catch {
+        // Ignore teardown errors.
+      }
+      delete win.__cuquiProgressListener;
+    }
+  },
+};

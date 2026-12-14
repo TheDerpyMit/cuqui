@@ -1,0 +1,79 @@
+import { ChromeLayout, GlassDensity, ShaderMood, ThemeId } from '../data/themes';
+
+export type SpaceKey = 'personal' | 'studio' | 'roam';
+export type GeckoPageMode = 'start' | 'theme' | 'welcome' | 'reading';
+
+export interface CuquiGeckoState {
+  theme: ThemeId;
+  glass: GlassDensity;
+  shader: ShaderMood;
+  layout: ChromeLayout;
+  shaderPaused: boolean;
+  activeSpace: SpaceKey;
+  adblockEnabled: boolean;
+  blockedCount: number;
+  nativeRustLoaded: boolean;
+  rustVersion: string;
+  idleSleepMs: number;
+  onboardingCompleted: boolean;
+}
+
+export interface AppearancePatch {
+  theme?: ThemeId;
+  glass?: GlassDensity;
+  shader?: ShaderMood;
+  layout?: ChromeLayout;
+  shaderPaused?: boolean;
+  onboardingCompleted?: boolean;
+}
+
+export interface CuquiGeckoBridge {
+  getState: () => CuquiGeckoState;
+  setAppearance: (patch: AppearancePatch) => void;
+  setAdblockEnabled: (enabled: boolean) => void;
+  setIdleSleepMs: (ms: number) => void;
+  sleepBackgroundTabsNow: () => number;
+  switchSpace: (space: SpaceKey) => void;
+  navigate: (input: string) => void;
+  completeOnboarding: () => void;
+  onStateChange: (cb: (state: CuquiGeckoState) => void) => () => void;
+}
+
+declare global {
+  interface Window {
+    cuquiGecko?: CuquiGeckoBridge;
+  }
+}
+
+export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
+  theme: 'midnight-atlas',
+  glass: 'crystal',
+  shader: 'calm-mesh',
+  layout: 'compact-top-bar',
+  shaderPaused: false,
+  activeSpace: 'personal',
+  adblockEnabled: true,
+  blockedCount: 0,
+  nativeRustLoaded: false,
+  rustVersion: 'cuqui-core 0.1.0',
+  idleSleepMs: 300_000,
+  onboardingCompleted: false,
+};
+
+export function getGeckoPageMode(): GeckoPageMode | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  const params = new URLSearchParams(window.location.search);
+  const page = params.get('page');
+  if (page === 'start' || page === 'theme' || page === 'welcome' || page === 'reading') {
+    return page;
+  }
+  return null;
+}
+
+export function formatSpaceLabel(space: SpaceKey | string): string {
+  if (space === 'studio') return 'Studio';
+  if (space === 'roam') return 'Roam';
+  return 'Personal';
+}

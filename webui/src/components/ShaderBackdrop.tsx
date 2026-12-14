@@ -28,31 +28,40 @@ class WebGLErrorBoundary extends Component<
 
 export function ShaderBackdrop({ themeId, mood, paused }: ShaderBackdropProps) {
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [documentHidden, setDocumentHidden] = useState(() =>
+    typeof document !== 'undefined' ? document.hidden : false,
+  );
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     setReducedMotion(mq.matches);
     const handler = (event: MediaQueryListEvent) => setReducedMotion(event.matches);
     mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
+
+    const onVisibility = () => setDocumentHidden(document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      mq.removeEventListener('change', handler);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
 
   const meta = getThemeMeta(themeId);
-  const frozen = paused || reducedMotion;
-
-  const fallback = (
-    <div
-      className="cuqui-ambient-fallback cuqui-theme-transition"
-      style={{ position: 'fixed', inset: 0 }}
-    />
-  );
+  const frozen = paused || reducedMotion || documentHidden;
+  const shaderKey = `${themeId}-${mood}`;
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 0 }}>
-      <WebGLErrorBoundary fallback={fallback}>
+      <div
+        className="cuqui-ambient-fallback cuqui-theme-transition"
+        style={{ position: 'fixed', inset: 0 }}
+      />
+      <WebGLErrorBoundary fallback={null}>
         {mood === 'calm-mesh' && (
           <MeshGradient
-            style={{ width: '100%', height: '100%' }}
+            key={shaderKey}
+            style={{ position: 'relative', width: '100%', height: '100%' }}
             colors={meta.meshColors}
             distortion={0.75}
             swirl={0.25}
@@ -61,7 +70,8 @@ export function ShaderBackdrop({ themeId, mood, paused }: ShaderBackdropProps) {
         )}
         {mood === 'tactile-grain' && (
           <GrainGradient
-            style={{ width: '100%', height: '100%' }}
+            key={shaderKey}
+            style={{ position: 'relative', width: '100%', height: '100%' }}
             colorBack={meta.grainBack}
             colors={meta.grainColors}
             softness={0.62}
@@ -73,7 +83,8 @@ export function ShaderBackdrop({ themeId, mood, paused }: ShaderBackdropProps) {
         )}
         {mood === 'fluid-warp' && (
           <Warp
-            style={{ width: '100%', height: '100%' }}
+            key={shaderKey}
+            style={{ position: 'relative', width: '100%', height: '100%' }}
             colors={meta.warpColors}
             proportion={0.45}
             softness={0.85}

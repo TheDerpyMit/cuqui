@@ -7,9 +7,15 @@ webui/node_modules/
 webui/dist/
 webui/.vite/
 
-# Chromium Checkout & Build Artifacts
-chromium/src/third_party/chromium/
-chromium/out/
+# Gecko / Firefox Checkout & Build Artifacts
+gecko/src/
+gecko/obj-*/
+gecko/dist/
+gecko/overlay/browser/components/cuqui/native/
+gecko/overlay/browser/components/cuqui/webui/
+gecko/overlay/browser/branding/cuqui/*.png
+gecko/overlay/browser/branding/cuqui/*.ico
+gecko/overlay/browser/branding/cuqui/content/*.png
 
 # Logs & OS
 *.log

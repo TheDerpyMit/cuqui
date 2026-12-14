@@ -1,0 +1,23 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+JAR_MANIFESTS += ["jar.mn"]
+
+MOZ_SRC_FILES += [
+    "CuquiAdblock.sys.mjs",
+    "CuquiChrome.sys.mjs",
+    "CuquiNative.sys.mjs",
+    "CuquiSpaces.sys.mjs",
+]
+
+JS_PREFERENCE_FILES += [
+    "cuqui-prefs.js",
+]
+
+if CONFIG["OS_ARCH"] == "WINNT":
+    FINAL_TARGET_FILES[".."] += ["native/cuqui_ffi.dll"]
+elif CONFIG["OS_ARCH"] == "Darwin":
+    FINAL_TARGET_FILES[".."] += ["native/libcuqui_ffi.dylib"]
+else:
+    FINAL_TARGET_FILES[".."] += ["native/libcuqui_ffi.so"]

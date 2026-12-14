@@ -1,0 +1,74 @@
+name: Build Cuqui Browser (Gecko + Rust)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  rust-and-webui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: webui/package-lock.json
+      - name: Run Rust workspace tests
+        run: cargo test --workspace
+      - name: Build Cuqui WebUI
+        run: |
+          npm --prefix webui ci
+          npm --prefix webui run build
+
+  package-desktop:
+    needs: rust-and-webui
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact_name: cuqui-browser-linux64
+          - os: macos-latest
+            artifact_name: cuqui-browser-macos
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: webui/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python Pillow
+        run: python -m pip install pillow
+      - name: Install Linux runtime dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libgtk-3-0 libdbus-glib-1-2 libasound2t64 zstd || \
+          sudo apt-get install -y --no-install-recommends xvfb libgtk-3-0 libdbus-glib-1-2 libasound2 zstd
+      - name: Build & Package Cuqui Browser (Gecko Artifact Mode)
+        run: python gecko/scripts/build.py --mode artifact --package
+      - name: Run Live Gecko Smoke Test (Linux)
+        if: runner.os == 'Linux'
+        run: python gecko/scripts/smoke_test.py
+      - name: Upload Packaged Browser Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: |
+            gecko/obj-artifact/dist/*.tar.xz
+            gecko/obj-artifact/dist/*.tar.bz2
+            gecko/obj-artifact/dist/*.zip
+            gecko/obj-artifact/dist/*.dmg
+            gecko/obj-artifact/dist/*.exe
+            gecko/obj-artifact/dist/install/sea/*.exe
+          if-no-files-found: warn

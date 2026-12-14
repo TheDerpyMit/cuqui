@@ -1,0 +1,65 @@
+name: Release Cuqui Browser (Windows)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag"
+        default: "v0.1.0-alpha"
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: webui/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Pillow
+        run: python -m pip install pillow
+      - name: Install MozillaBuild
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://ftp.mozilla.org/pub/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe -OutFile mb.exe
+          Start-Process -FilePath .\mb.exe -ArgumentList "/S" -Wait
+          Get-ChildItem C:\mozilla-build | Select-Object -First 20
+      - name: Build and package (artifact mode)
+        shell: pwsh
+        run: |
+          $ws = ($env:GITHUB_WORKSPACE -replace '\\','/' -replace '^([A-Za-z]):','/$1').ToLower()
+          $env:PATH = "$env:USERPROFILE\.cargo\bin;" + $env:PATH
+          & C:\mozilla-build\start-shell.bat -no-start-hg -here -c "cd '$ws' && export PATH=`$PATH:/c/Users/runneradmin/.cargo/bin:/c/hostedtoolcache/windows/node && python gecko/scripts/build.py --mode artifact --package"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Collect zip
+        shell: pwsh
+        run: |
+          Get-ChildItem gecko/obj-artifact/dist -Recurse -Depth 1 | Select-Object FullName, Length
+          $zip = Get-ChildItem gecko/obj-artifact/dist/*.zip | Select-Object -First 1
+          Copy-Item $zip.FullName Cuqui-Browser-win64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cuqui-browser-win64
+          path: Cuqui-Browser-win64.zip
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:TAG Cuqui-Browser-win64.zip --title "Cuqui Browser $env:TAG (Windows)" --notes "Unsigned alpha build of Cuqui (Firefox 162 + Rust). Unzip and run firefox.exe. SmartScreen may warn." --prerelease
+          if ($LASTEXITCODE -ne 0) { gh release upload $env:TAG Cuqui-Browser-win64.zip --clobber }

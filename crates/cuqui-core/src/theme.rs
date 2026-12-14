@@ -20,6 +20,17 @@ impl ThemeId {
         }
     }
 
+    /// Parses a CSS `[data-theme]` attribute value into a `ThemeId`.
+    pub fn from_data_attr(raw: &str) -> Option<Self> {
+        match raw.trim() {
+            "midnight-atlas" => Some(Self::MidnightAtlas),
+            "hearth-espresso" => Some(Self::HearthEspresso),
+            "morning-cuqui" => Some(Self::MorningCuqui),
+            "meadow-collar" => Some(Self::MeadowCollar),
+            _ => None,
+        }
+    }
+
     /// Returns whether the theme uses light-mode surface polarity.
     pub fn is_light(self) -> bool {
         matches!(self, Self::MorningCuqui | Self::MeadowCollar)
@@ -43,6 +54,16 @@ impl GlassDensity {
             Self::Mist => "mist",
         }
     }
+
+    /// Parses a CSS `[data-glass]` attribute value into a `GlassDensity`.
+    pub fn from_data_attr(raw: &str) -> Option<Self> {
+        match raw.trim() {
+            "soft" => Some(Self::Soft),
+            "crystal" => Some(Self::Crystal),
+            "mist" => Some(Self::Mist),
+            _ => None,
+        }
+    }
 }
 
 /// Paper Shaders ambient backdrop mode.
@@ -53,12 +74,54 @@ pub enum ShaderMood {
     FluidWarp,
 }
 
+impl ShaderMood {
+    /// Returns the serialized shader identifier.
+    pub fn data_attr(self) -> &'static str {
+        match self {
+            Self::CalmMesh => "calm-mesh",
+            Self::TactileGrain => "tactile-grain",
+            Self::FluidWarp => "fluid-warp",
+        }
+    }
+
+    /// Parses a serialized shader identifier into a `ShaderMood`.
+    pub fn from_data_attr(raw: &str) -> Option<Self> {
+        match raw.trim() {
+            "calm-mesh" => Some(Self::CalmMesh),
+            "tactile-grain" => Some(Self::TactileGrain),
+            "fluid-warp" => Some(Self::FluidWarp),
+            _ => None,
+        }
+    }
+}
+
 /// Switchable browser window chrome layout.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChromeLayout {
     CompactTopBar,
     VerticalSidebar,
     CollapsedSidebar,
+}
+
+impl ChromeLayout {
+    /// Returns the serialized chrome layout identifier.
+    pub fn data_attr(self) -> &'static str {
+        match self {
+            Self::CompactTopBar => "compact-top-bar",
+            Self::VerticalSidebar => "vertical-sidebar",
+            Self::CollapsedSidebar => "collapsed-sidebar",
+        }
+    }
+
+    /// Parses a serialized chrome layout identifier into a `ChromeLayout`.
+    pub fn from_data_attr(raw: &str) -> Option<Self> {
+        match raw.trim() {
+            "compact-top-bar" => Some(Self::CompactTopBar),
+            "vertical-sidebar" => Some(Self::VerticalSidebar),
+            "collapsed-sidebar" => Some(Self::CollapsedSidebar),
+            _ => None,
+        }
+    }
 }
 
 /// Persisted user appearance settings for Cuqui Browser.
@@ -69,6 +132,7 @@ pub struct AppearanceState {
     pub shader: ShaderMood,
     pub layout: ChromeLayout,
     pub shader_paused: bool,
+    pub onboarding_completed: bool,
 }
 
 impl Default for AppearanceState {
@@ -79,6 +143,7 @@ impl Default for AppearanceState {
             shader: ShaderMood::CalmMesh,
             layout: ChromeLayout::CompactTopBar,
             shader_paused: false,
+            onboarding_completed: false,
         }
     }
 }
@@ -95,6 +160,7 @@ mod tests {
         assert_eq!(state.shader, ShaderMood::CalmMesh);
         assert_eq!(state.layout, ChromeLayout::CompactTopBar);
         assert!(!state.shader_paused);
+        assert!(!state.onboarding_completed);
     }
 
     #[test]
@@ -103,5 +169,34 @@ mod tests {
         assert!(!ThemeId::HearthEspresso.is_light());
         assert!(ThemeId::MorningCuqui.is_light());
         assert!(ThemeId::MeadowCollar.is_light());
+    }
+
+    #[test]
+    fn data_attr_round_trips() {
+        for theme in [
+            ThemeId::MidnightAtlas,
+            ThemeId::HearthEspresso,
+            ThemeId::MorningCuqui,
+            ThemeId::MeadowCollar,
+        ] {
+            assert_eq!(ThemeId::from_data_attr(theme.data_attr()), Some(theme));
+        }
+        for glass in [GlassDensity::Soft, GlassDensity::Crystal, GlassDensity::Mist] {
+            assert_eq!(GlassDensity::from_data_attr(glass.data_attr()), Some(glass));
+        }
+        for shader in [
+            ShaderMood::CalmMesh,
+            ShaderMood::TactileGrain,
+            ShaderMood::FluidWarp,
+        ] {
+            assert_eq!(ShaderMood::from_data_attr(shader.data_attr()), Some(shader));
+        }
+        for layout in [
+            ChromeLayout::CompactTopBar,
+            ChromeLayout::VerticalSidebar,
+            ChromeLayout::CollapsedSidebar,
+        ] {
+            assert_eq!(ChromeLayout::from_data_attr(layout.data_attr()), Some(layout));
+        }
     }
 }

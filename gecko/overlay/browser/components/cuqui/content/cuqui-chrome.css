@@ -1,0 +1,716 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/* Cuqui Browser — Apple × Zen × Cozy Glassmorphic Atlas Chrome Theme */
+
+:root,
+:root[data-cuqui-theme="midnight-atlas"] {
+  color-scheme: dark;
+
+  /* Canvas & Ambient Backdrop */
+  --cuqui-canvas: #0b1120;
+  --cuqui-canvas-mid: #17223b;
+  --cuqui-canvas-glow: #303f6a;
+
+  /* 4-Tier Glass Surfaces */
+  --cuqui-inset-bg: rgba(12, 19, 36, 0.54);
+  --cuqui-toolbox-bg: rgba(20, 31, 56, 0.66);
+  --cuqui-toolbar-bg: rgba(20, 31, 56, 0.58);
+  --cuqui-card-bg: rgba(25, 38, 68, 0.72);
+  --cuqui-elevated-bg: rgba(24, 36, 66, 0.90);
+  --cuqui-hover-bg: rgba(38, 54, 92, 0.74);
+
+  /* Specular Hairlines & Ink */
+  --cuqui-border: rgba(245, 237, 227, 0.14);
+  --cuqui-border-subtle: rgba(245, 237, 227, 0.08);
+  --cuqui-specular-top: rgba(255, 248, 238, 0.22);
+  --cuqui-ink: #f6efe7;
+  --cuqui-ink-secondary: rgba(246, 239, 231, 0.78);
+  --cuqui-ink-muted: rgba(246, 239, 231, 0.54);
+
+  /* Caramel & Sage Accents (zero purple on dark themes) */
+  --cuqui-accent: #da9a63;
+  --cuqui-accent-soft: rgba(218, 154, 99, 0.18);
+  --cuqui-https: #889887;
+  --cuqui-https-bg: rgba(136, 152, 135, 0.16);
+
+  /* Elevation & Focus */
+  --cuqui-shadow-window: 0 22px 54px rgba(4, 8, 18, 0.56), 0 4px 16px rgba(4, 8, 18, 0.34);
+  --cuqui-shadow-elevated: 0 18px 46px rgba(4, 8, 18, 0.58), 0 2px 10px rgba(4, 8, 18, 0.32);
+  --cuqui-focus-ring: 0 0 0 2.5px rgba(218, 154, 99, 0.38);
+}
+
+:root {
+  /* Dynamic Firefox System Token Overrides (follow active Cuqui theme) */
+  --lwt-accent-color: var(--cuqui-canvas);
+  --lwt-text-color: var(--cuqui-ink);
+  --toolbox-background-color: var(--cuqui-canvas);
+  --toolbox-background-color-inactive: var(--cuqui-canvas-mid);
+  --toolbox-text-color: var(--cuqui-ink);
+  --toolbar-background-color: var(--cuqui-canvas-mid);
+  --toolbar-bgcolor: var(--cuqui-toolbox-bg);
+  --toolbar-color: var(--cuqui-ink);
+  --toolbar-field-background-color: var(--cuqui-inset-bg);
+  --toolbar-field-color: var(--cuqui-ink);
+  --toolbar-field-focus-background-color: var(--cuqui-elevated-bg);
+  --toolbar-field-focus-color: var(--cuqui-ink);
+  --toolbar-field-border-color: var(--cuqui-border);
+  --toolbarbutton-icon-fill: var(--cuqui-ink-secondary);
+  --toolbarbutton-icon-fill-attention: var(--cuqui-accent);
+  --button-background-color-ghost-hover: var(--cuqui-hover-bg);
+  --tab-selected-bgcolor: var(--cuqui-card-bg);
+  --tab-selected-textcolor: var(--cuqui-ink);
+  --tab-hover-background-color: var(--cuqui-hover-bg);
+  --sidebar-background-color: transparent;
+  --sidebar-border-color: transparent;
+  --sidebar-text-color: var(--cuqui-ink);
+  --arrowpanel-background: var(--cuqui-elevated-bg);
+  --arrowpanel-color: var(--cuqui-ink);
+  --arrowpanel-border-color: var(--cuqui-border);
+  --panel-background: var(--cuqui-elevated-bg);
+  --panel-color: var(--cuqui-ink);
+  --panel-border-color: var(--cuqui-border);
+  --chrome-content-separator-color: var(--cuqui-border);
+  --focus-outline-color: var(--cuqui-accent);
+  --tabpanel-background-color: var(--cuqui-canvas);
+  --urlbar-box-background-color: var(--cuqui-inset-bg);
+  --urlbar-box-text-color: var(--cuqui-ink);
+}
+
+:root[data-cuqui-theme="hearth-espresso"] {
+  color-scheme: dark;
+
+  --cuqui-canvas: #140d0a;
+  --cuqui-canvas-mid: #281a15;
+  --cuqui-canvas-glow: #4e352d;
+
+  --cuqui-inset-bg: rgba(22, 14, 11, 0.58);
+  --cuqui-toolbox-bg: rgba(40, 26, 21, 0.68);
+  --cuqui-toolbar-bg: rgba(40, 26, 21, 0.60);
+  --cuqui-card-bg: rgba(54, 35, 28, 0.74);
+  --cuqui-elevated-bg: rgba(50, 32, 26, 0.92);
+  --cuqui-hover-bg: rgba(78, 53, 45, 0.72);
+
+  --cuqui-border: rgba(255, 240, 224, 0.14);
+  --cuqui-border-subtle: rgba(255, 240, 224, 0.08);
+  --cuqui-specular-top: rgba(255, 244, 232, 0.21);
+  --cuqui-ink: #fbf3ea;
+  --cuqui-ink-secondary: rgba(251, 243, 234, 0.78);
+  --cuqui-ink-muted: rgba(251, 243, 234, 0.54);
+
+  --cuqui-accent: #da9a63;
+  --cuqui-accent-soft: rgba(218, 154, 99, 0.20);
+  --cuqui-https: #889887;
+  --cuqui-https-bg: rgba(136, 152, 135, 0.16);
+
+  --cuqui-shadow-window: 0 22px 54px rgba(10, 5, 3, 0.60), 0 4px 16px rgba(10, 5, 3, 0.36);
+  --cuqui-shadow-elevated: 0 18px 46px rgba(10, 5, 3, 0.60), 0 2px 10px rgba(10, 5, 3, 0.34);
+  --cuqui-focus-ring: 0 0 0 2.5px rgba(218, 154, 99, 0.40);
+}
+
+:root[data-cuqui-theme="morning-cuqui"] {
+  color-scheme: light;
+
+  --cuqui-canvas: #faf4ec;
+  --cuqui-canvas-mid: #f1e3d2;
+  --cuqui-canvas-glow: #e5ceb3;
+
+  --cuqui-inset-bg: rgba(242, 232, 219, 0.70);
+  --cuqui-toolbox-bg: rgba(255, 251, 245, 0.74);
+  --cuqui-toolbar-bg: rgba(255, 251, 245, 0.68);
+  --cuqui-card-bg: rgba(255, 253, 249, 0.86);
+  --cuqui-elevated-bg: rgba(255, 252, 248, 0.94);
+  --cuqui-hover-bg: rgba(255, 255, 255, 0.92);
+
+  --cuqui-border: rgba(48, 63, 106, 0.12);
+  --cuqui-border-subtle: rgba(48, 63, 106, 0.07);
+  --cuqui-specular-top: rgba(255, 255, 255, 0.82);
+  --cuqui-ink: #222e4f;
+  --cuqui-ink-secondary: rgba(34, 46, 79, 0.78);
+  --cuqui-ink-muted: rgba(34, 46, 79, 0.54);
+
+  --cuqui-accent: #b4754c;
+  --cuqui-accent-soft: rgba(180, 117, 76, 0.15);
+  --cuqui-https: #5a745c;
+  --cuqui-https-bg: rgba(90, 116, 92, 0.14);
+
+  --cuqui-shadow-window: 0 20px 48px rgba(48, 63, 106, 0.14), 0 4px 14px rgba(103, 67, 55, 0.08);
+  --cuqui-shadow-elevated: 0 16px 40px rgba(48, 63, 106, 0.18), 0 2px 8px rgba(48, 63, 106, 0.08);
+  --cuqui-focus-ring: 0 0 0 2.5px rgba(180, 117, 76, 0.30);
+}
+
+:root[data-cuqui-theme="meadow-collar"] {
+  color-scheme: light;
+
+  --cuqui-canvas: #edf3ed;
+  --cuqui-canvas-mid: #dce6dc;
+  --cuqui-canvas-glow: #c8d7c8;
+
+  --cuqui-inset-bg: rgba(226, 236, 226, 0.72);
+  --cuqui-toolbox-bg: rgba(248, 252, 248, 0.74);
+  --cuqui-toolbar-bg: rgba(248, 252, 248, 0.68);
+  --cuqui-card-bg: rgba(252, 254, 252, 0.88);
+  --cuqui-elevated-bg: rgba(252, 254, 252, 0.94);
+  --cuqui-hover-bg: rgba(255, 255, 255, 0.94);
+
+  --cuqui-border: rgba(48, 63, 106, 0.12);
+  --cuqui-border-subtle: rgba(48, 63, 106, 0.07);
+  --cuqui-specular-top: rgba(255, 255, 255, 0.84);
+  --cuqui-ink: #23304d;
+  --cuqui-ink-secondary: rgba(35, 48, 77, 0.78);
+  --cuqui-ink-muted: rgba(35, 48, 77, 0.54);
+
+  --cuqui-accent: #7d4b86;
+  --cuqui-accent-soft: rgba(125, 75, 134, 0.14);
+  --cuqui-https: #527356;
+  --cuqui-https-bg: rgba(82, 115, 86, 0.14);
+
+  --cuqui-shadow-window: 0 20px 48px rgba(35, 48, 77, 0.14), 0 4px 14px rgba(82, 115, 86, 0.09);
+  --cuqui-shadow-elevated: 0 16px 40px rgba(35, 48, 77, 0.18), 0 2px 8px rgba(35, 48, 77, 0.08);
+  --cuqui-focus-ring: 0 0 0 2.5px rgba(125, 75, 134, 0.28);
+}
+
+:root,
+:root[data-cuqui-glass="crystal"] {
+  --cuqui-blur: 28px;
+  --cuqui-blur-elevated: 36px;
+  --cuqui-sat: 165%;
+  --cuqui-sat-elevated: 185%;
+}
+
+:root[data-cuqui-glass="soft"] {
+  --cuqui-blur: 20px;
+  --cuqui-blur-elevated: 28px;
+  --cuqui-sat: 150%;
+  --cuqui-sat-elevated: 170%;
+}
+
+:root[data-cuqui-glass="mist"] {
+  --cuqui-blur: 38px;
+  --cuqui-blur-elevated: 46px;
+  --cuqui-sat: 135%;
+  --cuqui-sat-elevated: 150%;
+}
+
+/* ==========================================================================
+   Ambient Glassmorphic Window Shell & Transparent Toolbars
+   ========================================================================== */
+
+#main-window,
+#main-window > body {
+  background-color: var(--cuqui-canvas) !important;
+  background-image:
+    radial-gradient(66% 58% at 14% 10%, var(--cuqui-canvas-glow) 0%, transparent 72%),
+    radial-gradient(50% 46% at 88% 82%, var(--cuqui-accent-soft) 0%, transparent 74%),
+    linear-gradient(145deg, var(--cuqui-canvas) 0%, var(--cuqui-canvas-mid) 100%) !important;
+  color: var(--cuqui-ink) !important;
+}
+
+#navigator-toolbox {
+  background: transparent !important;
+  color: var(--cuqui-ink) !important;
+  border-bottom: none !important;
+  padding-inline: 4px;
+}
+
+#nav-bar,
+#TabsToolbar,
+#PersonalToolbar {
+  background-color: transparent !important;
+  color: var(--cuqui-ink) !important;
+  border: none !important;
+}
+
+#nav-bar {
+  margin: 2px 4px 4px;
+  padding: 3px 6px !important;
+  border-radius: 14px;
+  background-color: var(--cuqui-toolbox-bg) !important;
+  border: 1px solid var(--cuqui-border) !important;
+  box-shadow: inset 0 1px 0 var(--cuqui-specular-top);
+  backdrop-filter: blur(var(--cuqui-blur)) saturate(var(--cuqui-sat));
+}
+
+#browser {
+  background-color: transparent !important;
+  color: var(--cuqui-ink) !important;
+}
+
+/* ==========================================================================
+   Zen Floating Rounded Viewport
+   ========================================================================== */
+
+:root[data-cuqui-layout="compact-top-bar"] #tabbrowser-tabbox {
+  padding: 2px 8px 8px 8px;
+}
+
+:root:is([data-cuqui-layout="vertical-sidebar"], [data-cuqui-layout="collapsed-sidebar"]) #tabbrowser-tabbox {
+  padding: 4px 8px 8px 4px;
+}
+
+:root:is([inDOMFullscreen], [inFullscreen]) #tabbrowser-tabbox {
+  padding: 0 !important;
+}
+
+#tabbrowser-tabbox {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+#tabbrowser-tabpanels {
+  background: transparent !important;
+}
+
+#tabbrowser-tabpanels > :not(.split-view-panel) .browserContainer {
+  border-radius: 14px !important;
+  border: 1px solid var(--cuqui-border) !important;
+  box-shadow: inset 0 1px 0 var(--cuqui-specular-top), var(--cuqui-shadow-window) !important;
+  overflow: clip !important;
+}
+
+:root:is([inDOMFullscreen], [inFullscreen]) #tabbrowser-tabpanels > :not(.split-view-panel) .browserContainer {
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Suppress Mozilla promos & empty clutter inside glass chrome */
+sidebar-pins-promo,
+#drag-to-pin-promo-card {
+  display: none !important;
+}
+
+#urlbar,
+#urlbar-input {
+  color: var(--cuqui-ink) !important;
+}
+
+#nav-bar toolbarbutton,
+#TabsToolbar toolbarbutton,
+#sidebar-main toolbarbutton {
+  color: var(--cuqui-ink-secondary);
+}
+
+/* ==========================================================================
+   Vertical Frosted Sidebar & Zen Collapsed Icon Rail
+   ========================================================================== */
+
+#sidebar-container[hidden] {
+  display: none !important;
+}
+
+#sidebar-container:not([hidden]) {
+  margin: 4px 4px 8px 8px;
+  border-radius: 14px !important;
+  background-color: var(--cuqui-toolbox-bg) !important;
+  border: 1px solid var(--cuqui-border) !important;
+  box-shadow: inset 0 1px 0 var(--cuqui-specular-top), var(--cuqui-shadow-window) !important;
+  backdrop-filter: blur(var(--cuqui-blur)) saturate(var(--cuqui-sat));
+  overflow: clip;
+}
+
+#sidebar-main {
+  background-color: transparent !important;
+  color: var(--cuqui-ink) !important;
+  border: none !important;
+}
+
+:root[data-cuqui-layout="vertical-sidebar"] #sidebar-main {
+  min-width: 244px;
+}
+
+:root[data-cuqui-layout="collapsed-sidebar"] #sidebar-container:not([hidden]) {
+  width: 56px;
+  max-width: 64px;
+}
+
+:root[data-cuqui-layout="collapsed-sidebar"] #sidebar-main:not([expanded]) {
+  min-width: 52px;
+  width: 56px;
+}
+
+#sidebar-box {
+  margin: 4px 4px 8px 4px;
+  border-radius: 14px !important;
+  background-color: var(--cuqui-toolbox-bg) !important;
+  border: 1px solid var(--cuqui-border) !important;
+  box-shadow: inset 0 1px 0 var(--cuqui-specular-top) !important;
+  overflow: clip;
+}
+
+/* ==========================================================================
+   Tabs, Sleeping Indicator & Styled Tab Groups
+   ========================================================================== */
+
+.tabbrowser-tab {
+  color: var(--cuqui-ink-secondary) !important;
+}
+
+.tabbrowser-tab > .tab-stack > .tab-background {
+  border-radius: 10px !important;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.tabbrowser-tab:hover > .tab-stack > .tab-background {
+  background-color: var(--cuqui-hover-bg) !important;
+}
+
+.tabbrowser-tab[selected="true"] {
+  color: var(--cuqui-ink) !important;
+}
+
+.tabbrowser-tab[selected="true"] > .tab-stack > .tab-background {
+  background-color: var(--cuqui-card-bg) !important;
+  border: 1px solid var(--cuqui-accent) !important;
+  box-shadow: inset 0 1px 0 var(--cuqui-specular-top), 0 4px 12px rgba(0, 0, 0, 0.16) !important;
+}
+
+.tabbrowser-tab:is([discarded], [data-cuqui-sleeping="true"]) {
+  opacity: 0.56;
+}
+
+.tabbrowser-tab:is([discarded], [data-cuqui-sleeping="true"]) .tab-label {
+  font-style: italic;
+}
+
+/* Tab Groups — Apple × Zen Pill Badges & Accent Rails */
+tab-group .tab-group-label-container {
+  align-items: center;
+}
+
+tab-group .tab-group-label {
+  border-radius: 999px !important;
+  padding-inline: 10px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em;
+  border: 1px solid var(--cuqui-specular-top) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 2px 8px rgba(0, 0, 0, 0.16);
+}
+
+tab-group:not([collapsed]) {
+  --tab-group-line-thickness: 2.5px;
+}
+
+#tabbrowser-tabs[orient="vertical"] tab-group:not([collapsed]) {
+  background-color: var(--cuqui-inset-bg);
+  border-radius: 12px;
+  padding-block: 3px;
+  margin-block: 2px;
+  border: 1px solid var(--cuqui-border-subtle);
+}
+
+/* ==========================================================================
+   First-Class Split View Dual Floating Panes
+   ========================================================================== */
+
+#tabbrowser-tabpanels[splitview] {
+  gap: 8px;
+  background: transparent !important;
+}
+
+#tabbrowser-tabpanels[splitview] .split-view-panel.split-view-panel-active {
+  margin: 0 !important;
+}
+
+#tabbrowser-tabpanels[splitview] .split-view-panel > .browserContainer {
+  border-radius: 14px !important;
+  border: 1px solid var(--cuqui-border) !important;
+  box-shadow: inset 0 1px 0 var(--cuqui-specular-top), var(--cuqui-shadow-window) !important;
+  overflow: clip !important;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+#tabbrowser-tabpanels[splitview] .split-view-panel.deck-selected > .browserContainer {
+  border: 1.5px solid var(--cuqui-accent) !important;
+  box-shadow:
+    inset 0 1px 0 var(--cuqui-specular-top),
+    var(--cuqui-focus-ring),
+    var(--cuqui-shadow-window) !important;
+}
+
+#tabbrowser-tabpanels[splitview] .split-view-panel.deck-selected::after {
+  content: none !important;
+  outline: none !important;
+  border: none !important;
+}
+
+#tabbrowser-tabpanels[splitview] .split-view-splitter {
+  width: 8px !important;
+  margin-inline: 0 !important;
+  border-radius: 999px !important;
+  background-color: transparent !important;
+  transition: background-color 180ms ease;
+}
+
+#tabbrowser-tabpanels[splitview] .split-view-splitter:hover {
+  background-color: var(--cuqui-accent-soft) !important;
+}
+
+tab-split-view-wrapper {
+  border-radius: 11px;
+  background-color: var(--cuqui-inset-bg);
+  border: 1px solid var(--cuqui-border-subtle);
+  padding: 1px;
+}
+
+/* ==========================================================================
+   Apple × Zen Floating Glass Spotlight URL Bar
+   ========================================================================== */
+
+#urlbar-background {
+  background-color: var(--cuqui-inset-bg) !important;
+  border: 1px solid var(--cuqui-border) !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 var(--cuqui-specular-top);
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+#urlbar:hover > #urlbar-background {
+  border-color: var(--cuqui-specular-top) !important;
+}
+
+#urlbar[focused="true"] > #urlbar-background {
+  border-color: var(--cuqui-accent) !important;
+  box-shadow: inset 0 1px 0 var(--cuqui-specular-top), var(--cuqui-focus-ring) !important;
+}
+
+#urlbar[breakout][open] > #urlbar-background {
+  background-color: var(--cuqui-elevated-bg) !important;
+  border-radius: 18px !important;
+  border: 1px solid var(--cuqui-border) !important;
+  box-shadow: inset 0 1px 0 var(--cuqui-specular-top), var(--cuqui-shadow-elevated) !important;
+  backdrop-filter: blur(var(--cuqui-blur-elevated)) saturate(var(--cuqui-sat-elevated));
+}
+
+.urlbarView-row[selected] {
+  background-color: var(--cuqui-accent-soft) !important;
+  border-radius: 10px !important;
+}
+
+/* ==========================================================================
+   Glassmorphic Popups, Menus & Findbar
+   ========================================================================== */
+
+panel,
+menupopup {
+  --panel-background: var(--cuqui-elevated-bg);
+  --panel-color: var(--cuqui-ink);
+  --panel-border-color: var(--cuqui-border);
+  --panel-border-radius: 14px;
+}
+
+findbar {
+  background-color: var(--cuqui-toolbox-bg) !important;
+  border-top: 1px solid var(--cuqui-border) !important;
+  color: var(--cuqui-ink) !important;
+}
+
+/* ==========================================================================
+   Cuqui Toolbar Controls (Apple × Zen SVG Pills & Segmented Spaces)
+   ========================================================================== */
+
+#cuqui-controls-group {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 5px;
+  margin-inline: 6px;
+}
+
+.cuqui-icon-btn,
+.cuqui-pill-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 4px 8px !important;
+  border-radius: 999px !important;
+  background-color: var(--cuqui-inset-bg) !important;
+  border: 1px solid var(--cuqui-border) !important;
+  color: var(--cuqui-ink-secondary) !important;
+  box-shadow: inset 0 1px 0 var(--cuqui-specular-top);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cuqui-icon-btn {
+  min-width: 28px;
+  padding: 4px 7px !important;
+}
+
+.cuqui-icon-btn:hover,
+.cuqui-pill-btn:hover {
+  background-color: var(--cuqui-hover-bg) !important;
+  color: var(--cuqui-ink) !important;
+}
+
+.cuqui-icon-btn:active,
+.cuqui-pill-btn:active,
+.cuqui-space-btn:active {
+  transform: scale(0.95);
+}
+
+.cuqui-icon-btn[checked="true"],
+.cuqui-pill-btn[checked="true"] {
+  background-color: var(--cuqui-accent-soft) !important;
+  border-color: var(--cuqui-accent) !important;
+  color: var(--cuqui-accent) !important;
+}
+
+.cuqui-icon-btn > .toolbarbutton-text {
+  display: none !important;
+}
+
+.cuqui-icon-btn > .toolbarbutton-icon,
+.cuqui-pill-btn > .toolbarbutton-icon {
+  display: block !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  width: 15px !important;
+  height: 15px !important;
+  min-width: 15px !important;
+  min-height: 15px !important;
+  box-sizing: content-box !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  -moz-context-properties: fill, fill-opacity, stroke, stroke-opacity !important;
+  fill: currentColor !important;
+  stroke: currentColor !important;
+}
+
+#cuqui-layout-btn {
+  list-style-image: url("chrome://cuqui/content/icons/layout-top.svg");
+}
+
+:root[data-cuqui-layout="vertical-sidebar"] #cuqui-layout-btn {
+  list-style-image: url("chrome://cuqui/content/icons/layout-sidebar.svg");
+}
+
+:root[data-cuqui-layout="collapsed-sidebar"] #cuqui-layout-btn {
+  list-style-image: url("chrome://cuqui/content/icons/layout-rail.svg");
+}
+
+#cuqui-split-btn {
+  list-style-image: url("chrome://cuqui/content/icons/split-view.svg");
+}
+
+#cuqui-group-btn {
+  list-style-image: url("chrome://cuqui/content/icons/tab-group.svg");
+}
+
+#cuqui-theme-btn {
+  list-style-image: url("chrome://cuqui/content/icons/palette.svg");
+  padding-inline-end: 9px !important;
+  gap: 5px;
+}
+
+#cuqui-theme-btn::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background-color: var(--cuqui-accent);
+  border: 1px solid var(--cuqui-specular-top);
+}
+
+#cuqui-shield-btn {
+  list-style-image: url("chrome://cuqui/content/icons/shield.svg");
+  padding: 4px 10px !important;
+  color: var(--cuqui-https) !important;
+  background-color: var(--cuqui-https-bg) !important;
+}
+
+#cuqui-shield-btn[disabled-shield="true"] {
+  list-style-image: url("chrome://cuqui/content/icons/shield-off.svg");
+  color: var(--cuqui-ink-muted) !important;
+  background-color: var(--cuqui-inset-bg) !important;
+  opacity: 0.78;
+}
+
+#nav-bar #cuqui-shield-btn > .toolbarbutton-text {
+  display: inline-flex !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Apple Segmented Spaces Capsule */
+.cuqui-space-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background-color: var(--cuqui-inset-bg);
+  border: 1px solid var(--cuqui-border);
+  box-shadow: inset 0 1px 0 var(--cuqui-specular-top);
+}
+
+:root[data-cuqui-layout="vertical-sidebar"] #vertical-tabs[visible] {
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+:root[data-cuqui-layout="vertical-sidebar"] #vertical-tabs[visible] > #tabbrowser-tabs {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+#vertical-tabs #cuqui-space-bar {
+  margin: 6px 8px 4px 8px;
+  width: calc(100% - 16px);
+  flex-shrink: 0;
+}
+
+#vertical-tabs #cuqui-space-bar .cuqui-space-btn {
+  flex: 1;
+  justify-content: center;
+  padding: 4px 6px !important;
+}
+
+.cuqui-space-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px !important;
+  border-radius: 999px !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  color: var(--cuqui-ink-muted) !important;
+  border: 1px solid transparent !important;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cuqui-space-btn > .toolbarbutton-icon {
+  display: none !important;
+}
+
+#cuqui-space-bar .cuqui-space-btn > .toolbarbutton-text {
+  display: inline-flex !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+.cuqui-space-btn:hover {
+  color: var(--cuqui-ink) !important;
+}
+
+.cuqui-space-btn[checked="true"] {
+  background-color: var(--cuqui-accent-soft) !important;
+  color: var(--cuqui-ink) !important;
+  border-color: var(--cuqui-accent) !important;
+  font-weight: 600 !important;
+}

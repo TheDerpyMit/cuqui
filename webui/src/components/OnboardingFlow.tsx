@@ -65,9 +65,9 @@ export function OnboardingFlow({
       }}
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.985, y: 8 }}
+        initial={{ opacity: 1, scale: 0.992, y: 4 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: APPLE_EASE }}
+        transition={{ duration: 0.28, ease: APPLE_EASE }}
         className="cuqui-setup-window cuqui-theme-transition"
         style={{
           position: 'relative',
@@ -131,7 +131,7 @@ export function OnboardingFlow({
 
         <div style={{ height: '16px' }} />
 
-        <AnimatePresence mode="wait" custom={direction}>
+        <AnimatePresence initial={false} mode="wait" custom={direction}>
           {step === 1 && (
             <motion.div
               key="zen-step-1"

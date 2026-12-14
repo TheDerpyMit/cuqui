@@ -1,4 +1,5 @@
-import { Pause, Play, RotateCcw } from 'lucide-react';
+import { useState } from 'react';
+import { Moon, Pause, Play, Puzzle, RotateCcw, Shield, ShieldOff } from 'lucide-react';
 import {
   ChromeLayout,
   GLASS_DENSITIES,
@@ -21,7 +22,24 @@ interface ThemeStudioProps {
   onSelectLayout: (l: ChromeLayout) => void;
   onToggleShaderPause: () => void;
   onReplayOnboarding: () => void;
+  geckoMode?: boolean;
+  adblockEnabled?: boolean;
+  blockedCount?: number;
+  nativeRustLoaded?: boolean;
+  rustVersion?: string;
+  idleSleepMs?: number;
+  onToggleAdblock?: (enabled: boolean) => void;
+  onSelectIdleSleepMs?: (ms: number) => void;
+  onSleepBackgroundNow?: () => number;
+  onNavigate?: (url: string) => void;
 }
+
+const SLEEP_OPTIONS: { label: string; ms: number }[] = [
+  { label: '1 min', ms: 60_000 },
+  { label: '5 min', ms: 300_000 },
+  { label: '15 min', ms: 900_000 },
+  { label: 'Never', ms: 0 },
+];
 
 export function ThemeStudio({
   themeId,
@@ -35,7 +53,25 @@ export function ThemeStudio({
   onSelectLayout,
   onToggleShaderPause,
   onReplayOnboarding,
+  geckoMode = false,
+  adblockEnabled = true,
+  blockedCount = 0,
+  nativeRustLoaded = false,
+  rustVersion = 'cuqui-core 0.1.0',
+  idleSleepMs = 300_000,
+  onToggleAdblock,
+  onSelectIdleSleepMs,
+  onSleepBackgroundNow,
+  onNavigate,
 }: ThemeStudioProps) {
+  const [sleepFeedback, setSleepFeedback] = useState<string | null>(null);
+
+  const handleSleepNow = () => {
+    if (!onSleepBackgroundNow) return;
+    const count = onSleepBackgroundNow();
+    setSleepFeedback(count > 0 ? `Slept ${count} background tab${count === 1 ? '' : 's'}` : 'All background tabs already sleeping');
+  };
+
   return (
     <div style={{ height: '100%', padding: '28px 36px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -171,7 +207,7 @@ export function ThemeStudio({
         </div>
       </div>
 
-      <div className="cuqui-card" style={{ padding: '14px 16px', borderRadius: 'var(--radius-card)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div className="cuqui-card" style={{ padding: '14px 16px', borderRadius: 'var(--radius-card)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <div style={{ fontSize: '13px', fontWeight: 600 }}>Chrome Layout</div>
           <div style={{ fontSize: '12px', color: 'var(--ink-muted)' }}>Instant switch with preserved tabs &amp; Spaces</div>
@@ -219,6 +255,118 @@ export function ThemeStudio({
           >
             Collapsed
           </button>
+        </div>
+      </div>
+
+      <div className="cuqui-card" style={{ padding: '16px', borderRadius: 'var(--radius-card)', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            <div style={{ fontSize: '13px', fontWeight: 600 }}>Gecko Engine, Rust Adblock &amp; Memory</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--ink-muted)' }}>
+              Gecko 162 · {rustVersion} · {nativeRustLoaded ? 'Native FFI Linked' : geckoMode ? 'JS Fallback' : 'Standalone Preview'}
+            </div>
+          </div>
+          {onNavigate && (
+            <button
+              type="button"
+              onClick={() => onNavigate('about:addons')}
+              className="cuqui-inset"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 12px',
+                borderRadius: 'var(--radius-pill)',
+                fontSize: '12px',
+                fontWeight: 500,
+              }}
+            >
+              <Puzzle size={13} style={{ color: 'var(--accent-primary)' }} />
+              Manage Firefox Add-ons
+            </button>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between', paddingTop: '10px', borderTop: '1px solid var(--border-glass-subtle)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            {adblockEnabled ? (
+              <Shield size={15} style={{ color: 'var(--status-https)' }} />
+            ) : (
+              <ShieldOff size={15} style={{ color: 'var(--status-warning)' }} />
+            )}
+            <div>
+              <div style={{ fontSize: '12px', fontWeight: 600 }}>
+                Rust Necko Ad &amp; Tracker Shield
+              </div>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--ink-muted)' }}>
+                {blockedCount} request{blockedCount === 1 ? '' : 's'} blocked this session
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onToggleAdblock?.(!adblockEnabled)}
+            className="cuqui-inset"
+            style={{
+              padding: '6px 14px',
+              borderRadius: 'var(--radius-pill)',
+              fontSize: '12px',
+              fontWeight: 600,
+              background: adblockEnabled ? 'var(--status-https-bg)' : undefined,
+              borderColor: adblockEnabled ? 'var(--status-https)' : undefined,
+              color: adblockEnabled ? 'var(--status-https)' : 'var(--ink-secondary)',
+            }}
+          >
+            {adblockEnabled ? 'Shield Enabled' : 'Shield Paused'}
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between', paddingTop: '10px', borderTop: '1px solid var(--border-glass-subtle)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <Moon size={15} style={{ color: 'var(--accent-primary)' }} />
+            <div>
+              <div style={{ fontSize: '12px', fontWeight: 600 }}>Idle Background Tab Sleep</div>
+              <div style={{ fontSize: '11px', color: 'var(--ink-muted)' }}>
+                {sleepFeedback ?? 'Discards inactive Gecko tab memory until focused again'}
+              </div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            {SLEEP_OPTIONS.map((opt) => (
+              <button
+                key={opt.label}
+                type="button"
+                onClick={() => onSelectIdleSleepMs?.(opt.ms)}
+                className="cuqui-inset"
+                style={{
+                  padding: '6px 11px',
+                  borderRadius: 'var(--radius-pill)',
+                  fontSize: '11px',
+                  fontWeight: idleSleepMs === opt.ms ? 600 : 500,
+                  background: idleSleepMs === opt.ms ? 'var(--accent-soft)' : undefined,
+                  borderColor: idleSleepMs === opt.ms ? 'var(--accent-primary)' : undefined,
+                }}
+              >
+                {opt.label}
+              </button>
+            ))}
+            {onSleepBackgroundNow && (
+              <button
+                type="button"
+                onClick={handleSleepNow}
+                className="cuqui-inset"
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: 'var(--radius-pill)',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  color: 'var(--accent-primary)',
+                }}
+              >
+                Sleep Background Tabs Now
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>
