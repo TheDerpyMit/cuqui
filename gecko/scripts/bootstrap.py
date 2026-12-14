@@ -198,7 +198,6 @@ def wire_upstream_hooks(src_dir: Path) -> None:
         m_text = (
             m_text.rstrip()
             + "\n\n# Cuqui Browser components\n"
-            + "category browser-before-ui-startup moz-src:///browser/components/cuqui/CuquiAdblock.sys.mjs CuquiAdblock.init\n"
             + "category browser-window-delayed-startup moz-src:///browser/components/cuqui/CuquiChrome.sys.mjs CuquiChrome.init\n"
             + "category browser-window-unload-delayed-startup moz-src:///browser/components/cuqui/CuquiChrome.sys.mjs CuquiChrome.uninit\n"
         )

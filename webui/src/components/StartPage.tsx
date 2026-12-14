@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Check, Globe, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { Check, Globe, Paintbrush, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import {
   CuquiSpace,
   MAX_SHORTCUTS,
@@ -134,6 +134,7 @@ export function StartPage({
   return (
     <div
       style={{
+        position: 'relative',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -144,6 +145,30 @@ export function StartPage({
         overflowY: 'auto',
       }}
     >
+      <button
+        type="button"
+        onClick={() => onNavigate('cuqui://theme')}
+        title="Open Cuqui settings and themes"
+        aria-label="Open Cuqui settings and themes"
+        style={{
+          position: 'absolute',
+          right: '22px',
+          bottom: '22px',
+          width: '42px',
+          height: '42px',
+          borderRadius: '999px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: 'var(--glass-card)',
+          border: '1px solid var(--border-glass)',
+          color: 'var(--accent-primary)',
+          backdropFilter: 'blur(18px) saturate(150%)',
+          boxShadow: '0 6px 18px rgba(0, 0, 0, 0.18)',
+        }}
+      >
+        <Paintbrush size={17} />
+      </button>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
         <h1
           style={{

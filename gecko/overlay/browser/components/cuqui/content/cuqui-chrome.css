@@ -714,3 +714,14 @@ findbar {
   border-color: var(--cuqui-accent) !important;
   font-weight: 600 !important;
 }
+
+/* Small Cuqui logo at the start of the tab strip */
+#cuqui-tabbar-logo {
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  align-self: center;
+  margin-inline: 8px 6px;
+  opacity: 0.92;
+  pointer-events: none;
+}

@@ -5,7 +5,7 @@
 JAR_MANIFESTS += ["jar.mn"]
 
 MOZ_SRC_FILES += [
-    "CuquiAdblock.sys.mjs",
+    "CuquiAddons.sys.mjs",
     "CuquiChrome.sys.mjs",
     "CuquiNative.sys.mjs",
     "CuquiSpaces.sys.mjs",

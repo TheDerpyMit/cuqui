@@ -9,7 +9,7 @@ import {
   clearTimeout,
 } from "resource://gre/modules/Timer.sys.mjs";
 import { CuquiNative } from "moz-src:///browser/components/cuqui/CuquiNative.sys.mjs";
-import { CuquiAdblock } from "moz-src:///browser/components/cuqui/CuquiAdblock.sys.mjs";
+import { CuquiAddons } from "moz-src:///browser/components/cuqui/CuquiAddons.sys.mjs";
 import { CuquiSpaces } from "moz-src:///browser/components/cuqui/CuquiSpaces.sys.mjs";
 
 const CUQUI_WEBUI_BASE = "chrome://cuqui/content/webui/index.html";
@@ -137,8 +137,7 @@ function buildStateSnapshot(win) {
     spaces: CuquiSpaces.getSpaces(),
     shortcuts: getShortcuts(),
     activeSpace: win ? CuquiSpaces.getActiveSpace(win) : "personal",
-    adblockEnabled: CuquiAdblock.isEnabled(),
-    blockedCount: CuquiAdblock.blockedCount(),
+    isDefaultBrowser: isDefaultBrowser(),
     nativeRustLoaded: CuquiNative.isNativeLoaded(),
     rustVersion: CuquiNative.version(),
     idleSleepMs: Services.prefs.getIntPref("cuqui.idleSleepMs", 300000),
@@ -271,41 +270,15 @@ function applyLayoutToWindow(win, layout) {
   }, 100);
 }
 
-function updateShieldButton(win) {
-  if (!win || win.closed) {
-    return;
-  }
-  const btn = win.document.getElementById("cuqui-shield-btn");
-  if (!btn) {
-    return;
-  }
-  const enabled = CuquiAdblock.isEnabled();
-  const count = CuquiAdblock.blockedCount();
-  let currentHost = "";
+function isDefaultBrowser() {
   try {
-    const uri = win.gBrowser?.selectedBrowser?.currentURI;
-    if (uri && (uri.schemeIs("http") || uri.schemeIs("https"))) {
-      currentHost = uri.host || "";
-    }
+    const { ShellService } = ChromeUtils.importESModule(
+      "resource:///modules/ShellService.sys.mjs"
+    );
+    return Boolean(ShellService.isDefaultBrowser());
   } catch {
-    currentHost = "";
+    return false;
   }
-  const siteAllowed = currentHost
-    ? CuquiAdblock.isSiteAllowed(currentHost)
-    : false;
-
-  btn.setAttribute("label", enabled ? String(count) : "Off");
-  btn.toggleAttribute("disabled-shield", !enabled || siteAllowed);
-  btn.setAttribute(
-    "tooltiptext",
-    !enabled
-      ? "Cuqui Rust Adblock is paused globally (click to manage)"
-      : siteAllowed
-        ? `Shield paused on ${currentHost} (click to resume)`
-        : currentHost
-          ? `Cuqui Rust Adblock active on ${currentHost} (${count} blocked)`
-          : `Cuqui Rust Adblock active (${count} blocked)`
-  );
 }
 
 function broadcastStateToAllWindows() {
@@ -398,8 +371,15 @@ function attachWebUIBridge(doc) {
       broadcastStateToAllWindows();
     },
 
-    setAdblockEnabled(enabled) {
-      CuquiAdblock.setEnabled(Boolean(enabled));
+    async setDefaultBrowser() {
+      try {
+        const { ShellService } = ChromeUtils.importESModule(
+          "resource:///modules/ShellService.sys.mjs"
+        );
+        await ShellService.setDefaultBrowser();
+      } catch (err) {
+        console.warn("Cuqui: could not set default browser", err);
+      }
       broadcastStateToAllWindows();
     },
 
@@ -489,18 +469,16 @@ function ensureGlobalObservers() {
         const href = subject?.location?.href || "";
         if (href.startsWith("chrome://cuqui/content/webui/")) {
           attachWebUIBridge(subject);
+        } else if (href.startsWith("about:preferences")) {
+          hideRemovedSettings(subject);
         }
-      } else if (
-        topic === "cuqui-adblock-blocked" ||
-        topic === "cuqui-state-dirty"
-      ) {
+      } else if (topic === "cuqui-state-dirty") {
         broadcastStateToAllWindows();
       }
     },
   };
 
   Services.obs.addObserver(observer, "document-element-inserted");
-  Services.obs.addObserver(observer, "cuqui-adblock-blocked");
   Services.obs.addObserver(observer, "cuqui-state-dirty");
 }
 
@@ -540,6 +518,25 @@ function openOrFocusWebUIPage(win, page) {
   const tab = gBrowser.addTrustedTab(target);
   gBrowser.selectedTab = tab;
   return tab;
+}
+
+/**
+ * Toggle a Cuqui WebUI page: close its tab when it is already open.
+ */
+function toggleWebUIPage(win, page) {
+  const target = pageUrl(page);
+  const gBrowser = win?.gBrowser;
+  if (!gBrowser) {
+    return null;
+  }
+  const existing = Array.from(gBrowser.tabs).find(
+    (tab) => tab.linkedBrowser?.currentURI?.spec === target
+  );
+  if (existing) {
+    gBrowser.removeTab(existing);
+    return null;
+  }
+  return openOrFocusWebUIPage(win, page);
 }
 
 function appendSpaceButtons(win, spaceBar) {
@@ -628,37 +625,14 @@ function injectToolbarControls(win) {
   const themeBtn = doc.createXULElement("toolbarbutton");
   themeBtn.id = "cuqui-theme-btn";
   themeBtn.className = "cuqui-icon-btn";
-  themeBtn.setAttribute("tooltiptext", "Open Cuqui Theme & Glass Studio");
-  themeBtn.addEventListener("command", () => openOrFocusWebUIPage(win, "theme"));
-
-  const shieldBtn = doc.createXULElement("toolbarbutton");
-  shieldBtn.id = "cuqui-shield-btn";
-  shieldBtn.className = "cuqui-pill-btn cuqui-shield-btn";
-  shieldBtn.setAttribute("label", "0");
-  shieldBtn.addEventListener("command", () => {
-    let currentHost = "";
-    try {
-      const uri = win.gBrowser?.selectedBrowser?.currentURI;
-      if (uri && (uri.schemeIs("http") || uri.schemeIs("https"))) {
-        currentHost = uri.host || "";
-      }
-    } catch {
-      currentHost = "";
-    }
-    if (currentHost) {
-      CuquiAdblock.toggleSiteAllowed(currentHost);
-      win.gBrowser?.reload?.();
-    } else {
-      openOrFocusWebUIPage(win, "theme");
-    }
-  });
+  themeBtn.setAttribute("tooltiptext", "Toggle Cuqui Theme & Glass Studio");
+  themeBtn.addEventListener("command", () => toggleWebUIPage(win, "theme"));
 
   group.appendChild(layoutBtn);
   group.appendChild(splitBtn);
   group.appendChild(groupBtn);
   group.appendChild(spaceBar);
   group.appendChild(themeBtn);
-  group.appendChild(shieldBtn);
 
   const anchor =
     doc.getElementById("nav-bar-overflow-button") ||
@@ -673,6 +647,44 @@ function injectToolbarControls(win) {
     const preloader = new win.Image();
     preloader.src = `chrome://cuqui/content/icons/${iconName}`;
   }
+
+  injectTabBarLogo(win);
+}
+
+function injectTabBarLogo(win) {
+  const doc = win?.document;
+  if (!doc || doc.getElementById("cuqui-tabbar-logo")) {
+    return;
+  }
+  const tabsToolbar = doc.getElementById("TabsToolbar");
+  const tabBrowserTabs = doc.getElementById("tabbrowser-tabs");
+  if (!tabsToolbar || !tabBrowserTabs) {
+    return;
+  }
+  const logo = doc.createXULElement("image");
+  logo.id = "cuqui-tabbar-logo";
+  logo.className = "cuqui-tabbar-logo";
+  logo.setAttribute("src", "chrome://branding/content/icon16.png");
+  logo.setAttribute("aria-hidden", "true");
+  tabsToolbar.insertBefore(logo, tabBrowserTabs);
+}
+
+function hideRemovedSettings(doc) {
+  if (!doc || doc.getElementById("cuqui-pruned-settings")) {
+    return;
+  }
+  const style = doc.createElement("style");
+  style.id = "cuqui-pruned-settings";
+  style.textContent = `
+    #category-experimental,
+    #category-more-from-mozilla,
+    #helpButton,
+    setting-group:has(#supportLinksGroup),
+    setting-group:has(#newsletterSignUp) {
+      display: none !important;
+    }
+  `;
+  doc.documentElement.appendChild(style);
 }
 
 function attachShortcuts(win) {
@@ -966,7 +978,6 @@ async function runSmokeTest(win) {
       studioActive === "studio" && personalActive === "personal";
     report.discardedCount = discardedCount;
     report.tabDiscarded = discardedCount >= 1 || !httpTab;
-    report.adblockBlockedCount = CuquiAdblock.blockedCount();
   } catch (err) {
     report.error = String(err);
   } finally {
@@ -987,8 +998,8 @@ export const CuquiChrome = {
       return;
     }
 
-    CuquiAdblock.init();
     ensureGlobalObservers();
+    setTimeout(() => CuquiAddons.ensureDefaultAddons(), 3000);
 
     const layout = Services.prefs.getStringPref(
       "cuqui.layout",
@@ -996,7 +1007,6 @@ export const CuquiChrome = {
     );
     injectToolbarControls(win);
     applyLayoutToWindow(win, layout);
-    updateShieldButton(win);
     attachShortcuts(win);
 
     const gBrowser = win.gBrowser;
@@ -1015,13 +1025,11 @@ export const CuquiChrome = {
           delete tab.dataset.cuquiSleeping;
         }
         CuquiSpaces.ensureTabTagged(win, tab);
-        updateShieldButton(win);
         syncToolbarButtons(win);
       });
 
       const progressListener = {
         onLocationChange() {
-          updateShieldButton(win);
           syncToolbarButtons(win);
         },
       };

@@ -56,14 +56,19 @@ pref("cuqui.shader", "calm-mesh");
 pref("cuqui.layout", "compact-top-bar");
 pref("cuqui.shaderPaused", false);
 pref("cuqui.onboardingCompleted", false);
-pref("cuqui.adblock.enabled", true);
-pref("cuqui.adblock.allowedSites", "[]");
 pref("cuqui.idleSleepMs", 300000);
 pref("cuqui.spaces", "[]");
 pref("cuqui.shortcuts", "[]");
 
+// Cuqui prunes Mozilla promo, support, lab and newsletter settings
+pref("browser.preferences.moreFromMozilla", false);
+pref("browser.preferences.experimental.hidden", true);
+pref("browser.preferences.moreFromMozilla.enabled", false);
+
 // Cuqui Internal Start & Welcome Routes
+pref("browser.startup.page", 1);
 pref("browser.startup.homepage", "chrome://cuqui/content/webui/index.html?page=start");
+pref("browser.newtabpage.enabled", true);
 pref("browser.newtab.url", "chrome://cuqui/content/webui/index.html?page=start");
 pref("browser.startup.homepage_override.mstone", "ignore");
 pref("browser.shell.checkDefaultBrowser", false);

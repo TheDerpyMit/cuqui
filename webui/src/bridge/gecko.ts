@@ -13,8 +13,7 @@ export interface CuquiGeckoState {
   activeSpace: SpaceKey;
   spaces: CuquiSpace[];
   shortcuts: QuickShortcut[];
-  adblockEnabled: boolean;
-  blockedCount: number;
+  isDefaultBrowser: boolean;
   nativeRustLoaded: boolean;
   rustVersion: string;
   idleSleepMs: number;
@@ -33,7 +32,7 @@ export interface AppearancePatch {
 export interface CuquiGeckoBridge {
   getState: () => CuquiGeckoState;
   setAppearance: (patch: AppearancePatch) => void;
-  setAdblockEnabled: (enabled: boolean) => void;
+  setDefaultBrowser: () => void;
   setIdleSleepMs: (ms: number) => void;
   sleepBackgroundTabsNow: () => number;
   switchSpace: (space: SpaceKey) => void;
@@ -59,8 +58,7 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   activeSpace: 'personal',
   spaces: [...DEFAULT_SPACES],
   shortcuts: [],
-  adblockEnabled: true,
-  blockedCount: 0,
+  isDefaultBrowser: false,
   nativeRustLoaded: false,
   rustVersion: 'cuqui-core 0.1.0',
   idleSleepMs: 300_000,

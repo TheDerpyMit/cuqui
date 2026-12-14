@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Moon, Pause, Play, Puzzle, RotateCcw, Shield, ShieldOff } from 'lucide-react';
+import { Moon, Pause, Play, Puzzle, RotateCcw } from 'lucide-react';
 import {
   ChromeLayout,
   GLASS_DENSITIES,
@@ -23,12 +23,9 @@ interface ThemeStudioProps {
   onToggleShaderPause: () => void;
   onReplayOnboarding: () => void;
   geckoMode?: boolean;
-  adblockEnabled?: boolean;
-  blockedCount?: number;
   nativeRustLoaded?: boolean;
   rustVersion?: string;
   idleSleepMs?: number;
-  onToggleAdblock?: (enabled: boolean) => void;
   onSelectIdleSleepMs?: (ms: number) => void;
   onSleepBackgroundNow?: () => number;
   onNavigate?: (url: string) => void;
@@ -54,12 +51,9 @@ export function ThemeStudio({
   onToggleShaderPause,
   onReplayOnboarding,
   geckoMode = false,
-  adblockEnabled = true,
-  blockedCount = 0,
   nativeRustLoaded = false,
   rustVersion = 'cuqui-core 0.1.0',
   idleSleepMs = 300_000,
-  onToggleAdblock,
   onSelectIdleSleepMs,
   onSleepBackgroundNow,
   onNavigate,
@@ -261,7 +255,7 @@ export function ThemeStudio({
       <div className="cuqui-card" style={{ padding: '16px', borderRadius: 'var(--radius-card)', display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <div style={{ fontSize: '13px', fontWeight: 600 }}>Gecko Engine, Rust Adblock &amp; Memory</div>
+            <div style={{ fontSize: '13px', fontWeight: 600 }}>Gecko Engine &amp; Memory</div>
             <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--ink-muted)' }}>
               Gecko 162 · {rustVersion} · {nativeRustLoaded ? 'Native FFI Linked' : geckoMode ? 'JS Fallback' : 'Standalone Preview'}
             </div>
@@ -285,40 +279,6 @@ export function ThemeStudio({
               Manage Firefox Add-ons
             </button>
           )}
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between', paddingTop: '10px', borderTop: '1px solid var(--border-glass-subtle)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            {adblockEnabled ? (
-              <Shield size={15} style={{ color: 'var(--status-https)' }} />
-            ) : (
-              <ShieldOff size={15} style={{ color: 'var(--status-warning)' }} />
-            )}
-            <div>
-              <div style={{ fontSize: '12px', fontWeight: 600 }}>
-                Rust Necko Ad &amp; Tracker Shield
-              </div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--ink-muted)' }}>
-                {blockedCount} request{blockedCount === 1 ? '' : 's'} blocked this session
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => onToggleAdblock?.(!adblockEnabled)}
-            className="cuqui-inset"
-            style={{
-              padding: '6px 14px',
-              borderRadius: 'var(--radius-pill)',
-              fontSize: '12px',
-              fontWeight: 600,
-              background: adblockEnabled ? 'var(--status-https-bg)' : undefined,
-              borderColor: adblockEnabled ? 'var(--status-https)' : undefined,
-              color: adblockEnabled ? 'var(--status-https)' : 'var(--ink-secondary)',
-            }}
-          >
-            {adblockEnabled ? 'Shield Enabled' : 'Shield Paused'}
-          </button>
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between', paddingTop: '10px', borderTop: '1px solid var(--border-glass-subtle)' }}>

@@ -199,8 +199,6 @@ def main() -> int:
         assert report.get("webuiHasBridge") is True, "window.cuquiGecko bridge missing on WebUI page"
         assert report.get("testPageLoaded") is True, "Failed to load local HTTP test page"
         assert counts["ok_hits"] >= 1, f"Expected /ok.js to load, got {counts}"
-        assert counts["tracker_hits"] == 0, f"Expected /gtag/js to be blocked, got {counts}"
-        assert report.get("adblockBlockedCount", 0) >= 1, "Expected Rust adblockBlockedCount >= 1"
         assert report.get("spacesSwitched") is True, "Space switching failed"
         assert report.get("tabGroupCreated") is True, "Tab group creation failed"
         assert report.get("splitViewCreated") is True, "Split View creation failed"

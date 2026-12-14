@@ -22,6 +22,8 @@ interface OnboardingFlowProps {
   onSelectShader: (s: ShaderMood) => void;
   onSelectLayout: (l: ChromeLayout) => void;
   onComplete: () => void;
+  isDefaultBrowser?: boolean;
+  onSetDefaultBrowser?: () => void;
 }
 
 const APPLE_EASE = [0.22, 1, 0.36, 1] as const;
@@ -36,13 +38,15 @@ export function OnboardingFlow({
   onSelectShader,
   onSelectLayout,
   onComplete,
+  isDefaultBrowser = false,
+  onSetDefaultBrowser,
 }: OnboardingFlowProps) {
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [direction, setDirection] = useState(1);
 
   const isLight = getThemeMeta(themeId).mode === 'Light';
 
-  const goTo = (next: 1 | 2 | 3) => {
+  const goTo = (next: 1 | 2 | 3 | 4) => {
     setDirection(next > step ? 1 : -1);
     setStep(next);
   };
@@ -698,7 +702,7 @@ export function OnboardingFlow({
                 </button>
                 <button
                   type="button"
-                  onClick={onComplete}
+                  onClick={() => goTo(4)}
                   style={{
                     height: '38px',
                     padding: '0 22px',
@@ -713,6 +717,106 @@ export function OnboardingFlow({
                     letterSpacing: '-0.224px',
                   }}
                 >
+                  Continue <ArrowRight size={15} strokeWidth={1.6} />
+                </button>
+              </div>
+            </motion.div>
+          )}
+          {step === 4 && (
+            <motion.div
+              key="zen-step-4"
+              custom={direction}
+              initial={{ opacity: 0, x: direction * 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: direction * -20 }}
+              transition={{ duration: 0.34, ease: APPLE_EASE }}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                width: '100%',
+                maxWidth: '620px',
+                gap: '32px',
+              }}
+            >
+              <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <h2
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontSize: '40px',
+                    fontWeight: 400,
+                    lineHeight: 1.1,
+                    color: 'var(--setup-ink)',
+                  }}
+                >
+                  Make Cuqui your default
+                </h2>
+                <p
+                  style={{
+                    fontFamily: 'var(--font-sans)',
+                    fontSize: '17px',
+                    fontWeight: 400,
+                    lineHeight: 1.47,
+                    letterSpacing: '-0.374px',
+                    color: 'var(--setup-ink-muted)',
+                  }}
+                >
+                  Links from other apps open in Cuqui, with your Spaces and glass theme.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onSetDefaultBrowser?.()}
+                style={{
+                  height: '46px',
+                  padding: '0 28px',
+                  borderRadius: 'var(--rounded-pill)',
+                  background: isDefaultBrowser ? 'var(--setup-tile-active)' : 'var(--setup-cta-bg)',
+                  color: isDefaultBrowser ? 'var(--setup-ink)' : 'var(--setup-cta-ink)',
+                  border: isDefaultBrowser ? '1px solid var(--setup-hairline)' : '1px solid transparent',
+                  fontSize: '15px',
+                  fontWeight: 500,
+                }}
+              >
+                {isDefaultBrowser ? 'Cuqui is your default browser' : 'Set Cuqui as default browser'}
+              </button>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <button
+                  type="button"
+                  aria-label="Back"
+                  onClick={() => goTo(3)}
+                  style={{
+                    width: '38px',
+                    height: '38px',
+                    borderRadius: 'var(--rounded-sm)',
+                    background: 'var(--setup-tile-bg)',
+                    border: '1px solid var(--setup-hairline)',
+                    color: 'var(--setup-ink)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <ArrowLeft size={15} strokeWidth={1.6} />
+                </button>
+                <button
+                  type="button"
+                  onClick={onComplete}
+                  style={{
+                    height: '38px',
+                    padding: '0 22px',
+                    borderRadius: 'var(--rounded-sm)',
+                    background: 'var(--setup-cta-bg)',
+                    color: 'var(--setup-cta-ink)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    fontSize: '14px',
+                    fontWeight: 400,
+                  }}
+                >
                   Enter <ArrowRight size={15} strokeWidth={1.6} />
                 </button>
               </div>
@@ -722,7 +826,7 @@ export function OnboardingFlow({
 
         {/* Quiet progress dots */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {([1, 2, 3] as const).map((idx) => (
+          {([1, 2, 3, 4] as const).map((idx) => (
             <button
               key={idx}
               type="button"

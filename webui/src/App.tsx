@@ -274,6 +274,8 @@ export function App() {
                 glass={glass}
                 shader={shader}
                 layout={layout}
+                isDefaultBrowser={geckoState.isDefaultBrowser}
+                onSetDefaultBrowser={() => window.cuquiGecko?.setDefaultBrowser()}
                 onSelectTheme={handleSelectTheme}
                 onSelectGlass={handleSelectGlass}
                 onSelectShader={handleSelectShader}
@@ -302,15 +304,9 @@ export function App() {
                 onToggleShaderPause={handleToggleShaderPause}
                 onReplayOnboarding={() => handleGeckoNavigate('cuqui://welcome')}
                 geckoMode
-                adblockEnabled={geckoState.adblockEnabled}
-                blockedCount={geckoState.blockedCount}
                 nativeRustLoaded={geckoState.nativeRustLoaded}
                 rustVersion={geckoState.rustVersion}
                 idleSleepMs={geckoState.idleSleepMs}
-                onToggleAdblock={(enabled) => {
-                  setGeckoState((prev) => ({ ...prev, adblockEnabled: enabled }));
-                  window.cuquiGecko?.setAdblockEnabled(enabled);
-                }}
                 onSelectIdleSleepMs={(ms) => {
                   setGeckoState((prev) => ({ ...prev, idleSleepMs: ms }));
                   window.cuquiGecko?.setIdleSleepMs(ms);
@@ -351,6 +347,7 @@ export function App() {
             glass={glass}
             shader={shader}
             layout={layout}
+            isDefaultBrowser={false}
             onSelectTheme={handleSelectTheme}
             onSelectGlass={handleSelectGlass}
             onSelectShader={handleSelectShader}
