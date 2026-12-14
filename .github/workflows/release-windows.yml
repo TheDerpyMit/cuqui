@@ -50,7 +50,8 @@ jobs:
         shell: pwsh
         run: |
           Get-ChildItem gecko/obj-artifact/dist -Recurse -Depth 1 | Select-Object FullName, Length
-          $zip = Get-ChildItem gecko/obj-artifact/dist/*.zip | Select-Object -First 1
+          $zip = Get-ChildItem gecko/obj-artifact/dist/*.win64.zip | Where-Object { $_.Name -notmatch "xpt|framework|libmegazord|crashreporter|tests|symbols" } | Sort-Object Length -Descending | Select-Object -First 1
+          if (-not $zip -or $zip.Length -lt 50MB) { throw "main browser zip not found" }
           Copy-Item $zip.FullName Cuqui-Browser-win64.zip
       - uses: actions/upload-artifact@v4
         with:
