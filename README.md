@@ -35,7 +35,15 @@ Cuqui is a desktop browser built on Firefox’s Gecko engine. Keep school, work,
 
 Open [Releases](https://github.com/TheDerpyMit/cuqui/releases) and expand **Assets** to find the latest alpha for your platform. On Windows, extract the entire ZIP before launching Cuqui.
 
+### Update Cuqui on Windows
+
+Open **Cuqui Settings → Updates → Check for updates**. When the download is ready, choose **Restart and update**. Cuqui checks the installer against the SHA-256 digest on its published GitHub release before running it.
+
+The first update from a portable ZIP installs Cuqui for your Windows account and reopens your current browser profile. Older builds need a one-time manual install to get the update button.
+
 For a more recent build, open a successful [desktop workflow run](https://github.com/TheDerpyMit/cuqui/actions/workflows/build-gecko.yml) and scroll to **Artifacts**. Builds target Windows, macOS, and Linux.
+
+The [Windows release workflow](https://github.com/TheDerpyMit/cuqui/actions/workflows/release-windows.yml) publishes the installer alongside the portable ZIP.
 
 > [!NOTE]
 > Cuqui is in alpha. If something breaks, please include your operating system, build version, and steps to reproduce it in your [bug report](https://github.com/TheDerpyMit/cuqui/issues/new).

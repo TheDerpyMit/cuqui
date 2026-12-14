@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowUpRight, Check } from 'lucide-react';
 import type { AppearancePatch } from '../bridge/gecko';
+import { UpdateSettings } from './UpdateSettings';
 import {
   ChromeLayout,
   GLASS_DENSITIES,
@@ -146,6 +147,7 @@ export function ThemeStudio({
           <button onClick={handleSleepNow}>Sleep background tabs now</button>
           <small role="status">{sleepFeedback}</small>
         </>}
+        {windows && <UpdateSettings />}
         <h2>Browser</h2>
         {onNavigate && <>
           <button onClick={() => onNavigate('about:preferences')}>General settings <ArrowUpRight size={16} /></button>

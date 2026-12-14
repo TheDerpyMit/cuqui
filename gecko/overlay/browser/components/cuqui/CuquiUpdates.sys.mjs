@@ -1,0 +1,149 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+import { clearTimeout, setTimeout } from "resource://gre/modules/Timer.sys.mjs";
+
+const lazy = {};
+ChromeUtils.defineESModuleGetters(lazy, {
+  Downloads: "resource://gre/modules/Downloads.sys.mjs",
+});
+
+const REPOSITORY = "TheDerpyMit/cuqui";
+const ASSET_NAME = /^Cuqui-Setup-win64-(\d+(?:\.\d+){1,3})-(\d+)\.(\d+)\.exe$/;
+const SHA256 = /^sha256:([a-f0-9]{64})$/i;
+
+function compareUpdates(a, b) {
+  return Services.vc.compare(a.version, b.version) || a.run - b.run || a.attempt - b.attempt;
+}
+
+function findUpdate(releases, installed) {
+  let latest = null;
+  for (const release of releases) {
+    if (release.draft || typeof release.tag_name !== "string" || !Array.isArray(release.assets)) {
+      continue;
+    }
+    for (const asset of release.assets) {
+      const match = ASSET_NAME.exec(asset.name);
+      const digest = SHA256.exec(asset.digest)?.[1].toLowerCase();
+      if (!match || !digest || asset.state !== "uploaded" ||
+          !Number.isSafeInteger(asset.size) || asset.size <= 0 || asset.size > 512 * 1024 * 1024) {
+        continue;
+      }
+      const [, version, run, attempt] = match;
+      const url = `https://github.com/${REPOSITORY}/releases/download/${encodeURIComponent(release.tag_name)}/${asset.name}`;
+      if (asset.browser_download_url !== url) continue;
+      const update = { version, run: Number(run), attempt: Number(attempt), url, digest,
+        size: asset.size, tag: release.tag_name };
+      if (Number.isSafeInteger(update.run) && Number.isSafeInteger(update.attempt) &&
+          compareUpdates(update, installed) > 0 && (!latest || compareUpdates(update, latest) > 0)) {
+        latest = update;
+      }
+    }
+  }
+  return latest;
+}
+
+async function fetchReleases() {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const response = await fetch(`https://api.github.com/repos/${REPOSITORY}/releases?per_page=100`, {
+      credentials: "omit",
+      redirect: "error",
+      headers: { Accept: "application/vnd.github+json" },
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}`);
+    const releases = await response.json();
+    if (!Array.isArray(releases)) throw new Error("Invalid release list");
+    return releases;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+let preparedUpdate;
+let busy = false;
+
+export const CuquiUpdates = {
+  async prepare() {
+    if (Services.appinfo.OS !== "WINNT" || !Services.appinfo.XPCOMABI.startsWith("x86_64-")) {
+      return { status: "unsupported" };
+    }
+    if (busy) return { status: "busy" };
+    if (preparedUpdate) return { status: "ready", tag: preparedUpdate.tag, portable: preparedUpdate.portable };
+
+    busy = true;
+    let workingDir;
+    try {
+      const appDir = Services.dirsvc.get("GreBinD", Ci.nsIFile).path;
+      const marker = PathUtils.join(appDir, "cuqui-release.json");
+      const installed = { version: Services.appinfo.version, run: 0, attempt: 0 };
+      if (await IOUtils.exists(marker)) {
+        const stamp = await IOUtils.readJSON(marker);
+        if (typeof stamp?.version === "string" && Services.vc.compare(stamp.version, installed.version) === 0 &&
+            Number.isSafeInteger(stamp.run) &&
+            Number.isSafeInteger(stamp.attempt) && stamp.run > 0 && stamp.attempt > 0) {
+          installed.run = stamp.run;
+          installed.attempt = stamp.attempt;
+        }
+      }
+      const update = findUpdate(await fetchReleases(), installed);
+      if (!update) return { status: "current" };
+
+      workingDir = await IOUtils.createUniqueDirectory(PathUtils.tempDir, "cuqui-update");
+      const installer = PathUtils.join(workingDir, "Cuqui-Setup.exe");
+      await lazy.Downloads.fetch(update.url, installer, { isPrivate: true });
+      const file = await IOUtils.stat(installer);
+      if (file.size !== update.size ||
+          (await IOUtils.computeHexDigest(installer, "sha256")).toLowerCase() !== update.digest) {
+        throw new Error("The installer did not match the GitHub release checksum");
+      }
+      preparedUpdate = { ...update, installer, workingDir, portable: installed.run === 0 };
+      return { status: "ready", tag: update.tag, portable: preparedUpdate.portable };
+    } catch (error) {
+      console.error("Cuqui update check failed", error);
+      if (workingDir) await IOUtils.remove(workingDir, { recursive: true }).catch(() => {});
+      return { status: "error" };
+    } finally {
+      busy = false;
+    }
+  },
+
+  async install(win) {
+    if (!preparedUpdate || busy) return { status: busy ? "busy" : "error" };
+    if (!win?.canQuitApplication("restart", "menuitem")) {
+      return { status: "ready", tag: preparedUpdate.tag, portable: preparedUpdate.portable };
+    }
+
+    const update = preparedUpdate;
+    busy = true;
+    try {
+      // Verify again before handing off to Windows in case the staged file changed.
+      if ((await IOUtils.computeHexDigest(update.installer, "sha256")).toLowerCase() !== update.digest) {
+        throw new Error("The staged installer failed verification");
+      }
+      const file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+      file.initWithPath(update.installer);
+      const process = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+      process.init(file);
+      const args = ["/SP-", "/SILENT", "/NORESTART", `/CUQUIUPDATEPID=${Services.appinfo.processID}`,
+        `/CUQUIPROFILE=${Services.dirsvc.get("ProfD", Ci.nsIFile).path}`];
+      process.runwAsync(args, args.length, () => {
+        busy = false;
+        IOUtils.remove(update.workingDir, { recursive: true }).catch(() => {});
+      });
+      preparedUpdate = null;
+      Services.prefs.setBoolPref("browser.sessionstore.resume_session_once", true);
+      Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit);
+      return { status: "installing" };
+    } catch (error) {
+      console.error("Cuqui could not launch the installer", error);
+      preparedUpdate = null;
+      busy = false;
+      await IOUtils.remove(update.workingDir, { recursive: true }).catch(() => {});
+      return { status: "error" };
+    }
+  },
+};

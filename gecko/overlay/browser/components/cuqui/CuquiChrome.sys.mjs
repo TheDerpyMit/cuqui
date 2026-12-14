@@ -11,6 +11,7 @@ import {
 import { CuquiNative } from "moz-src:///browser/components/cuqui/CuquiNative.sys.mjs";
 import { CuquiAddons } from "moz-src:///browser/components/cuqui/CuquiAddons.sys.mjs";
 import { CuquiSpaces } from "moz-src:///browser/components/cuqui/CuquiSpaces.sys.mjs";
+import { CuquiUpdates } from "moz-src:///browser/components/cuqui/CuquiUpdates.sys.mjs";
 
 const CUQUI_WEBUI_BASE = "chrome://cuqui/content/webui/index.html";
 const VALID_THEMES = new Set([
@@ -431,6 +432,20 @@ function attachWebUIBridge(doc) {
         console.warn("Cuqui: could not set default browser", err);
       }
       broadcastState();
+    },
+
+    async prepareUpdate() {
+      return Cu.cloneInto(await CuquiUpdates.prepare(), contentWin);
+    },
+
+    async installUpdate() {
+      const win = getChromeWin();
+      if (win?.gBrowser.selectedBrowser.contentWindow !== contentWin ||
+          contentWin.location.href !== pageUrl("theme") ||
+          !contentWin.windowUtils.isHandlingUserInput) {
+        return Cu.cloneInto({ status: "error" }, contentWin);
+      }
+      return Cu.cloneInto(await CuquiUpdates.install(win), contentWin);
     },
 
     setIdleSleepMs(ms) {

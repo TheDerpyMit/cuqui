@@ -9,6 +9,7 @@ MOZ_SRC_FILES += [
     "CuquiChrome.sys.mjs",
     "CuquiNative.sys.mjs",
     "CuquiSpaces.sys.mjs",
+    "CuquiUpdates.sys.mjs",
 ]
 
 JS_PREFERENCE_FILES += [

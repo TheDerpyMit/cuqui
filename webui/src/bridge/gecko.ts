@@ -4,6 +4,10 @@ import { CuquiSpace, DEFAULT_SPACES, QuickShortcut } from '../data/customize';
 export type SpaceKey = string;
 export type GeckoPageMode = 'start' | 'theme' | 'welcome' | 'reading';
 
+export type CuquiUpdateResult =
+  | { status: 'ready'; tag: string; portable: boolean }
+  | { status: 'current' | 'unsupported' | 'busy' | 'error' | 'installing' };
+
 export interface CuquiGeckoState {
   theme: ThemeId;
   glass: GlassDensity;
@@ -40,6 +44,8 @@ export interface CuquiGeckoBridge {
   getState: () => CuquiGeckoState;
   setAppearance: (patch: AppearancePatch) => void;
   setDefaultBrowser: () => void;
+  prepareUpdate: () => Promise<CuquiUpdateResult>;
+  installUpdate: () => Promise<CuquiUpdateResult>;
   setIdleSleepMs: (ms: number) => void;
   sleepBackgroundTabsNow: () => number;
   switchSpace: (space: SpaceKey) => void;
