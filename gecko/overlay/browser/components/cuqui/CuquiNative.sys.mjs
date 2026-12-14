@@ -42,21 +42,31 @@ function findLibraryPath() {
 
 class CuquiNativeBridge {
   applyBackdrop(win, mode) {
-    if (AppConstants.platform !== "win") return;
-    const root = win.document.documentElement;
+    if (AppConstants.platform !== "win") return false;
     let library;
     try {
-      const handle = Number(win.docShell.treeOwner.nsIBaseWindow.nativeHandle);
+      const baseWindow = win.docShell.treeOwner.QueryInterface(Ci.nsIBaseWindow);
+      const handle = ctypes.uintptr_t(ctypes.UInt64(baseWindow.nativeHandle));
       library = ctypes.open("dwmapi.dll");
       const setAttribute = library.declare("DwmSetWindowAttribute", ctypes.winapi_abi,
         ctypes.int32_t, ctypes.uintptr_t, ctypes.uint32_t, ctypes.int32_t.ptr, ctypes.uint32_t);
-      // DWMWA_SYSTEMBACKDROP_TYPE: acrylic, none, or system default.
-      const value = ctypes.int32_t(mode === "frost" ? 3 : mode === "clear" ? 1 : 0);
-      const status = setAttribute(handle, 38, value.address(), ctypes.int32_t.size);
-      root.toggleAttribute("cuqui-dwm", status === 0);
+      const BlurBehind = ctypes.StructType("DWM_BLURBEHIND", [
+        { flags: ctypes.uint32_t }, { enable: ctypes.int32_t },
+        { region: ctypes.voidptr_t }, { transition: ctypes.int32_t },
+      ]);
+      const enableBlurBehind = library.declare("DwmEnableBlurBehindWindow", ctypes.winapi_abi,
+        ctypes.int32_t, ctypes.uintptr_t, BlurBehind.ptr);
+
+      // On modern Windows blur-behind enables per-pixel alpha without adding blur.
+      // Acrylic is a separate DWM backdrop and must be disabled for clear mode.
+      const alpha = new BlurBehind(1, Number(mode === "clear"), null, 0);
+      const alphaStatus = enableBlurBehind(handle, alpha.address());
+      const material = ctypes.int32_t(mode === "frost" ? 3 : mode === "clear" ? 1 : 0);
+      const materialStatus = setAttribute(handle, 38, material.address(), ctypes.int32_t.size);
+      return mode === "clear" ? alphaStatus === 0 : mode === "frost" && materialStatus === 0;
     } catch (err) {
-      root.removeAttribute("cuqui-dwm");
       console.warn("Cuqui window backdrop unavailable", err);
+      return false;
     } finally {
       library?.close();
     }

@@ -736,7 +736,8 @@ findbar {
 
 /* Keep the document opaque. Only the surrounding chrome exposes the DWM surface. */
 @media (-moz-platform: windows) and (forced-colors: none) {
-  #main-window:is([data-cuqui-backdrop="frost"], [data-cuqui-backdrop="clear"]):not([inFullscreen], [inDOMFullscreen]) {
+  #main-window[cuqui-dwm]:not([inFullscreen], [inDOMFullscreen]) {
+    appearance: none !important;
     --lwt-accent-color: transparent !important;
     --toolbox-background-image: none !important;
     --toolbox-background-color: transparent !important;
@@ -754,9 +755,6 @@ findbar {
 
     & > body {
       background: color-mix(in srgb, var(--cuqui-canvas) var(--cuqui-window-tint), transparent) !important;
-    }
-    &[data-cuqui-backdrop="frost"] :is(#nav-bar, #sidebar-container) {
-      background: color-mix(in srgb, var(--cuqui-canvas) calc(var(--cuqui-window-tint) * 0.75), transparent) !important;
     }
   }
 }

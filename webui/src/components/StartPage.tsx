@@ -10,8 +10,13 @@ import {
 } from '../data/customize';
 
 import { WeatherTile } from './WeatherTile';
+import { WeatherCityPicker } from './WeatherCityPicker';
+import { formatWeatherCity, type WeatherCity } from '../data/weather';
 
-const defaults = { city: '', alerts: false, fahrenheit: false, logo: true, compact: false, tiles: true };
+const defaults = {
+  city: '', weatherCity: null as WeatherCity | null, alerts: false, fahrenheit: false,
+  logo: true, compact: false, tiles: true,
+};
 function loadOptions() {
   try {
     const json = window.cuquiGecko?.getStartOptions();
@@ -81,7 +86,6 @@ export function StartPage({
   const [editing, setEditing] = useState(false);
 
   const [options, setOptions] = useState(loadOptions);
-  const [city, setCity] = useState(options.city);
   const [notice, setNotice] = useState('');
   const [dragging, setDragging] = useState('');
   function change(patch: Partial<typeof defaults>) {
@@ -199,7 +203,8 @@ export function StartPage({
           event.dataTransfer.types.includes('text/plain')) event.preventDefault();
     }} onDrop={event => dropTile(event, shortcuts.length)}>
       <div className="start-content">
-        {options.city && <WeatherTile key={options.city} city={options.city}
+        {options.city && <WeatherTile key={options.weatherCity?.id ?? options.city}
+          city={options.city} place={options.weatherCity}
           alerts={options.alerts} fahrenheit={options.fahrenheit} />}
         {options.logo && <h1><img src="./cuqui-icon.png" alt="" />Cuqui</h1>}
         <form className="start-search" onSubmit={handleSubmit}>
@@ -254,14 +259,9 @@ export function StartPage({
               onChange={e => change({ tiles: e.target.checked })} />Tiles</label>
             <label><input type="checkbox" checked={options.compact}
               onChange={e => change({ compact: e.target.checked })} />Compact tiles</label>
-            <form onSubmit={e => { e.preventDefault(); change({ city: city.trim() }); }}>
-              <input className="cuqui-inset" placeholder="City for weather" aria-label="Weather city"
-                maxLength={64} value={city} onChange={e => setCity(e.target.value)} />
-              <button type="submit" disabled={!city.trim()}>Set city</button>
-              {options.city && <button type="button" onClick={() => {
-                setCity(''); change({ city: '', alerts: false });
-              }}>Remove</button>}
-            </form>
+            <WeatherCityPicker city={options.city}
+              onSelect={weatherCity => change({ city: formatWeatherCity(weatherCity), weatherCity })}
+              onRemove={() => change({ city: '', weatherCity: null, alerts: false })} />
             {options.city && <>
               <label><input type="checkbox" checked={options.fahrenheit}
                 onChange={e => change({ fahrenheit: e.target.checked })} />Fahrenheit</label>

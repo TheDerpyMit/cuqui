@@ -111,9 +111,9 @@ export function ThemeStudio({
             <option value="clear">Pure transparency</option>
           </select>
         </label>}
-        {windows && onAppearance && (backdrop === 'frost' || backdrop === 'clear') && (
+        {windows && onAppearance && (
           <label>
-            <span>Window transparency<small>Applies to the frame around webpages.</small></span>
+            <span>Window transparency<small>Adjust how much shows through the frame.</small></span>
             <span className="window-transparency-control">
               <input type="range" min={0} max={100} value={windowTransparency}
                 aria-label="Window transparency" aria-valuetext={`${windowTransparency}%`}

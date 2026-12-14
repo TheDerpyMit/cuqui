@@ -65,7 +65,7 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   layout: 'compact-top-bar',
   showSpaces: true,
   backdrop: 'solid',
-  windowTransparency: 84,
+  windowTransparency: 0,
   windows: false,
   shaderPaused: false,
   activeSpace: 'personal',

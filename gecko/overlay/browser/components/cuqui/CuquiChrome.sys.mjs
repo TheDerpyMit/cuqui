@@ -30,6 +30,7 @@ const VALID_LAYOUTS = new Set([
 
 const windowTimers = new WeakMap();
 let globalObserversInstalled = false;
+let transparencyStateTimer;
 
 function pageUrl(page) {
   return `${CUQUI_WEBUI_BASE}?page=${page}`;
@@ -71,7 +72,8 @@ function getAppearanceFromPrefs() {
   const backdrop = Services.prefs.getStringPref("cuqui.backdrop",
     Services.prefs.getIntPref("widget.windows.mica.toplevel-backdrop", 0) === 2 ? "frost" : "solid");
   const windowTransparency = Services.prefs.getIntPref(
-    "cuqui.windowTransparency", backdrop === "clear" ? 100 : 84);
+    `cuqui.windowTransparency.${backdrop}`, backdrop === "solid" ? 0 :
+      Services.prefs.getIntPref("cuqui.windowTransparency", backdrop === "clear" ? 100 : 84));
   return {
     theme: VALID_THEMES.has(theme) ? theme : "midnight-atlas",
     glass: VALID_GLASS.has(glass) ? glass : "crystal",
@@ -206,10 +208,20 @@ function syncToolbarButtons(win) {
   }
 }
 
+function applyWindowBackdrop(win, backdrop, transparency) {
+  const root = win.document.documentElement;
+  const mode = transparency === 0 ? "solid" : backdrop === "frost" ? "frost" : "clear";
+  root.style.setProperty("--cuqui-window-tint", `${100 - transparency}%`);
+  if (root.dataset.cuquiBackdrop === mode) return;
+
+  root.dataset.cuquiBackdrop = mode;
+  if (mode === "frost") root.setAttribute("windowsmica", "true");
+  else root.removeAttribute("windowsmica");
+  root.toggleAttribute("cuqui-dwm", CuquiNative.applyBackdrop(win, mode));
+}
+
 function applyAppearanceToWindow(win) {
-  if (!win || win.closed) {
-    return;
-  }
+  if (!win || win.closed) return;
   const doc = win.document;
   const root = doc.documentElement;
   const { theme, glass, layout, showSpaces, backdrop, windows, windowTransparency } =
@@ -217,18 +229,9 @@ function applyAppearanceToWindow(win) {
   const isLight = LIGHT_THEMES.has(theme);
 
   if (windows) {
-    root.style.setProperty("--cuqui-window-tint", `${100 - windowTransparency}%`);
+    applyWindowBackdrop(win, backdrop, windowTransparency);
   }
   root.toggleAttribute("cuqui-hide-spaces", !showSpaces);
-  if (root.dataset.cuquiBackdrop !== backdrop) {
-    root.dataset.cuquiBackdrop = backdrop;
-    if (Services.appinfo.OS === "WINNT") {
-      // Gecko observes attribute removal/addition to reconfigure an existing HWND.
-      root.removeAttribute("windowsmica");
-      if (backdrop === "frost") root.setAttribute("windowsmica", "true");
-      CuquiNative.applyBackdrop(win, backdrop);
-    }
-  }
   root.dataset.cuquiTheme = theme;
   root.dataset.cuquiGlass = glass;
   root.dataset.cuquiLayout = layout;
@@ -390,12 +393,21 @@ function attachWebUIBridge(doc) {
       }
       if (["solid", "frost", "clear"].includes(patch.backdrop) && Services.appinfo.OS === "WINNT") {
         Services.prefs.setStringPref("cuqui.backdrop", patch.backdrop);
-        Services.prefs.setBoolPref("widget.windows.mica", patch.backdrop !== "clear");
         Services.prefs.setIntPref("widget.windows.mica.toplevel-backdrop", patch.backdrop === "frost" ? 2 : 0);
       }
       if (Services.appinfo.OS === "WINNT" && Number.isInteger(patch.windowTransparency) &&
           patch.windowTransparency >= 0 && patch.windowTransparency <= 100) {
-        Services.prefs.setIntPref("cuqui.windowTransparency", patch.windowTransparency);
+        const { backdrop } = getAppearanceFromPrefs();
+        Services.prefs.setIntPref(`cuqui.windowTransparency.${backdrop}`, patch.windowTransparency);
+        if (Object.keys(patch).length === 1) {
+          for (const win of Services.wm.getEnumerator("navigator:browser")) {
+            if (!win.closed) applyWindowBackdrop(win, backdrop, patch.windowTransparency);
+          }
+          // Keep the slider responsive without refreshing every Cuqui page on each input event.
+          clearTimeout(transparencyStateTimer);
+          transparencyStateTimer = setTimeout(broadcastState, 150);
+          return;
+        }
       }
       if (typeof patch.shaderPaused === "boolean") {
         Services.prefs.setBoolPref("cuqui.shaderPaused", patch.shaderPaused);

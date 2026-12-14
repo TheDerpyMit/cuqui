@@ -117,6 +117,10 @@ export function App() {
 
   const pushAppearance = useCallback((patch: AppearancePatch) => {
     if (window.cuquiGecko) {
+      const { windowTransparency } = patch;
+      if (windowTransparency !== undefined) {
+        setGeckoState(state => ({ ...state, windowTransparency }));
+      }
       window.cuquiGecko.setAppearance(patch);
     }
   }, []);
@@ -257,7 +261,8 @@ export function App() {
             overflow: 'hidden',
           }}
         >
-          <ShaderBackdrop themeId={themeId} mood={shader} paused={shaderPaused} />
+          {(geckoPage === 'start' || geckoPage === 'welcome') &&
+            <ShaderBackdrop themeId={themeId} mood={shader} paused={shaderPaused} />}
 
           <main
             style={{

@@ -128,7 +128,7 @@
   .start-links button:hover { transform: translateY(-3px); }
 }
 
-.weather, .home-options, .home-options label, .home-options form {
+.weather, .home-options, .home-options label {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -136,8 +136,37 @@
 .weather, .home-options { flex-wrap: wrap; font-size: 13px; }
 .weather a, .home-options small { color: var(--ink-secondary); font-size: 11px; }
 .home-options { gap: 14px; border-bottom: 1px solid var(--border-glass); padding-bottom: 16px; }
-.home-options form { width: 100%; }
-.home-options form input { min-width: 0; flex: 1; padding: 8px; border-radius: 8px; }
+.weather-picker {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--border-glass-subtle);
+  padding-top: 12px;
+}
+.weather-picker-current {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.weather-picker-current small { display: block; margin-top: 3px; }
+.weather-picker > input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+}
+.weather-picker ul { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.home-options .weather-picker li button {
+  width: 100%;
+  padding: 8px 12px;
+  text-align: left;
+  color: var(--ink-primary);
+  border-radius: 8px;
+  background: var(--glass-elevated);
+}
+.home-options .weather-picker li button:hover { background: var(--glass-hover); }
+.weather-picker :focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .home-options button { color: var(--accent-primary); }
 .home-options input[type=checkbox] { appearance: auto; accent-color: var(--accent-primary); }
 .start-links[data-compact=true] button { width: 66px; font-size: 11px; }

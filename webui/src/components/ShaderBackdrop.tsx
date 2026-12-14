@@ -27,7 +27,9 @@ class WebGLErrorBoundary extends Component<
 }
 
 export function ShaderBackdrop({ themeId, mood, paused }: ShaderBackdropProps) {
-  const [reducedMotion, setReducedMotion] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(() =>
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
   const [documentHidden, setDocumentHidden] = useState(() =>
     typeof document !== 'undefined' ? document.hidden : false,
   );
@@ -58,18 +60,20 @@ export function ShaderBackdrop({ themeId, mood, paused }: ShaderBackdropProps) {
         style={{ position: 'fixed', inset: 0 }}
       />
       <WebGLErrorBoundary fallback={null}>
-        {mood === 'calm-mesh' && (
+        {!frozen && mood === 'calm-mesh' && (
           <MeshGradient
+            maxPixelCount={1_000_000}
             key={shaderKey}
             style={{ position: 'relative', width: '100%', height: '100%' }}
             colors={meta.meshColors}
             distortion={0.75}
             swirl={0.25}
-            speed={frozen ? 0 : 0.22}
+            speed={0.22}
           />
         )}
-        {mood === 'tactile-grain' && (
+        {!frozen && mood === 'tactile-grain' && (
           <GrainGradient
+            maxPixelCount={1_000_000}
             key={shaderKey}
             style={{ position: 'relative', width: '100%', height: '100%' }}
             colorBack={meta.grainBack}
@@ -78,11 +82,12 @@ export function ShaderBackdrop({ themeId, mood, paused }: ShaderBackdropProps) {
             intensity={0.45}
             noise={0.35}
             shape="corners"
-            speed={frozen ? 0 : 0.28}
+            speed={0.28}
           />
         )}
-        {mood === 'fluid-warp' && (
+        {!frozen && mood === 'fluid-warp' && (
           <Warp
+            maxPixelCount={1_000_000}
             key={shaderKey}
             style={{ position: 'relative', width: '100%', height: '100%' }}
             colors={meta.warpColors}
@@ -91,7 +96,7 @@ export function ShaderBackdrop({ themeId, mood, paused }: ShaderBackdropProps) {
             distortion={0.32}
             swirl={0.55}
             scale={1.15}
-            speed={frozen ? 0 : 0.24}
+            speed={0.24}
           />
         )}
       </WebGLErrorBoundary>
