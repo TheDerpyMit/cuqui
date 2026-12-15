@@ -823,7 +823,15 @@ findbar {
     max-width: none !important;
     width: 100% !important;
   }
-  & > .split-view-splitter { display: none !important; }
+  & > .split-view-panel-active[column="0"] { flex-grow: var(--cuqui-upper, 0.5) !important; }
+  & > .split-view-panel-active[column="1"] { flex-grow: calc(1 - var(--cuqui-upper, 0.5)) !important; }
+  & > .split-view-splitter {
+    display: flex !important;
+    width: 100% !important;
+    height: 8px !important;
+    cursor: row-resize !important;
+    touch-action: none;
+  }
 }
 
 #cuqui-quick-search { list-style-image: url("chrome://global/skin/icons/search-glass.svg"); }
@@ -889,4 +897,14 @@ findbar {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+#main-window[cuqui-setup] :is(#navigator-toolbox, #sidebar-main, #sidebar-box, #fullscr-toggler, #sidebar-splitter) {
+  display: none !important;
+}
+#main-window[cuqui-setup] #tabbrowser-tabbox { padding: 0 !important; }
+#main-window[cuqui-setup] #tabbrowser-tabpanels .browserContainer {
+  clip-path: none !important;
+  border: none !important;
+  border-radius: 0 !important;
 }

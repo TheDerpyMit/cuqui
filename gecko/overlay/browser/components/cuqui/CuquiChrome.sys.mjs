@@ -67,7 +67,7 @@ function resolveInputToUrl(raw) {
     return `https://${trimmed}`;
   }
 
-  return `https://duckduckgo.com/?q=${encodeURIComponent(trimmed)}`;
+  return null;
 }
 
 function getAppearanceFromPrefs() {
@@ -211,6 +211,8 @@ function syncToolbarButtons(win) {
   const splitBtn = doc.getElementById("cuqui-split-btn");
   if (splitBtn) {
     const isSplit = Boolean(win.gBrowser?.selectedTab?.splitview);
+    doc.getElementById("tabbrowser-tabpanels")?.style.setProperty("--cuqui-upper",
+      win.gBrowser?.selectedTab?.splitview?.dataset.cuquiRatio || "0.5");
     splitBtn.toggleAttribute("checked", isSplit);
     doc.documentElement.toggleAttribute("cuqui-stacked",
       Boolean(win.gBrowser?.selectedTab?.splitview?.hasAttribute("cuqui-stacked")));
@@ -540,12 +542,41 @@ function attachWebUIBridge(doc) {
       return Cu.cloneInto(matchBang(input), contentWin);
     },
 
-    navigate(input) {
+    async searchEngines() {
+      const { SearchService } = ChromeUtils.importESModule("moz-src:///toolkit/components/search/SearchService.sys.mjs");
+      const engines = await SearchService.getVisibleEngines();
+      const current = await SearchService.getDefault();
+      return Cu.cloneInto({ names: engines.map(engine => engine.name), current: current?.name }, contentWin);
+    },
+
+    async chooseSearchEngine(name) {
+      if (contentWin.location.href !== pageUrl("welcome")) return false;
+      const { SearchService } = ChromeUtils.importESModule("moz-src:///toolkit/components/search/SearchService.sys.mjs");
+      const engine = (await SearchService.getVisibleEngines()).find(item => item.name === name);
+      if (!engine) return false;
+      await SearchService.setDefault(engine, SearchService.CHANGE_REASON.USER);
+      return true;
+    },
+
+    async navigate(input) {
       const win = getChromeWin();
       if (!win?.gBrowser) {
         return;
       }
       const targetUrl = matchBang(input)?.target || resolveInputToUrl(input);
+      if (!targetUrl) {
+        const browser = win.gBrowser.selectedBrowser;
+        const { SearchService } = ChromeUtils.importESModule("moz-src:///toolkit/components/search/SearchService.sys.mjs");
+        const engine = await SearchService.getDefault();
+        const submission = engine?.getSubmission(input.trim(), null, "newtab");
+        if (submission && browser.isConnected) {
+          browser.loadURI(submission.uri, {
+            postData: submission.postData,
+            triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal({}),
+          });
+        }
+        return;
+      }
       win.gBrowser.loadURI(Services.io.newURI(targetUrl), {
         triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
       });
@@ -555,6 +586,7 @@ function attachWebUIBridge(doc) {
       Services.prefs.setBoolPref("cuqui.onboardingCompleted", true);
       const win = getChromeWin();
       if (win?.gBrowser) {
+        syncSetup(win);
         win.gBrowser.loadURI(Services.io.newURI(pageUrl("start")), {
           loadFlags: Ci.nsIWebNavigation.LOAD_FLAGS_REPLACE_HISTORY,
           triggeringPrincipal:
@@ -778,7 +810,7 @@ function injectToolbarControls(win) {
     const transfer = event.dataTransfer;
     const type = "application/x-moz-tabbrowser-tab";
     if (!event.isTrusted || transfer?.mozItemCount !== 1 ||
-        !transfer.mozTypesAt(0).contains(type)) return;
+        !Array.from(transfer.mozTypesAt(0)).includes(type)) return;
     const tab = transfer.mozGetDataAt(type, 0);
     if (!eligibleTab(tab)) return;
     const current = win.gBrowser.selectedTab;
@@ -790,18 +822,18 @@ function injectToolbarControls(win) {
     partner = base;
     const rect = doc.getElementById("tabbrowser-tabpanels").getBoundingClientRect();
     const width = Math.min(104, rect.width / 4);
-    for (const edge of ["left", "right", "bottom"]) {
+    for (const edge of ["left", "right", "top", "bottom"]) {
       const box = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
       box.className = "cuqui-snap";
       box.dataset.edge = edge;
       box.textContent = "Split " + edge;
-      const bottom = edge === "bottom";
-      const x = bottom ? rect.left + rect.width * 0.3 :
+      const horizontal = edge === "bottom" || edge === "top";
+      const x = horizontal ? rect.left + rect.width * 0.3 :
         edge === "left" ? rect.left + 10 : rect.right - width - 10;
       Object.assign(box.style, {
-        left: x + "px", top: (bottom ? rect.bottom - 78 : rect.top + rect.height * 0.2) + "px",
-        width: (bottom ? rect.width * 0.4 : width) + "px",
-        height: (bottom ? 68 : rect.height * 0.6) + "px",
+        left: x + "px", top: (edge === "top" ? rect.top + 10 : edge === "bottom" ? rect.bottom - 78 : rect.top + rect.height * 0.2) + "px",
+        width: (horizontal ? rect.width * 0.4 : width) + "px",
+        height: (horizontal ? 68 : rect.height * 0.6) + "px",
       });
       box.addEventListener("dragover", splitDrop);
       box.addEventListener("drop", splitDrop);
@@ -810,6 +842,27 @@ function injectToolbarControls(win) {
       targets.push(box);
     }
   }
+  const deck = doc.getElementById("tabbrowser-tabpanels");
+  function resizeStack(event) {
+    const split = win.gBrowser.selectedTab?.splitview;
+    if (!split?.hasAttribute("cuqui-stacked") || event.button !== 0 ||
+        !event.target.closest?.(".split-view-splitter")) return;
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    const divider = event.target.closest(".split-view-splitter");
+    const rect = deck.getBoundingClientRect();
+    divider.setPointerCapture(event.pointerId);
+    function move(e) {
+      const fraction = Math.max(.15, Math.min(.85, (e.clientY - rect.top) / rect.height));
+      split.dataset.cuquiRatio = String(fraction);
+      deck.style.setProperty("--cuqui-upper", String(fraction));
+    }
+    divider.addEventListener("pointermove", move);
+    divider.addEventListener("lostpointercapture", () => {
+      divider.removeEventListener("pointermove", move);
+    }, { once: true });
+  }
+  deck.addEventListener("pointerdown", resizeStack, true);
   win.addEventListener("dragover", showTargets, true);
   win.addEventListener("dragend", clearTargets, true);
   function finishDrop(event) {
@@ -819,6 +872,7 @@ function injectToolbarControls(win) {
   win.addEventListener("blur", clearTargets);
   win.__cuquiRemoveSnap = () => {
     clearTargets();
+    deck.removeEventListener("pointerdown", resizeStack, true);
     win.removeEventListener("dragover", showTargets, true);
     win.removeEventListener("dragend", clearTargets, true);
     win.removeEventListener("drop", finishDrop, true);
@@ -938,14 +992,38 @@ function hideRemovedSettings(doc) {
   doc.documentElement.appendChild(style);
 }
 
+function syncSetup(win) {
+  const root = win.document.documentElement;
+  const active = win.gBrowser.selectedBrowser?.currentURI?.spec === pageUrl("welcome") &&
+    !Services.prefs.getBoolPref("cuqui.onboardingCompleted", false) &&
+    !Services.env.exists("CUQUI_SMOKE_TEST_OUT");
+  if (active === root.hasAttribute("cuqui-setup")) return;
+  root.toggleAttribute("cuqui-setup", active);
+  if (active) {
+    win.__cuquiRestoreFullscreen = !win.fullScreen;
+    if (!win.fullScreen) win.fullScreen = true;
+  } else if (win.__cuquiRestoreFullscreen) {
+    win.fullScreen = false;
+    win.__cuquiRestoreFullscreen = false;
+  }
+}
+
 function attachShortcuts(win) {
   const onKeyDown = (ev) => {
     const mod = ev.ctrlKey || ev.metaKey;
+    if (win.document.documentElement.hasAttribute("cuqui-setup")) {
+      // Keep navigation shortcuts out of setup while preserving window exit.
+      if (ev.key === "F11" || (mod && /^(t|n|l|k|tab|[1-9]| )$/i.test(ev.key))) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+      }
+      return;
+    }
     if (!mod) {
       return;
     }
     const key = ev.key?.toLowerCase();
-    if (ev.shiftKey && !ev.altKey && ev.code === "Space") {
+    if (!ev.altKey && ((ev.shiftKey && ev.code === "Space") || (!ev.shiftKey && key === "k"))) {
       ev.preventDefault();
       ev.stopPropagation();
       if (!ev.repeat) toggleQuickSearch(win, () => openOrFocusWebUIPage(win, "theme"));
@@ -1282,6 +1360,7 @@ export const CuquiChrome = {
     injectToolbarControls(win);
     applyLayoutToWindow(win, layout);
     attachShortcuts(win);
+    syncSetup(win);
     win.__cuquiRemoveBangs = attachBangs(win);
     CuquiKeyboard.init(win);
     CuquiResources.init(win);
@@ -1298,6 +1377,7 @@ export const CuquiChrome = {
         CuquiSpaces.ensureTabTagged(win, ev.target);
       });
       tabContainer.addEventListener("TabSelect", (ev) => {
+        syncSetup(win);
         const tab = ev.target;
         if (tab?.dataset?.cuquiSleeping) {
           delete tab.dataset.cuquiSleeping;
@@ -1311,7 +1391,10 @@ export const CuquiChrome = {
           if (progress?.isTopLevel && location?.spec === "about:home") {
             win.setTimeout(() => routeHome(browser), 0);
           }
-          if (browser === gBrowser.selectedBrowser) syncToolbarButtons(win);
+          if (browser === gBrowser.selectedBrowser) {
+            syncSetup(win);
+            syncToolbarButtons(win);
+          }
         },
       };
       gBrowser.addTabsProgressListener(progressListener);

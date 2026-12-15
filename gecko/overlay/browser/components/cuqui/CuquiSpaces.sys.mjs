@@ -290,13 +290,13 @@ export const CuquiSpaces = {
       partner.dataset.cuquiSpace = activeSpace;
     }
 
-    const tabs = edge === "left" ? [partner, primary] : [primary, partner];
+    const tabs = ["left", "top"].includes(edge) ? [partner, primary] : [primary, partner];
     const splitview = gBrowser.addTabSplitView(tabs, {
       insertBefore: primary,
     });
     if (splitview) {
-      splitview.toggleAttribute("cuqui-stacked", edge === "bottom");
-      win.document.documentElement.toggleAttribute("cuqui-stacked", edge === "bottom");
+      splitview.toggleAttribute("cuqui-stacked", ["top", "bottom"].includes(edge));
+      win.document.documentElement.toggleAttribute("cuqui-stacked", ["top", "bottom"].includes(edge));
       for (const t of splitview.tabs || []) {
         t.dataset.cuquiSpace = activeSpace;
       }

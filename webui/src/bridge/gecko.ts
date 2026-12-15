@@ -80,6 +80,8 @@ export interface CuquiGeckoBridge {
     name: string; tag: string; host: string; completion: string; target: string | null;
   } | null;
   completeOnboarding: () => void;
+  searchEngines: () => Promise<{ names: string[]; current: string }>;
+  chooseSearchEngine: (name: string) => Promise<boolean>;
   onStateChange: (cb: (state: CuquiGeckoState) => void) => () => void;
 }
 

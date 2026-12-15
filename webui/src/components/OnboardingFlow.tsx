@@ -1,3 +1,4 @@
+import { SetupTour } from './SetupTour';
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, Moon, Sun } from 'lucide-react';
@@ -41,12 +42,12 @@ export function OnboardingFlow({
   isDefaultBrowser = false,
   onSetDefaultBrowser,
 }: OnboardingFlowProps) {
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [step, setStep] = useState(1);
   const [direction, setDirection] = useState(1);
 
   const isLight = getThemeMeta(themeId).mode === 'Light';
 
-  const goTo = (next: 1 | 2 | 3 | 4) => {
+  const goTo = (next: number) => {
     setDirection(next > step ? 1 : -1);
     setStep(next);
   };
@@ -65,25 +66,25 @@ export function OnboardingFlow({
         justifyContent: 'center',
         width: '100%',
         height: '100%',
-        padding: '32px',
+        padding: '0',
       }}
     >
       <motion.div
-        initial={{ opacity: 1, scale: 0.992, y: 4 }}
+        initial={{ opacity: 0, scale: 0.96, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ duration: 0.28, ease: APPLE_EASE }}
+        transition={{ duration: 0.56, ease: APPLE_EASE }}
         className="cuqui-setup-window cuqui-theme-transition"
         style={{
           position: 'relative',
           width: '100%',
-          maxWidth: '880px',
-          height: '560px',
-          padding: '32px 48px',
+          maxWidth: '100%',
+          height: '100%',
+          padding: '64px clamp(16px, 5vw, 64px) 30px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'space-between',
-          overflow: 'hidden',
+          overflow: 'auto',
         }}
       >
         {/* Quiet top-right Light/Dark & Skip controls */}
@@ -153,6 +154,7 @@ export function OnboardingFlow({
                 width: '100%',
               }}
             >
+              <img className="setup-mascot" src="./cuqui-icon.png" alt="" />
               <h1
                 style={{
                   fontFamily: 'var(--font-display)',
@@ -722,7 +724,8 @@ export function OnboardingFlow({
               </div>
             </motion.div>
           )}
-          {step === 4 && (
+          {step >= 4 && step <= 8 && <SetupTour key={step} lesson={step - 4} goTo={goTo} />}
+          {step === 9 && (
             <motion.div
               key="zen-step-4"
               custom={direction}
@@ -786,7 +789,7 @@ export function OnboardingFlow({
                 <button
                   type="button"
                   aria-label="Back"
-                  onClick={() => goTo(3)}
+                  onClick={() => goTo(8)}
                   style={{
                     width: '38px',
                     height: '38px',
@@ -826,7 +829,7 @@ export function OnboardingFlow({
 
         {/* Quiet progress dots */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {([1, 2, 3, 4] as const).map((idx) => (
+          {([1, 2, 3, 4, 5, 6, 7, 8, 9] as const).map((idx) => (
             <button
               key={idx}
               type="button"
