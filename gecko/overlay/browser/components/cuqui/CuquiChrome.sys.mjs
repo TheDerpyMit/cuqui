@@ -1301,7 +1301,8 @@ function injectToolbarControls(win) {
       target.setAttribute(target === splitBtn ? "drop-target" : "active", "true");
       return;
     }
-    commitSnap(target.dataset.edge || "right");
+    if (target.dataset.edge === "cancel") clearTargets();
+    else commitSnap(target.dataset.edge || "right");
   }
 
   function commitSnap(edge) {
@@ -1326,52 +1327,59 @@ function injectToolbarControls(win) {
     return tab.dataset.cuquiSpace === CuquiSpaces.getActiveSpace(win);
   }
 
+  function startSnapDrag(event) {
+    if (!event.isTrusted || win.__cuquiSetupTab) return;
+    const tab = event.composedPath().find(node => node.classList?.contains("tabbrowser-tab"));
+    if (!tab || (tab.multiselected && win.gBrowser.selectedTabs.length > 1)) return;
+    // Wait until Firefox has populated the native drag data and made its drag image.
+    win.queueMicrotask(() => {
+      if (!event.defaultPrevented && !win.closed) showTargets(tab);
+    });
+  }
+
   function showTargets(tab) {
+    if (dragged === tab && targets.length) return;
     clearTargets();
     if (!deck || !eligibleTab(tab)) return;
     const current = win.gBrowser.selectedTab;
-    const base = current !== tab && eligibleTab(current) ? current : win.gBrowser.visibleTabs
+    const base = current !== tab && eligibleTab(current) ? current : Array.from(win.gBrowser.visibleTabs)
       .filter(candidate => candidate !== tab && eligibleTab(candidate))
       .sort((a, b) => b.lastAccessed - a.lastAccessed)[0];
     if (!eligibleTab(base)) return;
     dragged = tab;
     partner = base;
     const rect = deck.getBoundingClientRect();
-    const width = Math.min(104, rect.width / 4);
-    for (const edge of ["left", "right", "top", "bottom"]) {
-      const box = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
+    const layer = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
+    layer.id = "cuqui-snap-grid";
+    Object.assign(layer.style, {
+      left: rect.left + "px", top: rect.top + "px",
+      width: rect.width + "px", height: rect.height + "px",
+    });
+    for (const edge of ["left", "right", "top", "bottom", "cancel"]) {
+      const box = doc.createElementNS(layer.namespaceURI, "div");
       box.className = "cuqui-snap";
       box.dataset.edge = edge;
-      box.textContent = "Split " + edge;
-      const horizontal = edge === "bottom" || edge === "top";
-      const x = horizontal ? rect.left + rect.width * 0.3 :
-        edge === "left" ? rect.left + 10 : rect.right - width - 10;
-      Object.assign(box.style, {
-        left: x + "px", top: (edge === "top" ? rect.top + 10 : edge === "bottom" ? rect.bottom - 78 : rect.top + rect.height * 0.2) + "px",
-        width: (horizontal ? rect.width * 0.4 : width) + "px",
-        height: (horizontal ? 68 : rect.height * 0.6) + "px",
-      });
+      box.textContent = edge === "cancel" ? "Release to cancel" : "Split " + edge;
+      box.addEventListener("dragenter", splitDrop);
       box.addEventListener("dragover", splitDrop);
       box.addEventListener("drop", splitDrop);
       box.addEventListener("dragleave", () => box.removeAttribute("active"));
-      doc.body.appendChild(box);
-      targets.push(box);
+      layer.appendChild(box);
     }
+    doc.body.appendChild(layer);
+    targets.push(layer);
   }
+
   function finishSnapDrag(event, tab) {
     if (!deck || tab?.ownerGlobal !== win || tab.localName !== "tab") return false;
     const x = event.screenX - win.mozInnerScreenX;
     const y = event.screenY - win.mozInnerScreenY;
-    const containsPoint = element => {
-      const bounds = element.getBoundingClientRect();
-      return x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.bottom;
-    };
-    if (!containsPoint(deck)) return false;
-
-    // Content can consume drag events before chrome sees a drop. Gecko still
-    // reports the release position at dragend, so use it before detaching.
-    const target = dragged === tab && targets.find(containsPoint);
-    if (target) commitSnap(target.dataset.edge);
+    const rect = deck.getBoundingClientRect();
+    if (x < rect.left || x >= rect.right || y < rect.top || y >= rect.bottom) return false;
+    if (dragged === tab && !event.dataTransfer.mozUserCancelled) {
+      const edge = doc.elementFromPoint(x, y)?.closest(".cuqui-snap")?.dataset.edge;
+      if (edge && edge !== "cancel") commitSnap(edge);
+    }
     return true;
   }
 
@@ -1400,12 +1408,14 @@ function injectToolbarControls(win) {
   }
   win.__cuquiShowSnapTargets = showTargets;
   win.__cuquiFinishSnapDrag = finishSnapDrag;
+  win.addEventListener("dragstart", startSnapDrag, true);
   win.addEventListener("dragend", queueSnapCleanup, true);
   win.__cuquiRemoveSnap = () => {
     clearTargets();
     delete win.__cuquiShowSnapTargets;
     delete win.__cuquiFinishSnapDrag;
     deck?.removeEventListener("pointerdown", resizeStack, true);
+    win.removeEventListener("dragstart", startSnapDrag, true);
     win.removeEventListener("dragend", queueSnapCleanup, true);
   };
   splitBtn.addEventListener("dragover", splitDrop);

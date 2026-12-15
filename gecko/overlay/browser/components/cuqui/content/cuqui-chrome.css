@@ -848,9 +848,24 @@ findbar {
   background-color: var(--cuqui-canvas);
 }
 
-.cuqui-snap {
+#cuqui-snap-grid {
   position: fixed;
   z-index: 2147483646;
+  display: grid;
+  grid-template-columns: 30% 40% 30%;
+  grid-template-rows: 32% 36% 32%;
+  grid-template-areas: "left top right" "left cancel right" "left bottom right";
+  pointer-events: auto;
+  background: rgb(0 0 0 / 18%);
+}
+.cuqui-snap[data-edge="left"] { grid-area: left; }
+.cuqui-snap[data-edge="right"] { grid-area: right; }
+.cuqui-snap[data-edge="top"] { grid-area: top; }
+.cuqui-snap[data-edge="bottom"] { grid-area: bottom; }
+.cuqui-snap[data-edge="cancel"] { grid-area: cancel; border-color: transparent; }
+.cuqui-snap {
+  background-clip: padding-box;
+  transition: background-color 120ms ease;
   border: 2px dashed var(--cuqui-accent);
   border-radius: 14px;
   background: color-mix(in srgb, var(--cuqui-canvas) 84%, transparent);
