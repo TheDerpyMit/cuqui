@@ -13,6 +13,7 @@ import { CuquiAddons } from "moz-src:///browser/components/cuqui/CuquiAddons.sys
 import { CuquiBrowserEffects } from "moz-src:///browser/components/cuqui/CuquiBrowserEffects.sys.mjs";
 import { CuquiKeyboard } from "moz-src:///browser/components/cuqui/CuquiKeyboard.sys.mjs";
 import { CuquiResources } from "moz-src:///browser/components/cuqui/CuquiResources.sys.mjs";
+import { toggleQuickSearch } from "moz-src:///browser/components/cuqui/CuquiSearch.sys.mjs";
 import { CuquiSpaces } from "moz-src:///browser/components/cuqui/CuquiSpaces.sys.mjs";
 import { CuquiUpdates } from "moz-src:///browser/components/cuqui/CuquiUpdates.sys.mjs";
 
@@ -845,6 +846,13 @@ function injectToolbarControls(win) {
   themeBtn.setAttribute("tooltiptext", "Toggle Cuqui Theme & Glass Studio");
   themeBtn.addEventListener("command", () => toggleWebUIPage(win, "theme"));
 
+  const quick = doc.createXULElement("toolbarbutton");
+  quick.id = "cuqui-quick-search";
+  quick.className = "cuqui-icon-btn";
+  quick.setAttribute("tooltiptext", "Quick search (Ctrl/⌘ + Shift + Space)");
+  quick.setAttribute("aria-label", "Quick search");
+  quick.addEventListener("command", () => toggleQuickSearch(win, () => openOrFocusWebUIPage(win, "theme")));
+  group.appendChild(quick);
   group.appendChild(layoutBtn);
   group.appendChild(splitBtn);
   group.appendChild(groupBtn);
@@ -932,7 +940,11 @@ function attachShortcuts(win) {
       return;
     }
     const key = ev.key?.toLowerCase();
-      if (ev.altKey && key === "f" && !ev.repeat) {
+    if (ev.shiftKey && !ev.altKey && ev.code === "Space") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (!ev.repeat) toggleQuickSearch(win, () => openOrFocusWebUIPage(win, "theme"));
+    } else if (ev.altKey && key === "f" && !ev.repeat) {
         ev.preventDefault();
         Services.prefs.setBoolPref("cuqui.frameless", !Services.prefs.getBoolPref("cuqui.frameless", false));
         broadcastState();

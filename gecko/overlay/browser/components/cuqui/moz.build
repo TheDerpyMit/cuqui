@@ -12,6 +12,7 @@ MOZ_SRC_FILES += [
     "CuquiKeyboardChild.sys.mjs",
     "CuquiNative.sys.mjs",
     "CuquiResources.sys.mjs",
+    "CuquiSearch.sys.mjs",
     "CuquiSpaces.sys.mjs",
     "CuquiTypingEvent.sys.mjs",
     "CuquiUpdates.sys.mjs",
