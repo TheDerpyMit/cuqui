@@ -889,6 +889,7 @@ function injectToolbarControls(win) {
   });
 
   const targets = [];
+  const deck = doc.getElementById("tabbrowser-tabpanels");
   let dragged;
   let partner;
   function clearTargets() {
@@ -908,37 +909,42 @@ function injectToolbarControls(win) {
       target.setAttribute(target === splitBtn ? "drop-target" : "active", "true");
       return;
     }
+    commitSnap(target.dataset.edge || "right");
+  }
+
+  function commitSnap(edge) {
     const tab = dragged;
     const base = partner;
     clearTargets();
-    if (![tab, base].every(eligibleTab)) return;
-    win.gBrowser.selectedTab = base;
-    CuquiSpaces.toggleSplitView(win, tab, target.dataset.edge || "right");
-    syncToolbarButtons(win);
+    // Let Gecko finish cleaning up its drag state before moving tabs into a split.
+    win.setTimeout(() => {
+      if (win.closed || ![tab, base].every(eligibleTab)) return;
+      win.gBrowser.selectedTab = base;
+      CuquiSpaces.toggleSplitView(win, tab, edge);
+      syncToolbarButtons(win);
+    }, 0);
   }
 
   function eligibleTab(tab) {
-    return tab?.ownerGlobal === win && tab.localName === "tab" && tab.isConnected &&
-      !tab.pinned && !tab.closing && !tab.hidden && !tab.splitview &&
-      tab.dataset.cuquiSpace === CuquiSpaces.getActiveSpace(win);
+    if (tab?.ownerGlobal !== win || tab.localName !== "tab" || !tab.isConnected ||
+        tab.pinned || tab.closing || tab.hidden || tab.splitview) {
+      return false;
+    }
+    CuquiSpaces.ensureTabTagged(win, tab);
+    return tab.dataset.cuquiSpace === CuquiSpaces.getActiveSpace(win);
   }
 
-  function showTargets(event) {
-    if (dragged) return;
-    const transfer = event.dataTransfer;
-    const type = "application/x-moz-tabbrowser-tab";
-    if (!event.isTrusted || transfer?.mozItemCount !== 1 ||
-        !Array.from(transfer.mozTypesAt(0)).includes(type)) return;
-    const tab = transfer.mozGetDataAt(type, 0);
-    if (!eligibleTab(tab)) return;
+  function showTargets(tab) {
+    clearTargets();
+    if (!deck || !eligibleTab(tab)) return;
     const current = win.gBrowser.selectedTab;
-    const base = current !== tab ? current : win.gBrowser.visibleTabs
+    const base = current !== tab && eligibleTab(current) ? current : win.gBrowser.visibleTabs
       .filter(candidate => candidate !== tab && eligibleTab(candidate))
       .sort((a, b) => b.lastAccessed - a.lastAccessed)[0];
     if (!eligibleTab(base)) return;
     dragged = tab;
     partner = base;
-    const rect = doc.getElementById("tabbrowser-tabpanels").getBoundingClientRect();
+    const rect = deck.getBoundingClientRect();
     const width = Math.min(104, rect.width / 4);
     for (const edge of ["left", "right", "top", "bottom"]) {
       const box = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
@@ -956,11 +962,27 @@ function injectToolbarControls(win) {
       box.addEventListener("dragover", splitDrop);
       box.addEventListener("drop", splitDrop);
       box.addEventListener("dragleave", () => box.removeAttribute("active"));
-      doc.documentElement.appendChild(box);
+      doc.body.appendChild(box);
       targets.push(box);
     }
   }
-  const deck = doc.getElementById("tabbrowser-tabpanels");
+  function finishSnapDrag(event, tab) {
+    if (!deck || tab?.ownerGlobal !== win || tab.localName !== "tab") return false;
+    const x = event.screenX - win.mozInnerScreenX;
+    const y = event.screenY - win.mozInnerScreenY;
+    const containsPoint = element => {
+      const bounds = element.getBoundingClientRect();
+      return x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.bottom;
+    };
+    if (!containsPoint(deck)) return false;
+
+    // Content can consume drag events before chrome sees a drop. Gecko still
+    // reports the release position at dragend, so use it before detaching.
+    const target = dragged === tab && targets.find(containsPoint);
+    if (target) commitSnap(target.dataset.edge);
+    return true;
+  }
+
   function resizeStack(event) {
     const split = win.gBrowser.selectedTab?.splitview;
     if (!split?.hasAttribute("cuqui-stacked") || event.button !== 0 ||
@@ -980,21 +1002,19 @@ function injectToolbarControls(win) {
       divider.removeEventListener("pointermove", move);
     }, { once: true });
   }
-  deck.addEventListener("pointerdown", resizeStack, true);
-  win.addEventListener("dragover", showTargets, true);
-  win.addEventListener("dragend", clearTargets, true);
-  function finishDrop(event) {
-    if (!targets.includes(event.target) && !splitBtn.contains(event.target)) clearTargets();
+  deck?.addEventListener("pointerdown", resizeStack, true);
+  function queueSnapCleanup() {
+    win.setTimeout(clearTargets, 0);
   }
-  win.addEventListener("drop", finishDrop, true);
-  win.addEventListener("blur", clearTargets);
+  win.__cuquiShowSnapTargets = showTargets;
+  win.__cuquiFinishSnapDrag = finishSnapDrag;
+  win.addEventListener("dragend", queueSnapCleanup, true);
   win.__cuquiRemoveSnap = () => {
     clearTargets();
-    deck.removeEventListener("pointerdown", resizeStack, true);
-    win.removeEventListener("dragover", showTargets, true);
-    win.removeEventListener("dragend", clearTargets, true);
-    win.removeEventListener("drop", finishDrop, true);
-    win.removeEventListener("blur", clearTargets);
+    delete win.__cuquiShowSnapTargets;
+    delete win.__cuquiFinishSnapDrag;
+    deck?.removeEventListener("pointerdown", resizeStack, true);
+    win.removeEventListener("dragend", queueSnapCleanup, true);
   };
   splitBtn.addEventListener("dragover", splitDrop);
   splitBtn.addEventListener("drop", splitDrop);
