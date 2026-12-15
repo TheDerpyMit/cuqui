@@ -110,37 +110,23 @@ export function App() {
     };
   }, [geckoPage, syncFromState]);
 
-  const customTheme = geckoState.customThemes?.find(item => item.id === geckoState.customThemeId);
-
   useEffect(() => {
     const root = document.documentElement;
-    if (customTheme) {
-      root.style.setProperty('--accent-primary', customTheme.accent);
-    } else {
-      root.style.removeProperty('--accent-primary');
+    const firefoxTheme = geckoState.firefoxTheme;
+    const active = Boolean(firefoxTheme?.active);
+    root.toggleAttribute('data-firefox-theme', active);
+    if (!active) return;
+    for (const [name, value] of Object.entries(firefoxTheme.palette)) {
+      root.style.setProperty(name, value);
     }
-  }, [customTheme]);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    const palette = geckoState.nativePalette;
-    if (!palette) return;
-    const values = {
-      '--bg-canvas': palette.canvas,
-      '--bg-canvas-mid': palette.middle,
-      '--bg-canvas-glow': palette.middle,
-      '--accent-primary': palette.accent,
-      '--accent-soft': `color-mix(in srgb, ${palette.accent} 18%, transparent)`,
-      '--setup-ink': palette.ink,
-      '--bg-surface': palette.field,
-    };
-    for (const [key, value] of Object.entries(values)) root.style.setProperty(key, value);
-    root.style.colorScheme = palette.scheme;
+    root.style.colorScheme = firefoxTheme.dark ? 'dark' : 'light';
     return () => {
-      for (const key of Object.keys(values)) root.style.removeProperty(key);
+      for (const name of Object.keys(firefoxTheme.palette)) {
+        root.style.removeProperty(name);
+      }
       root.style.removeProperty('color-scheme');
     };
-  }, [geckoState.nativePalette]);
+  }, [geckoState.firefoxTheme]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', themeId);
@@ -298,9 +284,8 @@ export function App() {
           }}
         >
           {(geckoPage === 'start' || geckoPage === 'welcome') &&
-            <ShaderBackdrop themeId={themeId} mood={shader} paused={shaderPaused} colors={geckoState.nativePalette
-              ? [geckoState.nativePalette.canvas, geckoState.nativePalette.middle, geckoState.nativePalette.field, geckoState.nativePalette.accent]
-              : customTheme?.colors} />}
+            <ShaderBackdrop themeId={themeId} mood={shader} paused={shaderPaused}
+              colors={geckoState.firefoxTheme?.active ? geckoState.firefoxTheme.shaderColors : undefined} />}
 
           <main
             style={{
@@ -348,11 +333,14 @@ export function App() {
                 frostColor={geckoState.frostColor}
                 frostTint={geckoState.frostTint}
                 windows={geckoState.windows}
+                firefoxTheme={geckoState.firefoxTheme}
                 onAppearance={pushAppearance}
+                themeId={themeId}
                 glass={glass}
                 shader={shader}
                 layout={layout}
                 shaderPaused={shaderPaused}
+                onSelectTheme={handleSelectTheme}
                 onSelectGlass={handleSelectGlass}
                 onSelectShader={handleSelectShader}
                 onSelectLayout={handleSelectLayout}

@@ -82,8 +82,6 @@ function getAppearanceFromPrefs() {
       Services.prefs.getIntPref("cuqui.windowTransparency", backdrop === "clear" ? 100 : 84));
   return {
     theme: VALID_THEMES.has(theme) ? theme : "midnight-atlas",
-    customThemes: readCustomThemes(),
-    customThemeId: Services.prefs.getStringPref("cuqui.customThemeId", ""),
     glass: VALID_GLASS.has(glass) ? glass : "crystal",
     shader: VALID_SHADERS.has(shader) ? shader : "calm-mesh",
     layout: VALID_LAYOUTS.has(layout) ? layout : "compact-top-bar",
@@ -154,27 +152,408 @@ function getShortcuts() {
   }
 }
 
-function nativePalette(win) {
-  if (!win?.document.documentElement.hasAttribute("cuqui-native-theme")) return null;
-  const root = win.document.documentElement;
-  const style = win.getComputedStyle(root);
-  const canvas = win.document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
-  canvas.width = canvas.height = 1;
-  const context = canvas.getContext("2d");
-  function color(name) {
-    context.clearRect(0, 0, 1, 1);
-    context.fillStyle = style.getPropertyValue("--cuqui-" + name).trim();
-    context.fillRect(0, 0, 1, 1);
-    const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
-    return "#" + [r, g, b].map(n => n.toString(16).padStart(2, "0")).join("");
+const DEFAULT_FIREFOX_THEME_ID = "default-theme@mozilla.org";
+const FIREFOX_THEME_NAMES = {
+  "firefox-compact-light@mozilla.org": "Firefox Light",
+  "firefox-compact-dark@mozilla.org": "Firefox Dark",
+  "firefox-alpenglow@mozilla.org": "Firefox Alpenglow",
+};
+const CHROME_NATIVE_VARS = [
+  "--cuqui-canvas", "--cuqui-canvas-mid", "--cuqui-canvas-glow",
+  "--cuqui-inset-bg", "--cuqui-toolbox-bg", "--cuqui-toolbar-bg",
+  "--cuqui-card-bg", "--cuqui-elevated-bg", "--cuqui-hover-bg",
+  "--cuqui-border", "--cuqui-border-subtle", "--cuqui-specular-top",
+  "--cuqui-ink", "--cuqui-ink-secondary", "--cuqui-ink-muted",
+  "--cuqui-accent", "--cuqui-accent-soft", "--cuqui-https", "--cuqui-https-bg",
+  "--cuqui-shadow-window", "--cuqui-shadow-elevated", "--cuqui-focus-ring",
+];
+
+const NATIVE_DARK = {
+  chrome: {
+    "--cuqui-canvas": "#0b1120",
+    "--cuqui-canvas-mid": "#17223b",
+    "--cuqui-canvas-glow": "#303f6a",
+    "--cuqui-inset-bg": "rgba(12, 19, 36, 0.54)",
+    "--cuqui-toolbox-bg": "rgba(20, 31, 56, 0.66)",
+    "--cuqui-toolbar-bg": "rgba(20, 31, 56, 0.58)",
+    "--cuqui-card-bg": "rgba(25, 38, 68, 0.72)",
+    "--cuqui-elevated-bg": "rgba(24, 36, 66, 0.90)",
+    "--cuqui-hover-bg": "rgba(38, 54, 92, 0.74)",
+    "--cuqui-border": "rgba(245, 237, 227, 0.14)",
+    "--cuqui-border-subtle": "rgba(245, 237, 227, 0.08)",
+    "--cuqui-specular-top": "rgba(255, 248, 238, 0.22)",
+    "--cuqui-ink": "#f6efe7",
+    "--cuqui-ink-secondary": "rgba(246, 239, 231, 0.78)",
+    "--cuqui-ink-muted": "rgba(246, 239, 231, 0.54)",
+    "--cuqui-accent": "#da9a63",
+    "--cuqui-accent-soft": "rgba(218, 154, 99, 0.18)",
+    "--cuqui-https": "#889887",
+    "--cuqui-https-bg": "rgba(136, 152, 135, 0.16)",
+    "--cuqui-shadow-window": "0 22px 54px rgba(4, 8, 18, 0.56), 0 4px 16px rgba(4, 8, 18, 0.34)",
+    "--cuqui-shadow-elevated": "0 18px 46px rgba(4, 8, 18, 0.58), 0 2px 10px rgba(4, 8, 18, 0.32)",
+    "--cuqui-focus-ring": "0 0 0 2.5px rgba(218, 154, 99, 0.38)",
+  },
+  webui: {
+    "--bg-canvas": "#0b1120",
+    "--bg-canvas-mid": "#17223b",
+    "--bg-canvas-glow": "#303f6a",
+    "--bg-viewport": "rgba(13, 20, 38, 0.72)",
+    "--glass-inset": "rgba(12, 19, 36, 0.44)",
+    "--glass-shell": "rgba(20, 31, 56, 0.56)",
+    "--glass-card": "rgba(25, 38, 68, 0.62)",
+    "--glass-elevated": "rgba(28, 41, 72, 0.78)",
+    "--glass-hover": "rgba(38, 54, 92, 0.68)",
+    "--glass-active": "rgba(218, 154, 99, 0.16)",
+    "--border-glass": "rgba(245, 237, 227, 0.14)",
+    "--border-glass-subtle": "rgba(245, 237, 227, 0.08)",
+    "--border-specular-top": "rgba(255, 248, 238, 0.22)",
+    "--ink-primary": "#f6efe7",
+    "--ink-secondary": "rgba(246, 239, 231, 0.74)",
+    "--ink-muted": "rgba(246, 239, 231, 0.50)",
+    "--accent-primary": "#da9a63",
+    "--accent-primary-hover": "#e5ae7d",
+    "--accent-primary-pressed": "#b4754c",
+    "--ink-on-accent": "#1e140e",
+    "--accent-secondary": "#889887",
+    "--accent-soft": "rgba(218, 154, 99, 0.16)",
+    "--status-https": "#889887",
+    "--status-https-bg": "rgba(136, 152, 135, 0.16)",
+    "--status-warning": "#e5ae7d",
+    "--status-danger": "#d97c6c",
+    "--collar-dot": "#9c64a5",
+    "--shadow-window": "0 28px 72px rgba(4, 8, 18, 0.62), 0 4px 18px rgba(4, 8, 18, 0.36)",
+    "--shadow-elevated": "0 18px 46px rgba(4, 8, 18, 0.54), 0 2px 10px rgba(4, 8, 18, 0.30)",
+    "--focus-ring": "0 0 0 3px rgba(218, 154, 99, 0.36)",
+    "--setup-glass": "rgba(39, 39, 41, 0.74)",
+    "--setup-ink": "#ffffff",
+    "--setup-ink-muted": "#cccccc",
+    "--setup-tile-bg": "rgba(42, 42, 44, 0.62)",
+    "--setup-tile-active": "rgba(255, 255, 255, 0.10)",
+    "--setup-hairline": "rgba(255, 255, 255, 0.12)",
+    "--setup-cta-bg": "#efeae4",
+    "--setup-cta-ink": "#1d1d1f",
+    "--setup-focus": "#2997ff",
+  },
+  shaderColors: ["#0B1120", "#17223B", "#303F6A", "#DA9A63"],
+};
+
+const NATIVE_LIGHT = {
+  chrome: {
+    "--cuqui-canvas": "#faf4ec",
+    "--cuqui-canvas-mid": "#f1e3d2",
+    "--cuqui-canvas-glow": "#e5ceb3",
+    "--cuqui-inset-bg": "rgba(242, 232, 219, 0.70)",
+    "--cuqui-toolbox-bg": "rgba(255, 251, 245, 0.74)",
+    "--cuqui-toolbar-bg": "rgba(255, 251, 245, 0.68)",
+    "--cuqui-card-bg": "rgba(255, 253, 249, 0.86)",
+    "--cuqui-elevated-bg": "rgba(255, 252, 248, 0.94)",
+    "--cuqui-hover-bg": "rgba(255, 255, 255, 0.92)",
+    "--cuqui-border": "rgba(48, 63, 106, 0.12)",
+    "--cuqui-border-subtle": "rgba(48, 63, 106, 0.07)",
+    "--cuqui-specular-top": "rgba(255, 255, 255, 0.82)",
+    "--cuqui-ink": "#222e4f",
+    "--cuqui-ink-secondary": "rgba(34, 46, 79, 0.78)",
+    "--cuqui-ink-muted": "rgba(34, 46, 79, 0.54)",
+    "--cuqui-accent": "#b4754c",
+    "--cuqui-accent-soft": "rgba(180, 117, 76, 0.15)",
+    "--cuqui-https": "#5a745c",
+    "--cuqui-https-bg": "rgba(90, 116, 92, 0.14)",
+    "--cuqui-shadow-window": "0 20px 48px rgba(48, 63, 106, 0.14), 0 4px 14px rgba(103, 67, 55, 0.08)",
+    "--cuqui-shadow-elevated": "0 16px 40px rgba(48, 63, 106, 0.18), 0 2px 8px rgba(48, 63, 106, 0.08)",
+    "--cuqui-focus-ring": "0 0 0 2.5px rgba(180, 117, 76, 0.30)",
+  },
+  webui: {
+    "--bg-canvas": "#faf4ec",
+    "--bg-canvas-mid": "#f1e3d2",
+    "--bg-canvas-glow": "#e5ceb3",
+    "--bg-viewport": "rgba(255, 252, 247, 0.72)",
+    "--glass-inset": "rgba(242, 232, 219, 0.52)",
+    "--glass-shell": "rgba(255, 251, 245, 0.66)",
+    "--glass-card": "rgba(255, 252, 248, 0.74)",
+    "--glass-elevated": "rgba(255, 252, 248, 0.84)",
+    "--glass-hover": "rgba(255, 255, 255, 0.86)",
+    "--glass-active": "rgba(180, 117, 76, 0.13)",
+    "--border-glass": "rgba(48, 63, 106, 0.10)",
+    "--border-glass-subtle": "rgba(48, 63, 106, 0.06)",
+    "--border-specular-top": "rgba(255, 255, 255, 0.76)",
+    "--ink-primary": "#222e4f",
+    "--ink-secondary": "rgba(34, 46, 79, 0.72)",
+    "--ink-muted": "rgba(34, 46, 79, 0.48)",
+    "--accent-primary": "#b4754c",
+    "--accent-primary-hover": "#a1643d",
+    "--accent-primary-pressed": "#8c5431",
+    "--ink-on-accent": "#fffbf6",
+    "--accent-secondary": "#5a745c",
+    "--accent-soft": "rgba(180, 117, 76, 0.14)",
+    "--status-https": "#5a745c",
+    "--status-https-bg": "rgba(90, 116, 92, 0.14)",
+    "--status-warning": "#b4754c",
+    "--status-danger": "#b54d42",
+    "--collar-dot": "#9c64a5",
+    "--shadow-window": "0 24px 64px rgba(48, 63, 106, 0.16), 0 4px 16px rgba(103, 67, 55, 0.08)",
+    "--shadow-elevated": "0 16px 40px rgba(48, 63, 106, 0.18), 0 2px 8px rgba(48, 63, 106, 0.08)",
+    "--focus-ring": "0 0 0 3px rgba(180, 117, 76, 0.28)",
+    "--setup-glass": "rgba(245, 245, 247, 0.80)",
+    "--setup-ink": "#1d1d1f",
+    "--setup-ink-muted": "#7a7a7a",
+    "--setup-tile-bg": "#ffffff",
+    "--setup-tile-active": "#fafafc",
+    "--setup-hairline": "#e0e0e0",
+    "--setup-cta-bg": "#1d1d1f",
+    "--setup-cta-ink": "#ffffff",
+    "--setup-focus": "#0071e3",
+  },
+  shaderColors: ["#FAF4EC", "#F1E3D2", "#E5CEB3", "#D8E1D7"],
+};
+
+const NATIVE_DARK_ANCHOR = {
+  canvas: "#0b1120", field: "#0c1324", toolbar: "#141f38", card: "#192644",
+  elevated: "#182442", hover: "#26365c", ink: "#f6efe7", accent: "#da9a63",
+  secondary: "#889887", https: "#889887", warning: "#e5ae7d", danger: "#d97c6c",
+  collar: "#9c64a5",
+};
+
+const NATIVE_LIGHT_ANCHOR = {
+  canvas: "#faf4ec", field: "#f2e8db", toolbar: "#fffbf5", card: "#fffcf8",
+  elevated: "#fffcf8", hover: "#ffffff", ink: "#222e4f", accent: "#b4754c",
+  secondary: "#5a745c", https: "#5a745c", warning: "#b4754c", danger: "#b54d42",
+  collar: "#9c64a5",
+};
+
+function parseCssColor(win, value) {
+  if (!value || !win?.InspectorUtils) return null;
+  try {
+    const color = win.InspectorUtils.colorToRGBA(String(value).trim());
+    return color ? { r: color.r, g: color.g, b: color.b, a: color.a } : null;
+  } catch {
+    return null;
   }
+}
+
+function colorString(color, alpha = color.a ?? 1) {
+  const channel = value => Math.round(Math.max(0, Math.min(255, value)));
+  const a = Math.round(Math.max(0, Math.min(1, alpha)) * 1000) / 1000;
+  if (a < 0.999) {
+    return `rgba(${channel(color.r)}, ${channel(color.g)}, ${channel(color.b)}, ${a})`;
+  }
+  return `rgb(${channel(color.r)}, ${channel(color.g)}, ${channel(color.b)})`;
+}
+
+function hexString(color) {
+  const channel = value => Math.round(Math.max(0, Math.min(255, value)))
+    .toString(16).padStart(2, "0");
+  return `#${channel(color.r)}${channel(color.g)}${channel(color.b)}`;
+}
+
+function blendColor(foreground, background) {
+  const alpha = Math.max(0, Math.min(1, foreground.a ?? 1));
   return {
-    scheme: root.dataset.cuquiNativeScheme,
-    canvas: color("canvas"),
-    middle: color("canvas-mid"),
-    ink: color("ink"),
-    accent: color("accent"),
-    field: color("inset-bg"),
+    r: foreground.r * alpha + background.r * (1 - alpha),
+    g: foreground.g * alpha + background.g * (1 - alpha),
+    b: foreground.b * alpha + background.b * (1 - alpha),
+    a: 1,
+  };
+}
+
+function mixColor(a, b, weightA) {
+  return {
+    r: a.r * weightA + b.r * (1 - weightA),
+    g: a.g * weightA + b.g * (1 - weightA),
+    b: a.b * weightA + b.b * (1 - weightA),
+    a: 1,
+  };
+}
+
+function isDarkColor(color) {
+  return 0.2125 * color.r + 0.7154 * color.g + 0.0721 * color.b <= 127;
+}
+
+const WHITE = { r: 255, g: 255, b: 255, a: 1 };
+const BLACK = { r: 0, g: 0, b: 0, a: 1 };
+
+function isFirefoxThemeDark(win, id) {
+  if (id === "firefox-compact-light@mozilla.org") return false;
+  if (id === "firefox-compact-dark@mozilla.org") return true;
+  const root = win.document.documentElement;
+  const toolbar = root.getAttribute("lwt-toolbar");
+  if (toolbar === "dark") return true;
+  if (toolbar === "light") return false;
+  if (root.hasAttribute("lwtheme-brighttext")) return true;
+  const meta = win.document.getElementById("color-scheme-meta")?.getAttribute("content") || "";
+  if (meta === "dark") return true;
+  if (meta === "light") return false;
+  const style = win.getComputedStyle(root);
+  const background = parseCssColor(win, style.getPropertyValue("--lwt-accent-color").trim()) ||
+    parseCssColor(win, style.getPropertyValue("--toolbar-background-color").trim());
+  if (background) return isDarkColor(background);
+  return Boolean(win.matchMedia?.("(prefers-color-scheme: dark)").matches);
+}
+
+function readFirefoxThemeSource(win) {
+  const style = win.getComputedStyle(win.document.documentElement);
+  const read = name => parseCssColor(win, style.getPropertyValue(name).trim());
+  return {
+    frame: read("--lwt-accent-color"),
+    toolbar: read("--toolbar-background-color"),
+    ink: read("--lwt-text-color") || read("--toolbar-text-color") || read("--toolbar-field-text-color"),
+    field: read("--toolbar-field-background-color"),
+    fieldText: read("--toolbar-field-text-color"),
+    panel: read("--panel-background-color"),
+    panelText: read("--panel-text-color"),
+    border: read("--panel-border-color"),
+    selectedTab: read("--tab-background-color-selected"),
+    tabLine: read("--lwt-tab-line-color"),
+    iconAttention: read("--toolbarbutton-icon-fill-attention"),
+    focusBorder: read("--toolbar-field-border-color-focus"),
+    hover: read("--toolbarbutton-background-color-hover"),
+    active: read("--toolbarbutton-background-color-active"),
+  };
+}
+
+function buildDynamicNativePalette(win, dark, source) {
+  const base = dark ? NATIVE_DARK : NATIVE_LIGHT;
+  const anchor = dark ? NATIVE_DARK_ANCHOR : NATIVE_LIGHT_ANCHOR;
+  const baseColor = key => parseCssColor(win, anchor[key]);
+  const canvas = source.frame ? blendColor(source.frame, baseColor("canvas")) : baseColor("canvas");
+  const toolbar = source.toolbar ? blendColor(source.toolbar, canvas) :
+    (dark ? mixColor(WHITE, canvas, 0.07) : mixColor(WHITE, canvas, 0.45));
+  const field = source.field ? blendColor(source.field, canvas) :
+    (dark ? mixColor(WHITE, canvas, 0.08) : mixColor(WHITE, canvas, 0.35));
+  const panel = source.panel ? blendColor(source.panel, canvas) :
+    (dark ? mixColor(WHITE, canvas, 0.09) : mixColor(WHITE, canvas, 0.75));
+  const ink = source.ink || source.panelText || source.fieldText || baseColor("ink");
+  const card = source.selectedTab ? blendColor(source.selectedTab, canvas) :
+    (dark ? mixColor(ink, canvas, 0.14) : mixColor(WHITE, canvas, 0.65));
+  const hover = source.hover ? blendColor(source.hover, canvas) :
+    mixColor(ink, canvas, dark ? 0.18 : 0.08);
+  const accent = source.tabLine || source.iconAttention || source.focusBorder || baseColor("accent");
+  const glow = mixColor(accent, canvas, dark ? 0.24 : 0.16);
+  const border = source.border || null;
+  const borderColor = border ? blendColor(border, canvas) : ink;
+  const borderAlpha = border ? Math.max(border.a ?? 1, 0.24) : (dark ? 0.16 : 0.12);
+  const https = baseColor("https");
+  const secondary = baseColor("secondary");
+  const chrome = {
+    "--cuqui-canvas": colorString(canvas),
+    "--cuqui-canvas-mid": colorString(toolbar),
+    "--cuqui-canvas-glow": colorString(glow),
+    "--cuqui-inset-bg": colorString(field, dark ? 0.60 : 0.68),
+    "--cuqui-toolbox-bg": colorString(toolbar, dark ? 0.74 : 0.76),
+    "--cuqui-toolbar-bg": colorString(toolbar, dark ? 0.66 : 0.68),
+    "--cuqui-card-bg": colorString(card, dark ? 0.78 : 0.86),
+    "--cuqui-elevated-bg": colorString(panel, dark ? 0.93 : 0.94),
+    "--cuqui-hover-bg": colorString(hover, dark ? 0.74 : 0.86),
+    "--cuqui-border": colorString(borderColor, borderAlpha),
+    "--cuqui-border-subtle": colorString(ink, dark ? 0.09 : 0.07),
+    "--cuqui-specular-top": dark ? "rgba(255, 244, 232, 0.22)" : "rgba(255, 255, 255, 0.82)",
+    "--cuqui-ink": colorString(ink),
+    "--cuqui-ink-secondary": colorString(ink, 0.78),
+    "--cuqui-ink-muted": colorString(ink, 0.54),
+    "--cuqui-accent": colorString(accent),
+    "--cuqui-accent-soft": colorString(accent, dark ? 0.18 : 0.15),
+    "--cuqui-https": colorString(https),
+    "--cuqui-https-bg": colorString(https, 0.16),
+    "--cuqui-shadow-window": base.chrome["--cuqui-shadow-window"],
+    "--cuqui-shadow-elevated": base.chrome["--cuqui-shadow-elevated"],
+    "--cuqui-focus-ring": `0 0 0 2.5px ${colorString(accent, dark ? 0.38 : 0.30)}`,
+  };
+  const webui = {
+    "--bg-canvas": colorString(canvas),
+    "--bg-canvas-mid": colorString(toolbar),
+    "--bg-canvas-glow": colorString(glow),
+    "--bg-viewport": colorString(canvas, 0.72),
+    "--glass-inset": colorString(field, dark ? 0.44 : 0.52),
+    "--glass-shell": colorString(toolbar, dark ? 0.56 : 0.66),
+    "--glass-card": colorString(card, dark ? 0.62 : 0.74),
+    "--glass-elevated": colorString(panel, dark ? 0.82 : 0.86),
+    "--glass-hover": colorString(hover, dark ? 0.68 : 0.86),
+    "--glass-active": colorString(accent, dark ? 0.16 : 0.13),
+    "--border-glass": colorString(ink, dark ? 0.14 : 0.10),
+    "--border-glass-subtle": colorString(ink, dark ? 0.08 : 0.06),
+    "--border-specular-top": dark ? "rgba(255, 248, 238, 0.22)" : "rgba(255, 255, 255, 0.76)",
+    "--ink-primary": colorString(ink),
+    "--ink-secondary": colorString(ink, 0.74),
+    "--ink-muted": colorString(ink, 0.50),
+    "--accent-primary": colorString(accent),
+    "--accent-primary-hover": colorString(dark ? mixColor(WHITE, accent, 0.14) : mixColor(BLACK, accent, 0.08)),
+    "--accent-primary-pressed": colorString(dark ? mixColor(BLACK, accent, 0.15) : mixColor(BLACK, accent, 0.16)),
+    "--ink-on-accent": isDarkColor(accent) ? "#fffbf6" : "#1e140e",
+    "--accent-secondary": colorString(secondary),
+    "--accent-soft": colorString(accent, dark ? 0.16 : 0.14),
+    "--status-https": colorString(https),
+    "--status-https-bg": colorString(https, 0.16),
+    "--status-warning": colorString(baseColor("warning")),
+    "--status-danger": colorString(baseColor("danger")),
+    "--collar-dot": colorString(baseColor("collar")),
+    "--shadow-window": base.webui["--shadow-window"],
+    "--shadow-elevated": base.webui["--shadow-elevated"],
+    "--focus-ring": `0 0 0 3px ${colorString(accent, 0.34)}`,
+    "--setup-glass": colorString(panel, dark ? 0.78 : 0.82),
+    "--setup-ink": colorString(ink),
+    "--setup-ink-muted": colorString(ink, 0.66),
+    "--setup-tile-bg": colorString(card, dark ? 0.58 : 0.78),
+    "--setup-tile-active": colorString(ink, 0.10),
+    "--setup-hairline": colorString(ink, 0.14),
+    "--setup-cta-bg": colorString(ink),
+    "--setup-cta-ink": dark ? "#1d1d1f" : "#ffffff",
+    "--setup-focus": colorString(accent),
+  };
+  return {
+    chrome,
+    webui,
+    shaderColors: [hexString(canvas), hexString(toolbar), hexString(glow), hexString(accent)],
+  };
+}
+
+function resolveFirefoxTheme(win) {
+  let id = DEFAULT_FIREFOX_THEME_ID;
+  try {
+    id = Services.prefs.getStringPref("extensions.activeThemeID", DEFAULT_FIREFOX_THEME_ID) ||
+      DEFAULT_FIREFOX_THEME_ID;
+  } catch {
+    id = DEFAULT_FIREFOX_THEME_ID;
+  }
+  if (!win || win.closed || id === DEFAULT_FIREFOX_THEME_ID) {
+    return {
+      active: false,
+      id: DEFAULT_FIREFOX_THEME_ID,
+      name: "Firefox Default",
+      dark: false,
+      chrome: {},
+      webui: {},
+      shaderColors: NATIVE_DARK.shaderColors,
+    };
+  }
+  const name = FIREFOX_THEME_NAMES[id] || "Firefox theme";
+  const root = win.document.documentElement;
+  const dark = isFirefoxThemeDark(win, id);
+  if (root.hasAttribute("lwtheme")) {
+    const source = readFirefoxThemeSource(win);
+    if (Object.values(source).some(Boolean)) {
+      return { active: true, id, name, dark, ...buildDynamicNativePalette(win, dark, source) };
+    }
+  }
+  const template = dark ? NATIVE_DARK : NATIVE_LIGHT;
+  return {
+    active: true,
+    id,
+    name,
+    dark,
+    chrome: template.chrome,
+    webui: template.webui,
+    shaderColors: template.shaderColors,
+  };
+}
+
+function firefoxThemeState(win) {
+  const theme = win?.__cuquiResolvedFirefoxTheme || resolveFirefoxTheme(win);
+  return {
+    active: theme.active,
+    id: theme.id,
+    name: theme.name,
+    dark: theme.dark,
+    palette: theme.webui,
+    shaderColors: theme.shaderColors,
   };
 }
 
@@ -182,7 +561,7 @@ function buildStateSnapshot(win) {
   const appearance = getAppearanceFromPrefs();
   return {
     ...appearance,
-    nativePalette: nativePalette(win),
+    firefoxTheme: firefoxThemeState(win),
     spaces: CuquiSpaces.getSpaces(),
     shortcuts: getShortcuts(),
     activeSpace: win ? CuquiSpaces.getActiveSpace(win) : "personal",
@@ -256,47 +635,6 @@ function readFrostColor() {
   return isHexColor(color) ? color : "#8796ab";
 }
 
-function readCustomThemes() {
-  try {
-    const saved = JSON.parse(Services.prefs.getStringPref("cuqui.customThemes", "[]"));
-    return Array.isArray(saved) ? saved.filter(isCustomTheme).slice(0, 40) : [];
-  } catch {
-    return [];
-  }
-}
-
-function isCustomTheme(item) {
-  return item && typeof item.id === "string" && /^[0-9a-f-]{36}$/i.test(item.id) &&
-    typeof item.name === "string" && item.name.trim() && item.name.length <= 40 &&
-    VALID_THEMES.has(item.base) && isHexColor(item.accent) &&
-    Array.isArray(item.colors) && item.colors.length === 4 && item.colors.every(isHexColor);
-}
-
-function applyCustomThemePatch(patch) {
-  let themes = readCustomThemes();
-  const item = patch.saveCustomTheme;
-  let selection = patch.customThemeId;
-  if (isCustomTheme(item)) {
-    themes = [item, ...themes.filter(theme => theme.id !== item.id)].slice(0, 40);
-    selection = item.id;
-  } else if (typeof patch.removeCustomTheme === "string") {
-    themes = themes.filter(theme => theme.id !== patch.removeCustomTheme);
-    if (Services.prefs.getStringPref("cuqui.customThemeId", "") === patch.removeCustomTheme) {
-      selection = "";
-    }
-  }
-  if (isCustomTheme(item) || typeof patch.removeCustomTheme === "string") {
-    Services.prefs.setStringPref("cuqui.customThemes", JSON.stringify(themes));
-  }
-  const selected = themes.find(theme => theme.id === selection);
-  if (selected) {
-    Services.prefs.setStringPref("cuqui.customThemeId", selected.id);
-    Services.prefs.setStringPref("cuqui.theme", selected.base);
-  } else if (selection === "") {
-    Services.prefs.clearUserPref("cuqui.customThemeId");
-  }
-}
-
 function applyWindowBackdrop(win, { backdrop, windowTransparency, frostClarity, frostColor, frostTint }) {
   const root = win.document.documentElement;
   const mode = backdrop === "frost" ? (frostClarity ? "clear" : "frost") :
@@ -326,26 +664,27 @@ function applyAppearanceToWindow(win) {
   root.toggleAttribute("cuqui-hide-spaces", !showSpaces);
   root.toggleAttribute("cuqui-frameless", Services.prefs.getBoolPref("cuqui.frameless", false));
   root.toggleAttribute("cuqui-auto-hide", Services.prefs.getBoolPref("cuqui.autoHide", false));
-  const custom = appearance.customThemes.find(item => item.id === appearance.customThemeId);
-  if (custom && Services.prefs.getStringPref("extensions.activeThemeID", "default-theme@mozilla.org") === "default-theme@mozilla.org") root.style.setProperty("--cuqui-accent", custom.accent, "important");
-  else root.style.removeProperty("--cuqui-accent");
+  const firefoxTheme = resolveFirefoxTheme(win);
+  win.__cuquiResolvedFirefoxTheme = firefoxTheme;
+  root.toggleAttribute("cuqui-native-theme", firefoxTheme.active);
+  if (firefoxTheme.active) {
+    for (const [name, value] of Object.entries(firefoxTheme.chrome)) {
+      root.style.setProperty(name, value);
+    }
+    root.dataset.cuquiNativeScheme = firefoxTheme.dark ? "dark" : "light";
+  } else {
+    for (const name of CHROME_NATIVE_VARS) {
+      root.style.removeProperty(name);
+    }
+    delete root.dataset.cuquiNativeScheme;
+  }
   root.dataset.cuquiTheme = theme;
   root.dataset.cuquiGlass = glass;
   root.dataset.cuquiLayout = layout;
-  root.dataset.cuquiPolarity = isLight ? "light" : "dark";
+  root.dataset.cuquiPolarity = firefoxTheme.active
+    ? (firefoxTheme.dark ? "dark" : "light")
+    : (isLight ? "light" : "dark");
   root.dataset.cuquiSpace = CuquiSpaces.getActiveSpace(win);
-
-  // Preserve Firefox's active theme and use its scheme for Cuqui surfaces.
-  const nativeTheme = Services.prefs.getStringPref("extensions.activeThemeID", "default-theme@mozilla.org");
-  const useNative = nativeTheme !== "default-theme@mozilla.org";
-  root.toggleAttribute("cuqui-native-theme", useNative);
-  if (useNative) {
-    const scheme = Services.prefs.getIntPref("browser.theme.toolbar-theme", 2);
-    root.dataset.cuquiNativeScheme = scheme === 0 ? "dark" : scheme === 1 ? "light" :
-      win.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  } else {
-    delete root.dataset.cuquiNativeScheme;
-  }
 
   syncSpaceBarPlacement(win, layout);
   syncToolbarButtons(win);
@@ -478,10 +817,6 @@ function attachWebUIBridge(doc) {
       }
       if (typeof patch.theme === "string" && VALID_THEMES.has(patch.theme)) {
         Services.prefs.setStringPref("cuqui.theme", patch.theme);
-        Services.prefs.clearUserPref("cuqui.customThemeId");
-      }
-      if ("saveCustomTheme" in patch || "removeCustomTheme" in patch || "customThemeId" in patch) {
-        applyCustomThemePatch(patch);
       }
       if (typeof patch.glass === "string" && VALID_GLASS.has(patch.glass)) {
         Services.prefs.setStringPref("cuqui.glass", patch.glass);

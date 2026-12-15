@@ -50,14 +50,22 @@
   --toolbox-text-color: var(--cuqui-ink);
   --toolbar-background-color: var(--cuqui-canvas-mid);
   --toolbar-bgcolor: var(--cuqui-toolbox-bg);
+  --toolbar-text-color: var(--cuqui-ink);
   --toolbar-color: var(--cuqui-ink);
   --toolbar-field-background-color: var(--cuqui-inset-bg);
-  --toolbar-field-color: var(--cuqui-ink);
+  --toolbar-field-text-color: var(--cuqui-ink);
   --toolbar-field-background-color-focus: var(--cuqui-elevated-bg);
-  --toolbar-field-color-focus: var(--cuqui-ink);
+  --toolbar-field-text-color-focus: var(--cuqui-ink);
   --toolbar-field-border-color: var(--cuqui-border);
+  --toolbar-field-border-color-focus: var(--cuqui-accent);
+  --toolbar-field-color: var(--cuqui-ink);
+  --toolbar-field-color-focus: var(--cuqui-ink);
+  --toolbar-field-focus-background-color: var(--cuqui-elevated-bg);
+  --toolbar-field-focus-color: var(--cuqui-ink);
   --toolbarbutton-icon-fill: var(--cuqui-ink-secondary);
   --toolbarbutton-icon-fill-attention: var(--cuqui-accent);
+  --toolbarbutton-background-color-hover: var(--cuqui-hover-bg);
+  --toolbarbutton-background-color-active: var(--cuqui-accent-soft);
   --button-background-color-ghost-hover: var(--cuqui-hover-bg);
   --tab-selected-bgcolor: var(--cuqui-card-bg);
   --tab-selected-textcolor: var(--cuqui-ink);
@@ -69,6 +77,8 @@
   --arrowpanel-color: var(--cuqui-ink);
   --arrowpanel-border-color: var(--cuqui-border);
   --panel-background: var(--cuqui-elevated-bg);
+  --panel-background-color: var(--cuqui-elevated-bg);
+  --panel-text-color: var(--cuqui-ink);
   --panel-color: var(--cuqui-ink);
   --panel-border-color: var(--cuqui-border);
   --chrome-content-separator-color: var(--cuqui-border);
@@ -463,32 +473,49 @@ tab-split-view-wrapper {
    Apple × Zen Floating Glass Spotlight URL Bar
    ========================================================================== */
 
+.urlbar-background,
 #urlbar-background {
   background-color: var(--cuqui-inset-bg) !important;
   border: 1px solid var(--cuqui-border) !important;
   border-radius: 999px !important;
-  box-shadow: inset 0 1px 0 var(--cuqui-specular-top);
+  box-shadow: inset 0 1px 0 var(--cuqui-specular-top) !important;
   transition:
     background-color 200ms ease,
     border-color 200ms ease,
     box-shadow 200ms ease;
 }
 
+.urlbar:hover > .urlbar-background,
 #urlbar:hover > #urlbar-background {
   border-color: var(--cuqui-specular-top) !important;
 }
 
+.urlbar:is([focused], [open]) > .urlbar-background,
 #urlbar[focused="true"] > #urlbar-background {
   border-color: var(--cuqui-accent) !important;
   box-shadow: inset 0 1px 0 var(--cuqui-specular-top), var(--cuqui-focus-ring) !important;
 }
 
+.urlbar:is([open], [popover-open]) > .urlbar-background,
 #urlbar[breakout][open] > #urlbar-background {
   background-color: var(--cuqui-elevated-bg) !important;
   border-radius: 18px !important;
   border: 1px solid var(--cuqui-border) !important;
   box-shadow: inset 0 1px 0 var(--cuqui-specular-top), var(--cuqui-shadow-elevated) !important;
   backdrop-filter: blur(var(--cuqui-blur-elevated)) saturate(var(--cuqui-sat-elevated));
+}
+
+#searchbar {
+  background-color: var(--cuqui-inset-bg) !important;
+  color: var(--cuqui-ink) !important;
+  border: 1px solid var(--cuqui-border) !important;
+}
+
+.urlbar,
+#urlbar,
+.urlbar-input,
+#urlbar-input {
+  color: var(--cuqui-ink) !important;
 }
 
 .urlbarView-row[selected] {
@@ -771,7 +798,7 @@ findbar {
     --toolbox-background-color-inactive: transparent !important;
     --toolbar-background-color: transparent !important;
     --toolbar-bgcolor: transparent !important;
-    --cuqui-toolbox-bg: transparent;
+    --cuqui-toolbox-bg: transparent !important;
     background: transparent !important;
 
     & > body, & :is(#navigator-toolbox, #browser, #tabbrowser-tabbox, #TabsToolbar,
@@ -910,35 +937,24 @@ findbar {
 }
 
 /* Keep Cuqui geometry while using the selected Firefox theme's colors. */
-:root[cuqui-native-theme] {
-  --cuqui-canvas: var(--lwt-accent-color, Canvas);
-  --cuqui-canvas-mid: var(--toolbar-bgcolor, var(--cuqui-canvas));
-  --cuqui-canvas-glow: var(--cuqui-canvas-mid);
-  --cuqui-ink: var(--lwt-text-color, CanvasText);
-  --cuqui-ink-secondary: color-mix(in srgb, var(--cuqui-ink) 80%, transparent);
-  --cuqui-ink-muted: color-mix(in srgb, var(--cuqui-ink) 60%, transparent);
-  --cuqui-inset-bg: var(--toolbar-field-background-color, var(--cuqui-canvas));
-  --cuqui-toolbox-bg: var(--cuqui-canvas-mid);
-  --cuqui-toolbar-bg: var(--cuqui-canvas-mid);
-  --cuqui-card-bg: var(--cuqui-inset-bg);
-  --cuqui-elevated-bg: var(--cuqui-canvas-mid);
-  --cuqui-hover-bg: color-mix(in srgb, var(--cuqui-ink) 12%, var(--cuqui-canvas));
-  --cuqui-border: color-mix(in srgb, var(--cuqui-ink) 20%, transparent);
-  --cuqui-border-subtle: color-mix(in srgb, var(--cuqui-ink) 10%, transparent);
-  --cuqui-accent: var(--cuqui-ink);
-  --cuqui-accent-soft: color-mix(in srgb, var(--cuqui-ink) 15%, transparent);
-}
 :root[cuqui-native-theme][data-cuqui-native-scheme="dark"] { color-scheme: dark; }
 :root[cuqui-native-theme][data-cuqui-native-scheme="light"] { color-scheme: light; }
-:root[cuqui-native-theme] #urlbar-background,
-:root[cuqui-native-theme] #searchbar {
+:root[cuqui-native-theme] {
+  --cuqui-inset-bg: var(--toolbar-field-background-color, Canvas);
+  --cuqui-toolbox-bg: var(--toolbar-background-color, Canvas);
+  --cuqui-toolbar-bg: var(--toolbar-background-color, Canvas);
+  --cuqui-card-bg: var(--tab-background-color-selected, Canvas);
+  --cuqui-elevated-bg: var(--panel-background-color, Canvas);
+  --cuqui-hover-bg: var(--toolbarbutton-background-color-hover, color-mix(in srgb, CanvasText 12%, transparent));
+  --cuqui-accent: var(--lwt-tab-line-color, CanvasText);
+}
+:root[cuqui-native-theme] :is(.urlbar-background, #urlbar-background, #searchbar) {
   background-color: var(--cuqui-inset-bg) !important;
 }
-:root[cuqui-native-theme] #urlbar-background {
+:root[cuqui-native-theme] .urlbar-background {
   --urlbar-background-color: var(--cuqui-inset-bg);
   --urlbar-background-color-focus: var(--cuqui-inset-bg);
 }
-:root[cuqui-native-theme] #urlbar[focused] #urlbar-background {
-  background-color: var(--cuqui-inset-bg) !important;
+:root[cuqui-native-theme] :is(.urlbar, #urlbar-input, .urlbar-input) {
+  color: var(--cuqui-ink) !important;
 }
-:root[cuqui-native-theme] #urlbar-input { color: var(--cuqui-ink) !important; }

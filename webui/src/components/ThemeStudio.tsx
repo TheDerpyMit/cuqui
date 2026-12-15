@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
-import type { AppearancePatch } from '../bridge/gecko';
+import { ArrowUpRight, Check } from 'lucide-react';
+import type { AppearancePatch, FirefoxThemeState } from '../bridge/gecko';
 import { UpdateSettings } from './UpdateSettings';
 import { KeyboardSoundSettings } from './KeyboardSoundSettings';
 import {
@@ -9,12 +9,12 @@ import {
   GlassDensity,
   SHADER_MOODS,
   ShaderMood,
+  THEMES,
   ThemeId,
 } from '../data/themes';
 
 import { SpaceSettings, type SpaceProps } from './SpaceSettings';
 import { ResourcePanel } from './ResourcePanel';
-import type { CustomTheme } from '../data/themes';
 
 interface ThemeStudioProps extends SpaceProps {
   frameless?: boolean;
@@ -37,9 +37,8 @@ interface ThemeStudioProps extends SpaceProps {
   frostClarity?: boolean;
   frostColor?: string;
   frostTint?: number;
-  customThemes?: CustomTheme[];
-  customThemeId?: string;
   windows?: boolean;
+  firefoxTheme?: FirefoxThemeState;
   onAppearance?: (patch: AppearancePatch) => void;
   nativeRustLoaded?: boolean;
   rustVersion?: string;
@@ -57,6 +56,8 @@ const SLEEP_OPTIONS: { label: string; ms: number }[] = [
 ];
 
 export function ThemeStudio({
+  themeId = 'midnight-atlas',
+  onSelectTheme,
   glass,
   shader,
   layout,
@@ -68,6 +69,7 @@ export function ThemeStudio({
   onReplayOnboarding,
   spaces, activeSpace, onSelectSpace, onChangeSpaces, frameless, autoHide,
   showSpaces, backdrop, windowTransparency = 84, frostClarity = false, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
+  firefoxTheme,
   nativeRustLoaded = false,
   rustVersion = 'cuqui-core 0.1.0',
   idleSleepMs = 300_000,
@@ -91,6 +93,25 @@ export function ThemeStudio({
         {onNavigate && <button onClick={() => onNavigate('about:addons')}>
           Manage Firefox themes <ArrowUpRight size={16} />
         </button>}
+        {firefoxTheme?.active ? (
+          <p className="theme-override-note" role="status">
+            {firefoxTheme.name} is overriding Cuqui themes. Choose the default Firefox theme in Extensions and themes to use the Cuqui presets below.
+          </p>
+        ) : null}
+        <div className="theme-options">
+          {THEMES.map(theme => (
+            <button key={theme.id} aria-pressed={theme.id === themeId}
+              disabled={Boolean(firefoxTheme?.active)}
+              onClick={() => onSelectTheme?.(theme.id)}>
+              <span className="theme-preview" style={{ background: theme.previewBg }}>
+                <span style={{ background: theme.previewSidebar }} />
+                <span style={{ background: theme.previewViewport }} />
+                {theme.id === themeId && <Check size={16} style={{ color: theme.previewInk }} />}
+              </span>
+              {theme.shortName}
+            </button>
+          ))}
+        </div>
         <label>Tab layout
           <select value={layout} onChange={e => onSelectLayout(e.target.value as ChromeLayout)}>
             <option value="compact-top-bar">Top bar</option>
@@ -183,10 +204,9 @@ export function ThemeStudio({
         <KeyboardSoundSettings />
         <UpdateSettings windows={!!windows} />
         <h2>Browser</h2>
-        {onNavigate && <>
-          <button onClick={() => onNavigate('about:preferences')}>General settings <ArrowUpRight size={16} /></button>
-          <button onClick={() => onNavigate('about:addons')}>Extensions and themes <ArrowUpRight size={16} /></button>
-        </>}
+        {onNavigate && <button onClick={() => onNavigate('about:preferences')}>
+          General settings <ArrowUpRight size={16} />
+        </button>}
         <button onClick={onReplayOnboarding}>Run setup again <ArrowUpRight size={16} /></button>
         <small>{rustVersion} ? {nativeRustLoaded ? 'Native engine loaded' : 'Preview'}</small>
       </div>

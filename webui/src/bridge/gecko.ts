@@ -1,4 +1,4 @@
-import { ChromeLayout, CustomTheme, GlassDensity, ShaderMood, ThemeId } from '../data/themes';
+import { ChromeLayout, GlassDensity, ShaderMood, ThemeId } from '../data/themes';
 import { CuquiSpace, DEFAULT_SPACES, QuickShortcut } from '../data/customize';
 
 export type SpaceKey = string;
@@ -17,11 +17,18 @@ export interface CuquiKeyboardSettings {
 
 export type KeyboardSoundsPatch = Partial<Omit<CuquiKeyboardSettings, 'packs'>>;
 
+export interface FirefoxThemeState {
+  active: boolean;
+  id: string;
+  name: string;
+  dark: boolean;
+  palette: Record<string, string>;
+  shaderColors: [string, string, string, string];
+}
+
 export interface CuquiGeckoState {
-  nativePalette?: { scheme: string; canvas: string; middle: string; ink: string; accent: string; field: string } | null;
   theme: ThemeId;
-  customThemes: CustomTheme[];
-  customThemeId: string;
+  firefoxTheme: FirefoxThemeState;
   glass: GlassDensity;
   shader: ShaderMood;
   layout: ChromeLayout;
@@ -48,9 +55,6 @@ export interface CuquiGeckoState {
 
 export interface AppearancePatch {
   theme?: ThemeId;
-  customThemeId?: string;
-  saveCustomTheme?: CustomTheme;
-  removeCustomTheme?: string;
   glass?: GlassDensity;
   shader?: ShaderMood;
   layout?: ChromeLayout;
@@ -106,6 +110,14 @@ declare global {
 
 export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   theme: 'midnight-atlas',
+  firefoxTheme: {
+    active: false,
+    id: 'default-theme@mozilla.org',
+    name: 'Firefox Default',
+    dark: true,
+    palette: {},
+    shaderColors: ['#0B1120', '#17223B', '#303F6A', '#DA9A63'],
+  },
   glass: 'crystal',
   shader: 'calm-mesh',
   layout: 'compact-top-bar',
@@ -114,8 +126,6 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   autoHide: false,
   startOptions: '{}',
   backdrop: 'solid',
-  customThemes: [],
-  customThemeId: '',
   windowTransparency: 0,
   frostClarity: false,
   frostColor: "#8796ab",

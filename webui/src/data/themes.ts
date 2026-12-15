@@ -3,14 +3,6 @@ export type GlassDensity = 'soft' | 'crystal' | 'mist';
 export type ShaderMood = 'calm-mesh' | 'tactile-grain' | 'fluid-warp';
 export type ChromeLayout = 'compact-top-bar' | 'vertical-sidebar' | 'collapsed-sidebar';
 
-export interface CustomTheme {
-  id: string;
-  name: string;
-  base: ThemeId;
-  accent: string;
-  colors: [string, string, string, string];
-}
-
 export interface ThemeMeta {
   id: ThemeId;
   name: string;
