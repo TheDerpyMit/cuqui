@@ -1,4 +1,4 @@
-import { ChromeLayout, GlassDensity, ShaderMood, ThemeId } from '../data/themes';
+import { ChromeLayout, CustomTheme, GlassDensity, ShaderMood, ThemeId } from '../data/themes';
 import { CuquiSpace, DEFAULT_SPACES, QuickShortcut } from '../data/customize';
 
 export type SpaceKey = string;
@@ -19,6 +19,8 @@ export type KeyboardSoundsPatch = Partial<Omit<CuquiKeyboardSettings, 'packs'>>;
 
 export interface CuquiGeckoState {
   theme: ThemeId;
+  customThemes: CustomTheme[];
+  customThemeId: string;
   glass: GlassDensity;
   shader: ShaderMood;
   layout: ChromeLayout;
@@ -28,6 +30,9 @@ export interface CuquiGeckoState {
   startOptions: string;
   backdrop: 'solid' | 'frost' | 'clear';
   windowTransparency: number;
+  frostClarity: boolean;
+  frostColor: string;
+  frostTint: number;
   windows: boolean;
   shaderPaused: boolean;
   activeSpace: SpaceKey;
@@ -42,6 +47,9 @@ export interface CuquiGeckoState {
 
 export interface AppearancePatch {
   theme?: ThemeId;
+  customThemeId?: string;
+  saveCustomTheme?: CustomTheme;
+  removeCustomTheme?: string;
   glass?: GlassDensity;
   shader?: ShaderMood;
   layout?: ChromeLayout;
@@ -50,6 +58,9 @@ export interface AppearancePatch {
   autoHide?: boolean;
   backdrop?: CuquiGeckoState['backdrop'];
   windowTransparency?: number;
+  frostClarity?: boolean;
+  frostColor?: string;
+  frostTint?: number;
   shaderPaused?: boolean;
   onboardingCompleted?: boolean;
 }
@@ -102,7 +113,12 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   autoHide: false,
   startOptions: '{}',
   backdrop: 'solid',
+  customThemes: [],
+  customThemeId: '',
   windowTransparency: 0,
+  frostClarity: false,
+  frostColor: "#8796ab",
+  frostTint: 16,
   windows: false,
   shaderPaused: false,
   activeSpace: 'personal',

@@ -15,6 +15,8 @@ import {
 
 import { SpaceSettings, type SpaceProps } from './SpaceSettings';
 import { ResourcePanel } from './ResourcePanel';
+import { CustomThemeSettings } from './CustomThemeSettings';
+import type { CustomTheme } from '../data/themes';
 
 interface ThemeStudioProps extends SpaceProps {
   frameless?: boolean;
@@ -34,6 +36,11 @@ interface ThemeStudioProps extends SpaceProps {
   showSpaces?: boolean;
   backdrop?: AppearancePatch['backdrop'];
   windowTransparency?: number;
+  frostClarity?: boolean;
+  frostColor?: string;
+  frostTint?: number;
+  customThemes?: CustomTheme[];
+  customThemeId?: string;
   windows?: boolean;
   onAppearance?: (patch: AppearancePatch) => void;
   nativeRustLoaded?: boolean;
@@ -64,7 +71,8 @@ export function ThemeStudio({
   onToggleShaderPause,
   onReplayOnboarding,
   spaces, activeSpace, onSelectSpace, onChangeSpaces, frameless, autoHide,
-  showSpaces, backdrop, windowTransparency = 84, windows, onAppearance,
+  showSpaces, backdrop, windowTransparency = 84, frostClarity = false, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
+  customThemes = [], customThemeId = "",
   nativeRustLoaded = false,
   rustVersion = 'cuqui-core 0.1.0',
   idleSleepMs = 300_000,
@@ -87,17 +95,19 @@ export function ThemeStudio({
         <h2>Appearance</h2>
         <div className="theme-options">
           {THEMES.map(theme => (
-            <button key={theme.id} aria-pressed={theme.id === themeId}
+            <button key={theme.id} aria-pressed={theme.id === themeId && !customThemeId}
               onClick={() => onSelectTheme(theme.id)}>
               <span className="theme-preview" style={{ background: theme.previewBg }}>
                 <span style={{ background: theme.previewSidebar }} />
                 <span style={{ background: theme.previewViewport }} />
-                {theme.id === themeId && <Check size={16} style={{ color: theme.previewInk }} />}
+                {theme.id === themeId && !customThemeId && <Check size={16} style={{ color: theme.previewInk }} />}
               </span>
               {theme.shortName}
             </button>
           ))}
         </div>
+        {onAppearance && <CustomThemeSettings themes={customThemes} selected={customThemeId}
+          base={themeId} onAppearance={onAppearance} />}
         <label>Tab layout
           <select value={layout} onChange={e => onSelectLayout(e.target.value as ChromeLayout)}>
             <option value="compact-top-bar">Top bar</option>
@@ -129,7 +139,28 @@ export function ThemeStudio({
             <option value="clear">Pure transparency</option>
           </select>
         </label>}
-        {windows && onAppearance && (
+        {windows && onAppearance && backdrop === 'frost' && <>
+          <label>
+            <span>Frost clarity<small>Switch between Windows Acrylic blur and clear glass.</small></span>
+            <span className="window-transparency-control">
+              <input type="range" min={0} max={1} value={Number(frostClarity)}
+                aria-label="Frost clarity" aria-valuetext={frostClarity ? 'Clear' : 'Frosted'}
+                onChange={e => onAppearance({ frostClarity: e.target.valueAsNumber === 1 })} />
+              <span aria-hidden="true">{frostClarity ? 'Clear' : 'Frosted'}</span>
+            </span>
+          </label>
+          <label>Frost tint color
+            <input type="color" value={frostColor} onChange={e => onAppearance({ frostColor: e.target.value })} />
+          </label>
+          <label>Frost tint strength
+            <span className="window-transparency-control">
+              <input type="range" min={0} max={100} value={frostTint} aria-label="Frost tint strength"
+                onChange={e => onAppearance({ frostTint: e.target.valueAsNumber })} />
+              <span aria-hidden="true">{frostTint}%</span>
+            </span>
+          </label>
+        </>}
+        {windows && onAppearance && backdrop === 'clear' && (
           <label>
             <span>Window transparency<small>Adjust how much shows through the frame.</small></span>
             <span className="window-transparency-control">

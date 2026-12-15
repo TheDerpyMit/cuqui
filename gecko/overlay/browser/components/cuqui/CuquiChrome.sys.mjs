@@ -82,6 +82,8 @@ function getAppearanceFromPrefs() {
       Services.prefs.getIntPref("cuqui.windowTransparency", backdrop === "clear" ? 100 : 84));
   return {
     theme: VALID_THEMES.has(theme) ? theme : "midnight-atlas",
+    customThemes: readCustomThemes(),
+    customThemeId: Services.prefs.getStringPref("cuqui.customThemeId", ""),
     glass: VALID_GLASS.has(glass) ? glass : "crystal",
     shader: VALID_SHADERS.has(shader) ? shader : "calm-mesh",
     layout: VALID_LAYOUTS.has(layout) ? layout : "compact-top-bar",
@@ -90,6 +92,9 @@ function getAppearanceFromPrefs() {
     autoHide: Services.prefs.getBoolPref("cuqui.autoHide", false),
     startOptions: Services.prefs.getStringPref("cuqui.startOptions", "{}"),
     backdrop,
+    frostClarity: Services.prefs.getBoolPref("cuqui.frostClarity", false),
+    frostColor: readFrostColor(),
+    frostTint: Math.max(0, Math.min(100, Services.prefs.getIntPref("cuqui.frostTint", 16))),
     windowTransparency: Math.max(0, Math.min(100, windowTransparency)),
     windows: Services.appinfo.OS === "WINNT",
     shaderPaused: Services.prefs.getBoolPref("cuqui.shaderPaused", false),
@@ -219,10 +224,61 @@ function syncToolbarButtons(win) {
   }
 }
 
-function applyWindowBackdrop(win, backdrop, transparency) {
+const isHexColor = value => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+
+function readFrostColor() {
+  const color = Services.prefs.getStringPref("cuqui.frostColor", "#8796ab");
+  return isHexColor(color) ? color : "#8796ab";
+}
+
+function readCustomThemes() {
+  try {
+    const saved = JSON.parse(Services.prefs.getStringPref("cuqui.customThemes", "[]"));
+    return Array.isArray(saved) ? saved.filter(isCustomTheme).slice(0, 40) : [];
+  } catch {
+    return [];
+  }
+}
+
+function isCustomTheme(item) {
+  return item && typeof item.id === "string" && /^[0-9a-f-]{36}$/i.test(item.id) &&
+    typeof item.name === "string" && item.name.trim() && item.name.length <= 40 &&
+    VALID_THEMES.has(item.base) && isHexColor(item.accent) &&
+    Array.isArray(item.colors) && item.colors.length === 4 && item.colors.every(isHexColor);
+}
+
+function applyCustomThemePatch(patch) {
+  let themes = readCustomThemes();
+  const item = patch.saveCustomTheme;
+  let selection = patch.customThemeId;
+  if (isCustomTheme(item)) {
+    themes = [item, ...themes.filter(theme => theme.id !== item.id)].slice(0, 40);
+    selection = item.id;
+  } else if (typeof patch.removeCustomTheme === "string") {
+    themes = themes.filter(theme => theme.id !== patch.removeCustomTheme);
+    if (Services.prefs.getStringPref("cuqui.customThemeId", "") === patch.removeCustomTheme) {
+      selection = "";
+    }
+  }
+  if (isCustomTheme(item) || typeof patch.removeCustomTheme === "string") {
+    Services.prefs.setStringPref("cuqui.customThemes", JSON.stringify(themes));
+  }
+  const selected = themes.find(theme => theme.id === selection);
+  if (selected) {
+    Services.prefs.setStringPref("cuqui.customThemeId", selected.id);
+    Services.prefs.setStringPref("cuqui.theme", selected.base);
+  } else if (selection === "") {
+    Services.prefs.clearUserPref("cuqui.customThemeId");
+  }
+}
+
+function applyWindowBackdrop(win, { backdrop, windowTransparency, frostClarity, frostColor, frostTint }) {
   const root = win.document.documentElement;
-  const mode = transparency === 0 ? "solid" : backdrop === "frost" ? "frost" : "clear";
-  root.style.setProperty("--cuqui-window-tint", `${100 - transparency}%`);
+  const mode = backdrop === "frost" ? (frostClarity ? "clear" : "frost") :
+    windowTransparency === 0 ? "solid" : "clear";
+  root.style.setProperty("--cuqui-window-tint", `${backdrop === "frost" ? frostTint : 100 - windowTransparency}%`);
+  if (backdrop === "frost") root.style.setProperty("--cuqui-window-color", frostColor);
+  else root.style.removeProperty("--cuqui-window-color");
   if (root.dataset.cuquiBackdrop === mode) return;
 
   root.dataset.cuquiBackdrop = mode;
@@ -235,16 +291,19 @@ function applyAppearanceToWindow(win) {
   if (!win || win.closed) return;
   const doc = win.document;
   const root = doc.documentElement;
-  const { theme, glass, layout, showSpaces, backdrop, windows, windowTransparency } =
-    getAppearanceFromPrefs();
+  const appearance = getAppearanceFromPrefs();
+  const { theme, glass, layout, showSpaces, windows } = appearance;
   const isLight = LIGHT_THEMES.has(theme);
 
   if (windows) {
-    applyWindowBackdrop(win, backdrop, windowTransparency);
+    applyWindowBackdrop(win, appearance);
   }
   root.toggleAttribute("cuqui-hide-spaces", !showSpaces);
   root.toggleAttribute("cuqui-frameless", Services.prefs.getBoolPref("cuqui.frameless", false));
   root.toggleAttribute("cuqui-auto-hide", Services.prefs.getBoolPref("cuqui.autoHide", false));
+  const custom = appearance.customThemes.find(item => item.id === appearance.customThemeId);
+  if (custom) root.style.setProperty("--cuqui-accent", custom.accent, "important");
+  else root.style.removeProperty("--cuqui-accent");
   root.dataset.cuquiTheme = theme;
   root.dataset.cuquiGlass = glass;
   root.dataset.cuquiLayout = layout;
@@ -389,6 +448,10 @@ function attachWebUIBridge(doc) {
       }
       if (typeof patch.theme === "string" && VALID_THEMES.has(patch.theme)) {
         Services.prefs.setStringPref("cuqui.theme", patch.theme);
+        Services.prefs.clearUserPref("cuqui.customThemeId");
+      }
+      if ("saveCustomTheme" in patch || "removeCustomTheme" in patch || "customThemeId" in patch) {
+        applyCustomThemePatch(patch);
       }
       if (typeof patch.glass === "string" && VALID_GLASS.has(patch.glass)) {
         Services.prefs.setStringPref("cuqui.glass", patch.glass);
@@ -411,19 +474,32 @@ function attachWebUIBridge(doc) {
         Services.prefs.setStringPref("cuqui.backdrop", patch.backdrop);
         Services.prefs.setIntPref("widget.windows.mica.toplevel-backdrop", patch.backdrop === "frost" ? 2 : 0);
       }
+      if (Services.appinfo.OS === "WINNT") {
+        if (typeof patch.frostClarity === "boolean") {
+          Services.prefs.setBoolPref("cuqui.frostClarity", patch.frostClarity);
+        }
+        if (isHexColor(patch.frostColor)) {
+          Services.prefs.setStringPref("cuqui.frostColor", patch.frostColor);
+        }
+        if (Number.isInteger(patch.frostTint) && patch.frostTint >= 0 && patch.frostTint <= 100) {
+          Services.prefs.setIntPref("cuqui.frostTint", patch.frostTint);
+        }
+      }
       if (Services.appinfo.OS === "WINNT" && Number.isInteger(patch.windowTransparency) &&
           patch.windowTransparency >= 0 && patch.windowTransparency <= 100) {
         const { backdrop } = getAppearanceFromPrefs();
         Services.prefs.setIntPref(`cuqui.windowTransparency.${backdrop}`, patch.windowTransparency);
-        if (Object.keys(patch).length === 1) {
-          for (const win of Services.wm.getEnumerator("navigator:browser")) {
-            if (!win.closed) applyWindowBackdrop(win, backdrop, patch.windowTransparency);
-          }
-          // Keep the slider responsive without refreshing every Cuqui page on each input event.
-          clearTimeout(transparencyStateTimer);
-          transparencyStateTimer = setTimeout(broadcastState, 150);
-          return;
+      }
+      if (Object.keys(patch).length === 1 &&
+          ("windowTransparency" in patch || "frostTint" in patch || "frostColor" in patch)) {
+        const appearance = getAppearanceFromPrefs();
+        for (const win of Services.wm.getEnumerator("navigator:browser")) {
+          if (!win.closed && appearance.windows) applyWindowBackdrop(win, appearance);
         }
+        // Keep sliders responsive without refreshing each Cuqui page on every input.
+        clearTimeout(transparencyStateTimer);
+        transparencyStateTimer = setTimeout(broadcastState, 150);
+        return;
       }
       if (typeof patch.shaderPaused === "boolean") {
         Services.prefs.setBoolPref("cuqui.shaderPaused", patch.shaderPaused);
@@ -1002,15 +1078,7 @@ function syncSetup(win) {
   const active = win.gBrowser.selectedBrowser?.currentURI?.spec === pageUrl("welcome") &&
     !Services.prefs.getBoolPref("cuqui.onboardingCompleted", false) &&
     !Services.env.exists("CUQUI_SMOKE_TEST_OUT");
-  if (active === root.hasAttribute("cuqui-setup")) return;
   root.toggleAttribute("cuqui-setup", active);
-  if (active) {
-    win.__cuquiRestoreFullscreen = !win.fullScreen;
-    if (!win.fullScreen) win.fullScreen = true;
-  } else if (win.__cuquiRestoreFullscreen) {
-    win.fullScreen = false;
-    win.__cuquiRestoreFullscreen = false;
-  }
 }
 
 function attachShortcuts(win) {

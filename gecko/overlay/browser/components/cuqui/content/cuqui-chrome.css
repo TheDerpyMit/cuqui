@@ -781,7 +781,7 @@ findbar {
     }
 
     & > body {
-      background: color-mix(in srgb, var(--cuqui-canvas) var(--cuqui-window-tint), transparent) !important;
+      background: color-mix(in srgb, var(--cuqui-window-color, var(--cuqui-canvas)) var(--cuqui-window-tint), transparent) !important;
     }
   }
 }
@@ -903,7 +903,7 @@ findbar {
   display: none !important;
 }
 #main-window[cuqui-setup] #tabbrowser-tabbox { padding: 0 !important; }
-#main-window[cuqui-setup] #tabbrowser-tabpanels .browserContainer {
+#main-window[cuqui-setup] #tabbrowser-tabpanels :is(.browserContainer, .browserStack) {
   clip-path: none !important;
   border: none !important;
   border-radius: 0 !important;

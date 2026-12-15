@@ -303,3 +303,7 @@
 }
 .build-versions dt { opacity: .75; }
 .build-versions dd { margin: 0; text-align: end; }
+
+.custom-theme-settings { margin: 12px 0; }
+.custom-theme-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 10px; }
+.custom-theme-preview { height: 56px; border: 2px solid; border-radius: 10px; }

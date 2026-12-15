@@ -110,6 +110,17 @@ export function App() {
     };
   }, [geckoPage, syncFromState]);
 
+  const customTheme = geckoState.customThemes?.find(item => item.id === geckoState.customThemeId);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (customTheme) {
+      root.style.setProperty('--accent-primary', customTheme.accent);
+    } else {
+      root.style.removeProperty('--accent-primary');
+    }
+  }, [customTheme]);
+
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', themeId);
     document.documentElement.setAttribute('data-glass', glass);
@@ -117,10 +128,14 @@ export function App() {
 
   const pushAppearance = useCallback((patch: AppearancePatch) => {
     if (window.cuquiGecko) {
-      const { windowTransparency } = patch;
-      if (windowTransparency !== undefined) {
-        setGeckoState(state => ({ ...state, windowTransparency }));
-      }
+      const { windowTransparency, frostTint, frostColor, frostClarity } = patch;
+      setGeckoState(state => ({
+        ...state,
+        windowTransparency: windowTransparency ?? state.windowTransparency,
+        frostTint: frostTint ?? state.frostTint,
+        frostColor: frostColor ?? state.frostColor,
+        frostClarity: frostClarity ?? state.frostClarity,
+      }));
       window.cuquiGecko.setAppearance(patch);
     }
   }, []);
@@ -262,7 +277,7 @@ export function App() {
           }}
         >
           {(geckoPage === 'start' || geckoPage === 'welcome') &&
-            <ShaderBackdrop themeId={themeId} mood={shader} paused={shaderPaused} />}
+            <ShaderBackdrop themeId={themeId} mood={shader} paused={shaderPaused} colors={customTheme?.colors} />}
 
           <main
             style={{
@@ -306,6 +321,11 @@ export function App() {
                 onSelectSpace={handleSelectSpace}
                 backdrop={geckoState.backdrop}
                 windowTransparency={geckoState.windowTransparency}
+                frostClarity={geckoState.frostClarity}
+                frostColor={geckoState.frostColor}
+                frostTint={geckoState.frostTint}
+                customThemes={geckoState.customThemes}
+                customThemeId={geckoState.customThemeId}
                 windows={geckoState.windows}
                 onAppearance={pushAppearance}
                 themeId={themeId}
