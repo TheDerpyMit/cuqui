@@ -207,6 +207,7 @@
    Ambient Glassmorphic Window Shell & Transparent Toolbars
    ========================================================================== */
 
+@scope (:root:not([cuqui-native-theme])) {
 #main-window,
 #main-window > body {
   background-color: var(--cuqui-canvas) !important;
@@ -231,11 +232,15 @@
   color: var(--cuqui-ink) !important;
   border: none !important;
 }
+}
 
 #nav-bar {
   margin: 2px 4px 4px;
   padding: 3px 6px !important;
   border-radius: 14px;
+}
+
+:root:not([cuqui-native-theme]) #nav-bar {
   background-color: var(--cuqui-toolbox-bg) !important;
   border: 1px solid var(--cuqui-border) !important;
   box-shadow: inset 0 1px 0 var(--cuqui-specular-top);
@@ -292,6 +297,7 @@ sidebar-pins-promo,
   display: none !important;
 }
 
+@scope (:root:not([cuqui-native-theme])) {
 #urlbar,
 #urlbar-input {
   color: var(--cuqui-ink) !important;
@@ -301,6 +307,7 @@ sidebar-pins-promo,
 #TabsToolbar toolbarbutton,
 #sidebar-main toolbarbutton {
   color: var(--cuqui-ink-secondary);
+}
 }
 
 /* ==========================================================================
@@ -314,17 +321,22 @@ sidebar-pins-promo,
 #sidebar-container:not([hidden]) {
   margin: 4px 4px 8px 8px;
   border-radius: 14px !important;
+  overflow: clip;
+}
+
+:root:not([cuqui-native-theme]) #sidebar-container:not([hidden]) {
   background-color: var(--cuqui-toolbox-bg) !important;
   border: 1px solid var(--cuqui-border) !important;
   box-shadow: inset 0 1px 0 var(--cuqui-specular-top), var(--cuqui-shadow-window) !important;
   backdrop-filter: blur(var(--cuqui-blur)) saturate(var(--cuqui-sat));
-  overflow: clip;
 }
 
+@scope (:root:not([cuqui-native-theme])) {
 #sidebar-main {
   background-color: transparent !important;
   color: var(--cuqui-ink) !important;
   border: none !important;
+}
 }
 
 :root[data-cuqui-layout="vertical-sidebar"] #sidebar-main {
@@ -344,18 +356,23 @@ sidebar-pins-promo,
 #sidebar-box {
   margin: 4px 4px 8px 4px;
   border-radius: 14px !important;
+  overflow: clip;
+}
+
+:root:not([cuqui-native-theme]) #sidebar-box {
   background-color: var(--cuqui-toolbox-bg) !important;
   border: 1px solid var(--cuqui-border) !important;
   box-shadow: inset 0 1px 0 var(--cuqui-specular-top) !important;
-  overflow: clip;
 }
 
 /* ==========================================================================
    Tabs, Sleeping Indicator & Styled Tab Groups
    ========================================================================== */
 
+@scope (:root:not([cuqui-native-theme])) {
 .tabbrowser-tab {
   color: var(--cuqui-ink-secondary) !important;
+}
 }
 
 .tabbrowser-tab > .tab-stack > .tab-background {
@@ -366,6 +383,7 @@ sidebar-pins-promo,
     box-shadow 180ms ease;
 }
 
+@scope (:root:not([cuqui-native-theme])) {
 .tabbrowser-tab:hover > .tab-stack > .tab-background {
   background-color: var(--cuqui-hover-bg) !important;
 }
@@ -378,6 +396,7 @@ sidebar-pins-promo,
   background-color: var(--cuqui-card-bg) !important;
   border: 1px solid var(--cuqui-accent) !important;
   box-shadow: inset 0 1px 0 var(--cuqui-specular-top), 0 4px 12px rgba(0, 0, 0, 0.16) !important;
+}
 }
 
 .tabbrowser-tab:is([discarded], [data-cuqui-sleeping="true"]) {
@@ -473,6 +492,7 @@ tab-split-view-wrapper {
    Apple × Zen Floating Glass Spotlight URL Bar
    ========================================================================== */
 
+@scope (:root:not([cuqui-native-theme])) {
 .urlbar-background,
 #urlbar-background {
   background-color: var(--cuqui-inset-bg) !important;
@@ -539,6 +559,7 @@ findbar {
   background-color: var(--cuqui-toolbox-bg) !important;
   border-top: 1px solid var(--cuqui-border) !important;
   color: var(--cuqui-ink) !important;
+}
 }
 
 /* ==========================================================================
@@ -790,7 +811,7 @@ findbar {
 
 /* Keep the document opaque. Only the surrounding chrome exposes the DWM surface. */
 @media (-moz-platform: windows) and (forced-colors: none) {
-  #main-window[cuqui-dwm]:not([inFullscreen], [inDOMFullscreen]) {
+  #main-window[cuqui-dwm]:not([cuqui-native-theme], [inFullscreen], [inDOMFullscreen]) {
     appearance: none !important;
     --lwt-accent-color: transparent !important;
     --toolbox-background-image: none !important;
@@ -936,33 +957,12 @@ findbar {
   border-radius: 0 !important;
 }
 
-/* Keep Cuqui geometry while using the selected Firefox theme's colors. */
-:root[cuqui-native-theme][data-cuqui-native-scheme="dark"] { color-scheme: dark; }
-:root[cuqui-native-theme][data-cuqui-native-scheme="light"] { color-scheme: light; }
-:root[cuqui-native-theme] {
-  --cuqui-inset-bg: var(--toolbar-field-background-color, Canvas);
-  --cuqui-toolbox-bg: var(--toolbar-background-color, Canvas);
-  --cuqui-toolbar-bg: var(--toolbar-background-color, Canvas);
-  --cuqui-card-bg: var(--tab-background-color-selected, Canvas);
-  --cuqui-elevated-bg: var(--panel-background-color, Canvas);
-  --cuqui-hover-bg: var(--toolbarbutton-background-color-hover, color-mix(in srgb, CanvasText 12%, transparent));
-  --cuqui-accent: var(--lwt-tab-line-color, CanvasText);
-}
-:root[cuqui-native-theme] :is(.urlbar-background, #urlbar-background, #searchbar) {
-  background-color: var(--cuqui-inset-bg) !important;
-}
-:root[cuqui-native-theme] .urlbar-background {
-  --urlbar-background-color: var(--cuqui-inset-bg);
-  --urlbar-background-color-focus: var(--cuqui-inset-bg);
-}
-:root[cuqui-native-theme] :is(.urlbar, #urlbar-input, .urlbar-input) {
-  color: var(--cuqui-ink) !important;
-}
-
+/* Firefox owns native chrome colors and artwork. Cuqui controls use the sampled palette. */
 /* ==========================================================================
    Firefox 162 chrome design tokens, menus, panels & URL bar results
    ========================================================================== */
 
+@scope (:root:not([cuqui-native-theme])) {
 :root {
   --background-color-canvas: var(--cuqui-canvas) !important;
   --background-color-box: var(--cuqui-card-bg) !important;
@@ -1222,6 +1222,7 @@ panel-list {
 .urlbarView-row-body-description,
 .urlbarView-row-body-bottom {
   color: var(--cuqui-ink-secondary) !important;
+}
 }
 
 :root[cuqui-lightweight] :is(#nav-bar, #sidebar-container, #urlbar-background, .urlbarView-background) {

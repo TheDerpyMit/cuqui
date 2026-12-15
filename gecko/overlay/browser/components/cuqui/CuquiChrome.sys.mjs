@@ -519,7 +519,13 @@ function buildDynamicNativePalette(win, dark, source) {
   };
 }
 
-function resolveFirefoxTheme(win) {
+function effectiveThemeId(win) {
+  const root = win?.document?.documentElement;
+  // theme.update() can change one window without changing the profile theme.
+  const effective = root?.getAttribute("theme-effective-id");
+  if (root?.hasAttribute("lwtheme") && effective && effective !== DEFAULT_FIREFOX_THEME_ID) {
+    return effective;
+  }
   let id = DEFAULT_FIREFOX_THEME_ID;
   try {
     id = Services.prefs.getStringPref("extensions.activeThemeID", DEFAULT_FIREFOX_THEME_ID) ||
@@ -527,6 +533,10 @@ function resolveFirefoxTheme(win) {
   } catch {
     id = DEFAULT_FIREFOX_THEME_ID;
   }
+  return id;
+}
+
+function resolveFirefoxTheme(win, id = effectiveThemeId(win)) {
   if (!win || win.closed || id === DEFAULT_FIREFOX_THEME_ID) {
     return {
       active: false,
@@ -679,9 +689,11 @@ function applyAppearanceToWindow(win) {
   root.toggleAttribute("cuqui-hide-spaces", !showSpaces);
   root.toggleAttribute("cuqui-frameless", Services.prefs.getBoolPref("cuqui.frameless", false));
   root.toggleAttribute("cuqui-auto-hide", Services.prefs.getBoolPref("cuqui.autoHide", false));
-  const firefoxTheme = resolveFirefoxTheme(win);
+  // Drop preset CSS before sampling computed Firefox colors.
+  const themeId = effectiveThemeId(win);
+  root.toggleAttribute("cuqui-native-theme", themeId !== DEFAULT_FIREFOX_THEME_ID);
+  const firefoxTheme = resolveFirefoxTheme(win, themeId);
   win.__cuquiResolvedFirefoxTheme = firefoxTheme;
-  root.toggleAttribute("cuqui-native-theme", firefoxTheme.active);
   if (firefoxTheme.active) {
     for (const [name, value] of Object.entries(firefoxTheme.chrome)) {
       root.style.setProperty(name, value);
@@ -1536,7 +1548,7 @@ function themeSidebar(win) {
 
 function applyInContentTheme(doc) {
   if (!doc?.documentElement) return;
-  const win = Services.wm.getMostRecentWindow("navigator:browser");
+  const win = doc.defaultView?.browsingContext?.topChromeWindow || Services.wm.getMostRecentWindow("navigator:browser");
   const palette = readChromePalette(win);
   if (!palette) return;
   const {

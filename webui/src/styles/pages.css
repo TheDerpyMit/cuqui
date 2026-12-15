@@ -72,7 +72,7 @@
 .start-tools button { height: 38px; padding-inline: 12px; gap: 7px; border-radius: 10px; font-size: 13px; }
 .start-tools button:hover, .start-links button:hover, .preferences button:hover { background: var(--glass-hover); }
 .preferences { background: var(--bg-canvas); }
-.preferences-body { max-width: 730px; margin: auto; padding: 48px 24px 72px; }
+.preferences-body { max-width: 780px; margin: auto; padding: 36px clamp(14px, 4vw, 32px) 72px; }
 .preferences h1 { font-size: 28px; font-weight: 650; letter-spacing: -0.7px; }
 .preferences h2 { font-size: 17px; margin: 32px 0 10px; font-weight: 600; }
 .preferences label, .preferences-body > button {
@@ -340,4 +340,74 @@
   0%, 12%, 100% { right: 10px; }
   40%, 55% { right: calc(49% + 8px); }
   75%, 88% { right: calc(34% + 10px); }
+}
+
+
+/* Settings use the same lettering as first run. Keep controls in the UI font. */
+.preferences h1 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font: 400 clamp(42px, 7vw, 62px)/1 Italianno, cursive;
+  letter-spacing: normal;
+}
+.preferences h2 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font: 400 36px/1.15 Italianno, cursive;
+}
+.preferences h2::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border-glass);
+}
+.preferences-body > :is(label, button), .preferences .theme-override-note {
+  margin-block: 6px;
+  padding: 14px 16px;
+  background: var(--bg-canvas-mid);
+  border: 1px solid var(--border-glass-subtle);
+  border-radius: 14px;
+}
+.preferences-body > button, .preferences select {
+  font-weight: 550;
+  cursor: pointer;
+  border-color: var(--border-glass);
+  background: color-mix(in srgb, var(--accent-primary) 10%, var(--bg-canvas));
+}
+.preferences-body > button svg { color: var(--accent-primary); }
+.preferences-body > :is(label, button):hover { border-color: var(--border-glass); }
+.preferences :is(button, select, input):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+@media (forced-colors: none) {
+  .preferences input[type=checkbox][role=switch] {
+    appearance: none;
+    width: 38px;
+    height: 22px;
+    border-radius: 20px;
+    border: 1px solid var(--border-glass);
+    background: color-mix(in srgb, currentColor 22%, var(--bg-canvas));
+    padding: 2px;
+  }
+  .preferences input[role=switch]::before {
+    content: "";
+    display: block;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .preferences input[type=checkbox][role=switch]:checked { background: var(--accent-primary); }
+  .preferences input[role=switch]:checked::before {
+    transform: translateX(16px);
+    background: white;
+    box-shadow: 0 1px 4px #0005;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .preferences input[role=switch]::before { transition: transform 160ms ease-out; }
+  .preferences-body > button:active { transform: scale(.99); }
 }

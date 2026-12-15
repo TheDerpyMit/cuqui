@@ -89,20 +89,19 @@ export function ThemeStudio({
   return (
     <div className="preferences">
       <div className="preferences-body">
-        <h1>Cuqui settings</h1>
+        <h1><img src="./cuqui-icon.png" alt="" width="54" height="54" />Cuqui settings</h1>
         <h2>Appearance</h2>
         {onNavigate && <button onClick={() => onNavigate('about:addons')}>
           Manage Firefox themes <ArrowUpRight size={16} />
         </button>}
         {firefoxTheme?.active ? (
           <p className="theme-override-note" role="status">
-            {firefoxTheme.name} is overriding Cuqui themes. Choose the default Firefox theme in Extensions and themes to use the Cuqui presets below.
+            <strong>{firefoxTheme.name}</strong> is active. Switch to Firefox Default to use Cuqui presets.
           </p>
-        ) : null}
+        ) : (
         <div className="theme-options">
           {THEMES.map(theme => (
             <button key={theme.id} aria-pressed={theme.id === themeId}
-              disabled={Boolean(firefoxTheme?.active)}
               onClick={() => onSelectTheme?.(theme.id)}>
               <span className="theme-preview" style={{ background: theme.previewBg }}>
                 <span style={{ background: theme.previewSidebar }} />
@@ -112,7 +111,7 @@ export function ThemeStudio({
               {theme.shortName}
             </button>
           ))}
-        </div>
+        </div>)}
         <label>Tab layout
           <select value={layout} onChange={e => onSelectLayout(e.target.value as ChromeLayout)}>
             <option value="compact-top-bar">Top bar</option>
