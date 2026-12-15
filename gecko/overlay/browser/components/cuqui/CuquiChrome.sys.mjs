@@ -12,6 +12,7 @@ import { CuquiNative } from "moz-src:///browser/components/cuqui/CuquiNative.sys
 import { CuquiAddons } from "moz-src:///browser/components/cuqui/CuquiAddons.sys.mjs";
 import { CuquiBrowserEffects } from "moz-src:///browser/components/cuqui/CuquiBrowserEffects.sys.mjs";
 import { CuquiKeyboard } from "moz-src:///browser/components/cuqui/CuquiKeyboard.sys.mjs";
+import { CuquiResources } from "moz-src:///browser/components/cuqui/CuquiResources.sys.mjs";
 import { CuquiSpaces } from "moz-src:///browser/components/cuqui/CuquiSpaces.sys.mjs";
 import { CuquiUpdates } from "moz-src:///browser/components/cuqui/CuquiUpdates.sys.mjs";
 
@@ -83,6 +84,9 @@ function getAppearanceFromPrefs() {
     shader: VALID_SHADERS.has(shader) ? shader : "calm-mesh",
     layout: VALID_LAYOUTS.has(layout) ? layout : "compact-top-bar",
     showSpaces: Services.prefs.getBoolPref("cuqui.showSpaces", true),
+    frameless: Services.prefs.getBoolPref("cuqui.frameless", false),
+    autoHide: Services.prefs.getBoolPref("cuqui.autoHide", false),
+    startOptions: Services.prefs.getStringPref("cuqui.startOptions", "{}"),
     backdrop,
     windowTransparency: Math.max(0, Math.min(100, windowTransparency)),
     windows: Services.appinfo.OS === "WINNT",
@@ -235,6 +239,8 @@ function applyAppearanceToWindow(win) {
     applyWindowBackdrop(win, backdrop, windowTransparency);
   }
   root.toggleAttribute("cuqui-hide-spaces", !showSpaces);
+  root.toggleAttribute("cuqui-frameless", Services.prefs.getBoolPref("cuqui.frameless", false));
+  root.toggleAttribute("cuqui-auto-hide", Services.prefs.getBoolPref("cuqui.autoHide", false));
   root.dataset.cuquiTheme = theme;
   root.dataset.cuquiGlass = glass;
   root.dataset.cuquiLayout = layout;
@@ -394,6 +400,9 @@ function attachWebUIBridge(doc) {
       if (typeof patch.showSpaces === "boolean") {
         Services.prefs.setBoolPref("cuqui.showSpaces", patch.showSpaces);
       }
+      for (const key of ["frameless", "autoHide"]) {
+        if (typeof patch[key] === "boolean") Services.prefs.setBoolPref("cuqui." + key, patch[key]);
+      }
       if (["solid", "frost", "clear"].includes(patch.backdrop) && Services.appinfo.OS === "WINNT") {
         Services.prefs.setStringPref("cuqui.backdrop", patch.backdrop);
         Services.prefs.setIntPref("widget.windows.mica.toplevel-backdrop", patch.backdrop === "frost" ? 2 : 0);
@@ -504,9 +513,15 @@ function attachWebUIBridge(doc) {
       return Services.prefs.getStringPref("cuqui.startOptions", "{}");
     },
 
+    async resources(patch) {
+      const result = patch ? await CuquiResources.configure(patch) : await CuquiResources.read();
+      return Cu.cloneInto(result, contentWin);
+    },
+
     setStartOptions(json) {
-      if (typeof json === "string" && json.length < 2048) {
+      if (typeof json === "string" && json.length < 16384) {
         Services.prefs.setStringPref("cuqui.startOptions", json);
+        broadcastState();
       }
     },
 
@@ -917,7 +932,11 @@ function attachShortcuts(win) {
       return;
     }
     const key = ev.key?.toLowerCase();
-    if (ev.shiftKey && key === "l") {
+      if (ev.altKey && key === "f" && !ev.repeat) {
+        ev.preventDefault();
+        Services.prefs.setBoolPref("cuqui.frameless", !Services.prefs.getBoolPref("cuqui.frameless", false));
+        broadcastState();
+      } else if (ev.shiftKey && key === "l") {
       ev.preventDefault();
       cycleLayout(win);
     } else if (ev.altKey && key === "s") {
@@ -1247,6 +1266,7 @@ export const CuquiChrome = {
     applyLayoutToWindow(win, layout);
     attachShortcuts(win);
     CuquiKeyboard.init(win);
+    CuquiResources.init(win);
     CuquiBrowserEffects.init(win);
 
     const gBrowser = win.gBrowser;
@@ -1292,6 +1312,7 @@ export const CuquiChrome = {
   },
 
   uninit(win) {
+    CuquiResources.uninit(win);
     CuquiBrowserEffects.uninit(win);
     CuquiKeyboard.uninit(win);
     win.__cuquiRemoveSnap?.();

@@ -13,7 +13,12 @@ import {
   ThemeId,
 } from '../data/themes';
 
-interface ThemeStudioProps {
+import { SpaceSettings, type SpaceProps } from './SpaceSettings';
+import { ResourcePanel } from './ResourcePanel';
+
+interface ThemeStudioProps extends SpaceProps {
+  frameless?: boolean;
+  autoHide?: boolean;
   themeId: ThemeId;
   glass: GlassDensity;
   shader: ShaderMood;
@@ -58,6 +63,7 @@ export function ThemeStudio({
   onSelectLayout,
   onToggleShaderPause,
   onReplayOnboarding,
+  spaces, activeSpace, onSelectSpace, onChangeSpaces, frameless, autoHide,
   showSpaces, backdrop, windowTransparency = 84, windows, onAppearance,
   nativeRustLoaded = false,
   rustVersion = 'cuqui-core 0.1.0',
@@ -99,6 +105,16 @@ export function ThemeStudio({
             <option value="collapsed-sidebar">Compact sidebar</option>
           </select>
         </label>
+        {onAppearance && <>
+          <label>Frameless mode (Ctrl + Alt + F)
+            <input type="checkbox" role="switch" checked={frameless}
+              onChange={e => onAppearance({ frameless: e.target.checked })} />
+          </label>
+          <label>Auto-hide toolbars
+            <input type="checkbox" role="switch" checked={autoHide}
+              onChange={e => onAppearance({ autoHide: e.target.checked })} />
+          </label>
+        </>}
         {onAppearance && <label>Show Spaces in the toolbar
           <input type="checkbox" role="switch" checked={showSpaces}
             onChange={e => onAppearance({ showSpaces: e.target.checked })} />
@@ -129,6 +145,7 @@ export function ThemeStudio({
             {GLASS_DENSITIES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
           </select>
         </label>
+        {showSpaces && <SpaceSettings {...{spaces, activeSpace, onSelectSpace, onChangeSpaces}} />}
         <h2>New tab</h2>
         <label>Background
           <select value={shader} onChange={e => onSelectShader(e.target.value as ShaderMood)}>
@@ -140,6 +157,7 @@ export function ThemeStudio({
         </label>
         {onSelectIdleSleepMs && <>
           <h2>Performance</h2>
+          <ResourcePanel windows={windows} />
           <label>Sleep inactive tabs after
             <select value={idleSleepMs} onChange={e => onSelectIdleSleepMs(Number(e.target.value))}>
               {SLEEP_OPTIONS.map(item => <option key={item.ms} value={item.ms}>{item.label}</option>)}

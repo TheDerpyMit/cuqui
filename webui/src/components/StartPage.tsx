@@ -1,19 +1,20 @@
-import { useState, type DragEvent, type FormEvent } from 'react';
-import { ArrowRight, Check, Circle, Settings, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { useEffect, useState, type DragEvent, type FormEvent } from 'react';
+import { ArrowRight, Settings, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import {
   readStoredJson, writeStoredJson, CuquiSpace,
   MAX_SHORTCUTS,
-  MAX_SPACES,
   normalizeShortcutUrl,
   QuickShortcut,
-  slugifySpace,
 } from '../data/customize';
 
 import { WeatherTile } from './WeatherTile';
 import { WeatherCityPicker } from './WeatherCityPicker';
 import { formatWeatherCity, type WeatherCity } from '../data/weather';
 
+const widgets = ['Clock', 'Calendar', 'Weather'] as const;
+type Widget = typeof widgets[number];
 const defaults = {
+  slots: {} as Partial<Record<Widget, number>>,
   city: '', weatherCity: null as WeatherCity | null, alerts: false, fahrenheit: false,
   logo: true, compact: false, tiles: true,
 };
@@ -27,6 +28,7 @@ function loadOptions() {
 }
 
 interface StartPageProps {
+  startOptions?: string;
   activeSpace: string;
   spaces: CuquiSpace[];
   shortcuts: QuickShortcut[];
@@ -72,11 +74,8 @@ const sectionLabel = {
 } as const;
 
 export function StartPage({
-  activeSpace,
-  spaces,
+  startOptions,
   shortcuts,
-  onSelectSpace,
-  onChangeSpaces,
   onChangeShortcuts,
   onOpenCommandPalette,
   onNavigate,
@@ -86,10 +85,29 @@ export function StartPage({
   const [editing, setEditing] = useState(false);
 
   const [options, setOptions] = useState(loadOptions);
+  useEffect(() => {
+    if (startOptions !== undefined) setOptions(loadOptions());
+  }, [startOptions]);
   const [notice, setNotice] = useState('');
   const [dragging, setDragging] = useState('');
+  const [moving, setMoving] = useState<Widget>();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 15000);
+    return () => window.clearInterval(timer);
+  }, []);
+  function place(widget: Widget, index: number) {
+    const slots = { ...options.slots };
+    if (index < 0) delete slots[widget];
+    else slots[widget] = index;
+    change({ slots });
+    setMoving(undefined);
+  }
+  const weather = options.city && <WeatherTile key={options.weatherCity?.id ?? options.city}
+    city={options.city} place={options.weatherCity}
+    alerts={options.alerts} fahrenheit={options.fahrenheit} />;
   function change(patch: Partial<typeof defaults>) {
-    const next = { ...options, ...patch };
+    const next = { ...(window.cuquiGecko ? loadOptions() : options), ...patch };
     setOptions(next);
     if (window.cuquiGecko) window.cuquiGecko.setStartOptions(JSON.stringify(next));
     else writeStoredJson('cuqui.startOptions', next);
@@ -151,30 +169,6 @@ export function StartPage({
     onNavigate(trimmed);
   };
 
-  const updateSpaceLabel = (id: string, label: string) => {
-    onChangeSpaces(spaces.map((space) => (space.id === id ? { ...space, label } : space)));
-  };
-
-  const addSpace = () => {
-    if (spaces.length >= MAX_SPACES) return;
-    const base = 'New space';
-    const used = new Set(spaces.map((space) => space.id));
-    let n = 1;
-    let label = base;
-    while (used.has(slugifySpace(label))) {
-      n += 1;
-      label = `${base} ${n}`;
-    }
-    onChangeSpaces([...spaces, { id: slugifySpace(label), label }]);
-  };
-
-  const removeSpace = (id: string) => {
-    if (spaces.length <= 1) return;
-    const next = spaces.filter((space) => space.id !== id);
-    onChangeSpaces(next);
-    if (activeSpace === id) onSelectSpace?.(next[0].id);
-  };
-
   const updateShortcut = (id: string, patch: Partial<QuickShortcut>) => {
     onChangeShortcuts(
       shortcuts.map((shortcut) => (shortcut.id === id ? { ...shortcut, ...patch } : shortcut)),
@@ -190,6 +184,7 @@ export function StartPage({
       n += 1;
       id = `shortcut-${n}`;
     }
+    if (!options.tiles) change({ tiles: true });
     onChangeShortcuts([...shortcuts, { id, label: 'New shortcut', url: 'https://' }]);
   };
 
@@ -202,10 +197,36 @@ export function StartPage({
       if (dragging || event.dataTransfer.types.includes('text/uri-list') ||
           event.dataTransfer.types.includes('text/plain')) event.preventDefault();
     }} onDrop={event => dropTile(event, shortcuts.length)}>
+      <div className="widget-grid">
+        {Array.from({ length: 6 }, (_, index) => {
+          const widget = widgets.find(name => options.slots[name] === index);
+          if (!widget && !moving) return null;
+          return <div className={'widget-slot' + (widget ? ' occupied' : '')} key={index}
+            style={{ gridArea: `${index % 3 + 1} / ${index < 3 ? 1 : 3}` }}
+            draggable={editing && !!widget}
+            onDragStart={e => {
+              if (!widget) return;
+              e.dataTransfer.setData('application/x-cuqui-widget', widget);
+              setMoving(widget);
+            }}
+            onDragEnd={() => setMoving(undefined)}
+            onDragOver={e => { if (moving && !widget) e.preventDefault(); }}
+            onDrop={e => {
+              if (!moving) return;
+              e.preventDefault();
+              e.stopPropagation();
+              if (!widget) place(moving, index);
+            }}>
+            {widget === 'Clock' && <strong>{now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</strong>}
+            {widget === 'Calendar' && <strong>{now.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</strong>}
+            {widget === 'Weather' && (weather || <button onClick={() => setEditing(true)}>Choose a city</button>)}
+            {editing && widget && <button aria-label={`Remove ${widget}`} onClick={() => place(widget, -1)}><X size={15} /></button>}
+            {!widget && moving && <button onClick={() => place(moving, index)}>Place {moving} here</button>}
+          </div>;
+        })}
+      </div>
       <div className="start-content">
-        {options.city && <WeatherTile key={options.weatherCity?.id ?? options.city}
-          city={options.city} place={options.weatherCity}
-          alerts={options.alerts} fahrenheit={options.fahrenheit} />}
+        {options.slots.Weather === undefined && weather}
         {options.logo && <h1><img src="./cuqui-icon.png" alt="" />Cuqui</h1>}
         <form className="start-search" onSubmit={handleSubmit}>
           <Search size={20} />
@@ -241,7 +262,7 @@ export function StartPage({
       {notice && <div role="status">{notice}</div>}
       {editing && (
         <div
-          className="cuqui-card"
+          className="cuqui-card customize-card"
           style={{
             width: '100%',
             maxWidth: '540px',
@@ -253,6 +274,17 @@ export function StartPage({
           }}
         >
           <div className="home-options">
+            <strong>Widgets</strong>
+            <small>Drag a widget or select it and choose a free spot.</small>
+            <div className="widget-tray">
+              {widgets.map(name => <button key={name} draggable aria-pressed={moving === name}
+                onClick={() => setMoving(moving === name ? undefined : name)}
+                onDragStart={e => {
+                  e.dataTransfer.setData('application/x-cuqui-widget', name);
+                  setMoving(name);
+                }}
+                onDragEnd={() => setMoving(undefined)}>{name}</button>)}
+            </div>
             <label><input type="checkbox" checked={options.logo}
               onChange={e => change({ logo: e.target.checked })} />Logo</label>
             <label><input type="checkbox" checked={options.tiles}
@@ -270,65 +302,6 @@ export function StartPage({
             </>}
             <small>Drag tiles to reorder, or drop a website link on this page to add it.</small>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={sectionLabel}>Spaces</span>
-              <button
-                type="button"
-                onClick={addSpace}
-                disabled={spaces.length >= MAX_SPACES}
-                style={{
-                  ...smallIconButton,
-                  width: 'auto',
-                  padding: '0 8px',
-                  gap: '4px',
-                  fontFamily: 'var(--font-sans)',
-                  fontSize: '10px',
-                  opacity: spaces.length >= MAX_SPACES ? 0.45 : 1,
-                }}
-                className="cuqui-inset"
-              >
-                <Plus size={11} /> Add
-              </button>
-            </div>
-            {spaces.map((space) => (
-              <div key={space.id} style={rowStyle}>
-                <button
-                  type="button"
-                  title={space.id === activeSpace ? 'Active space' : `Switch to ${space.label}`}
-                  onClick={() => onSelectSpace?.(space.id)}
-                  className="cuqui-inset"
-                  style={{
-                    ...smallIconButton,
-                    borderRadius: '999px',
-                    color:
-                      space.id === activeSpace ? 'var(--accent-primary)' : 'var(--ink-muted)',
-                  }}
-                >
-                  {space.id === activeSpace ? <Check size={12} /> : <Circle size={10} />}
-                </button>
-                <input
-                  type="text"
-                  value={space.label}
-                  maxLength={24}
-                  aria-label={`Space name for ${space.label}`}
-                  onChange={(e) => updateSpaceLabel(space.id, e.target.value)}
-                  className="cuqui-inset"
-                  style={inputStyle}
-                />
-                <button
-                  type="button"
-                  title={`Remove ${space.label}`}
-                  onClick={() => removeSpace(space.id)}
-                  disabled={spaces.length <= 1}
-                  style={{ ...smallIconButton, opacity: spaces.length <= 1 ? 0.35 : 1 }}
-                >
-                  <Trash2 size={12} />
-                </button>
-              </div>
-            ))}
-          </div>
-
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={sectionLabel}>Shortcuts</span>
@@ -356,7 +329,7 @@ export function StartPage({
               </span>
             )}
             {shortcuts.map((shortcut) => (
-              <div key={shortcut.id} style={rowStyle}>
+              <div className="shortcut-edit" key={shortcut.id} style={rowStyle}>
                 <input className="cuqui-inset" placeholder="+" maxLength={12}
                   aria-label={`Icon or emoji for ${shortcut.label}`}
                   style={{ width: 38, padding: 6, textAlign: 'center' }}
@@ -367,18 +340,17 @@ export function StartPage({
                   defaultValue={shortcut.label}
                   maxLength={28}
                   aria-label={`Shortcut name for ${shortcut.label}`}
-                  onBlur={(e) => updateShortcut(shortcut.id, { label: e.target.value })}
+                  onChange={e => updateShortcut(shortcut.id, { label: e.target.value })}
                   className="cuqui-inset"
                   style={{ ...inputStyle, flex: '0 1 160px' }}
                 />
                 <input
                   type="text"
-                  key={shortcut.url}
                   defaultValue={shortcut.url}
                   aria-label={`Shortcut address for ${shortcut.label}`}
-                  onBlur={(e) =>
-                    updateShortcut(shortcut.id, { url: normalizeShortcutUrl(e.target.value) })
-                  }
+                  onChange={e => {
+                    if (e.target.value.trim()) updateShortcut(shortcut.id, { url: normalizeShortcutUrl(e.target.value) });
+                  }}
                   className="cuqui-inset"
                   style={{ ...inputStyle, fontFamily: 'var(--font-sans)', fontSize: '11px' }}
                 />
@@ -398,7 +370,7 @@ export function StartPage({
 
       </div>
       <div className="start-tools">
-        <button onClick={() => setEditing(!editing)} aria-expanded={editing}>
+        <button onClick={() => { setMoving(undefined); setEditing(!editing); }} aria-expanded={editing}>
           {editing ? <X size={16} /> : <SlidersHorizontal size={16} />}
           {editing ? 'Done' : 'Customize'}
         </button>

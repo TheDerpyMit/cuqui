@@ -1,0 +1,73 @@
+import { useEffect, useState } from 'react';
+import type { CuquiGeckoBridge } from '../bridge/gecko';
+
+function Gauge({ title, value, limit, max, unit }: {
+  title: string; value: number; limit: number; max: number; unit: string;
+}) {
+  const scale = Math.max(max, limit, value);
+  const angle = (n: number) => 180 * n / scale - 90;
+  return <div className="resource-gauge">
+    <strong>{title}</strong>
+    <svg viewBox="0 0 180 95" aria-hidden="true">
+      <path d="M14 87 A76 76 0 0 1 166 87" stroke="var(--border-glass)" />
+      <path d="M14 87 A76 76 0 0 1 166 87" pathLength="100" strokeDasharray="100"
+        style={{ strokeDashoffset: 100 - value / scale * 100 }}
+        stroke={limit && value > limit ? '#db755c' : 'var(--accent-primary)'} />
+      {limit > 0 && <line x1="90" y1="4" x2="90" y2="20" stroke="currentColor"
+        style={{ transform: `rotate(${angle(limit)}deg)` }} />}
+      <line x1="90" y1="87" x2="90" y2="32" stroke="currentColor"
+        style={{ transform: `rotate(${angle(value)}deg)` }} />
+      <circle cx="90" cy="87" r="5" fill="currentColor" />
+    </svg>
+    <b>{value} {unit}</b>
+    <small>{limit ? `${title === 'RAM' ? 'Target' : 'Limit'} ${limit} ${unit}` : 'Unlimited'}</small>
+  </div>;
+}
+
+export function ResourcePanel({ windows }: { windows?: boolean }) {
+  const [usage, setUsage] = useState<Awaited<ReturnType<CuquiGeckoBridge['resources']>>>();
+  const [error, setError] = useState(false);
+  const bridge = window.cuquiGecko;
+  useEffect(() => {
+    if (!bridge?.resources) return;
+    let active = true;
+    const refresh = async () => {
+      if (document.hidden) return;
+      try {
+        const next = await bridge.resources();
+        if (active) { setUsage(next); setError(false); }
+      } catch { if (active) setError(true); }
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 1500);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [bridge]);
+  if (!bridge?.resources) return null;
+  if (!usage) return <small>{error ? 'Usage unavailable' : 'Measuring browser usage…'}</small>;
+  async function apply(patch: { cpuLimit?: number; ramLimit?: number }) {
+    try {
+      const next = await bridge!.resources(patch);
+      setUsage(prev => prev && { ...prev, ...next });
+    } catch { setError(true); }
+  }
+  return <>
+    <div className="resource-grid">
+      <Gauge title="RAM" value={usage.ram} limit={usage.ramLimit} max={4096} unit="MB" />
+      <Gauge title="CPU" value={usage.cpu} limit={usage.cpuLimit} max={100} unit="%" />
+    </div>
+    <label><span>RAM target<small>Above this target, Cuqui sleeps idle background tabs.</small></span>
+      <select value={usage.ramLimit} onChange={e => void apply({ ramLimit: Number(e.target.value) })}>
+        <option value={0}>Unlimited</option>
+        {[512, 1024, 1536, 2048, 3072, 4096, 6144, 8192, 16384].map(n =>
+          <option key={n} value={n}>{n} MB</option>)}
+      </select>
+    </label>
+    {windows && <label>CPU limit
+      <select value={usage.cpuLimit} onChange={e => void apply({ cpuLimit: Number(e.target.value) })}>
+        <option value={0}>Unlimited</option>
+        {[10, 20, 25, 30, 40, 50, 60, 75, 90].map(n => <option key={n} value={n}>{n}%</option>)}
+      </select>
+    </label>}
+    {(error || usage.cpuStatus) && <small role="status">{usage.cpuStatus || 'Usage unavailable'}</small>}
+  </>;
+}

@@ -298,6 +298,12 @@ export function App() {
             {geckoPage === 'theme' && (
               <ThemeStudio
                 showSpaces={geckoState.showSpaces}
+                frameless={geckoState.frameless}
+                autoHide={geckoState.autoHide}
+                spaces={spaces}
+                onChangeSpaces={handleChangeSpaces}
+                activeSpace={geckoState.activeSpace}
+                onSelectSpace={handleSelectSpace}
                 backdrop={geckoState.backdrop}
                 windowTransparency={geckoState.windowTransparency}
                 windows={geckoState.windows}
@@ -330,6 +336,7 @@ export function App() {
 
             {geckoPage === 'start' && (
               <StartPage
+                startOptions={geckoState.startOptions}
                 activeSpace={geckoState.activeSpace}
                 spaces={spaces}
                 shortcuts={shortcuts}

@@ -173,3 +173,55 @@
 .start-links[data-compact=true] span:first-child { width: 36px; line-height: 36px; font-size: 16px; }
 .start-links button:active { cursor: grabbing; }
 .start-content .cuqui-card input:focus-visible { outline: 2px solid var(--accent-primary); }
+
+.resource-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.resource-gauge, .widget-slot {
+  background: var(--glass-elevated);
+  border: 1px solid var(--border-glass);
+  border-radius: 18px;
+  padding: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.resource-gauge svg { display: block; width: min(100%, 180px); margin: 16px auto 8px; }
+.resource-gauge path { fill: none; stroke-width: 9; stroke-linecap: round; }
+.resource-gauge line { transform-origin: 90px 87px; stroke-width: 3; stroke-linecap: round; }
+.resource-gauge b { font-size: clamp(16px, 3vw, 23px); }
+.widget-grid {
+  position: fixed;
+  inset: 30px 20px 85px;
+  pointer-events: none;
+  display: grid;
+  grid-template-columns: 1fr 640px 1fr;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 14px;
+}
+.widget-slot {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--bg-canvas-mid) 88%, transparent);
+}
+.widget-slot strong { font-size: 22px; letter-spacing: -0.6px; }
+.widget-slot:not(.occupied) { border: 1px dashed var(--accent-primary); }
+.widget-slot:not(.occupied) button { width: 100%; min-height: 44px; }
+.widget-tray { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+.widget-tray button, .shortcut-edit { padding: 8px; background: var(--glass-elevated); border-radius: 10px; }
+.widget-tray button { cursor: grab; padding-inline: 14px; }
+.widget-tray button[aria-pressed=true], .widget-slot:not(.occupied):hover { background: var(--glass-active); }
+.start-content .customize-card { background: var(--bg-canvas-mid); box-shadow: 0 16px 48px #0002; }
+@media (max-width: 1060px), (max-height: 560px) {
+  .widget-grid { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; margin-bottom: 14px; }
+  .widget-slot { grid-area: auto !important; padding: 10px; }
+  .widget-slot strong { font-size: 16px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .resource-gauge line, .resource-gauge path { transition: transform 550ms ease-out, stroke-dashoffset 550ms ease-out; }
+  .widget-slot, .customize-card, .shortcut-edit, .start-links button { animation: arrive 180ms ease-out backwards; }
+  .widget-tray button, .start-links button { transition: transform 130ms ease-out, background 130ms; }
+  .widget-tray button:hover, .start-links button:hover { transform: translateY(-3px); }
+}

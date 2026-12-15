@@ -716,6 +716,33 @@ findbar {
 }
 
 /* Keep the logo at the window edge, before the title bar's drag spacer. */
+:root[cuqui-frameless]:not([inFullscreen]) #tabbrowser-tabbox {
+  padding: 0 !important;
+  margin: 0 !important;
+}
+:root[cuqui-frameless]:not([inFullscreen]) #tabbrowser-tabpanels .browserContainer,
+:root[cuqui-frameless]:not([inFullscreen]) #tabbrowser-tabpanels .browserStack {
+  clip-path: none !important;
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+:root[cuqui-auto-hide]:not([inFullscreen], [inDOMFullscreen], [customizing]) #navigator-toolbox {
+  position: fixed !important;
+  inset: 0 0 auto !important;
+  z-index: 50;
+  transition: transform 170ms ease-out;
+}
+:root[cuqui-auto-hide]:not([inFullscreen], [inDOMFullscreen], [customizing]) #navigator-toolbox:not(:hover, :focus-within, :has([open="true"], #urlbar[open])) {
+  transform: translateY(calc(-100% + 5px));
+}
+#main-window[cuqui-auto-hide]:not([inFullscreen], [inDOMFullscreen]) > body #navigator-toolbox {
+  background: var(--cuqui-canvas) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  #main-window[cuqui-auto-hide] #navigator-toolbox { transition: none !important; }
+}
+
 #cuqui-tabbar-logo {
   width: 40px;
   height: 40px;

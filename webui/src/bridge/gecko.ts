@@ -23,6 +23,9 @@ export interface CuquiGeckoState {
   shader: ShaderMood;
   layout: ChromeLayout;
   showSpaces: boolean;
+  frameless: boolean;
+  autoHide: boolean;
+  startOptions: string;
   backdrop: 'solid' | 'frost' | 'clear';
   windowTransparency: number;
   windows: boolean;
@@ -43,6 +46,8 @@ export interface AppearancePatch {
   shader?: ShaderMood;
   layout?: ChromeLayout;
   showSpaces?: boolean;
+  frameless?: boolean;
+  autoHide?: boolean;
   backdrop?: CuquiGeckoState['backdrop'];
   windowTransparency?: number;
   shaderPaused?: boolean;
@@ -50,6 +55,9 @@ export interface AppearancePatch {
 }
 
 export interface CuquiGeckoBridge {
+  resources: (patch?: { cpuLimit?: number; ramLimit?: number }) => Promise<{
+    cpu: number; ram: number; cpuLimit: number; ramLimit: number; cpuStatus: string;
+  }>;
   getState: () => CuquiGeckoState;
   setAppearance: (patch: AppearancePatch) => void;
   setDefaultBrowser: () => void;
@@ -84,6 +92,9 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   shader: 'calm-mesh',
   layout: 'compact-top-bar',
   showSpaces: true,
+  frameless: false,
+  autoHide: false,
+  startOptions: '{}',
   backdrop: 'solid',
   windowTransparency: 0,
   windows: false,
