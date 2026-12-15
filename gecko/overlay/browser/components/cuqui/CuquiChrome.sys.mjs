@@ -1310,6 +1310,9 @@ async function runSmokeTest(win) {
       );
     });
     const webuiDoc = webuiTab.linkedBrowser?.contentDocument;
+    if (webuiOk && win.gURLBar.value !== "") {
+      throw new Error("Cuqui home should have an empty address bar");
+    }
     report.webuiLoaded = Boolean(webuiOk);
     report.webuiHasBridge = Boolean(
       webuiTab.linkedBrowser?.contentWindow?.cuquiGecko
@@ -1334,6 +1337,9 @@ async function runSmokeTest(win) {
         return uri.startsWith(testUrl) && !tab.hasAttribute("busy");
       });
       await waitFrames(win, 700);
+      if (httpOk && !win.gURLBar.value) {
+        throw new Error("Address bar should show the URL of a regular webpage");
+      }
       report.testPageLoaded = Boolean(httpOk);
     }
 
@@ -1348,6 +1354,10 @@ async function runSmokeTest(win) {
         doc?.getElementById("root")?.getAttribute("data-cuqui-ready") === "true"
       );
     });
+
+    if (themeTab.linkedBrowser.currentURI?.spec !== pageUrl("theme") || win.gURLBar.value !== "") {
+      throw new Error("Cuqui settings should have an empty address bar");
+    }
 
     const createdGroup = CuquiSpaces.createTabGroup(win, "Design", "orange");
     report.tabGroupCreated = Boolean(createdGroup && createdGroup.tabs?.length >= 1);

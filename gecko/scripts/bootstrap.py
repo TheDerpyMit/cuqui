@@ -284,6 +284,24 @@ def wire_upstream_hooks(src_dir: Path) -> None:
             raise RuntimeError(f"New tab route missing in {utility}")
         utility.write_text(source.replace(anchor, route + anchor), encoding="utf-8")
 
+    # Use Gecko's initial-page URL bar behavior for the two trusted Cuqui pages.
+    # Keep the query in the comparison because several pages share index.html.
+    browser = src_dir / "browser/base/content/browser.js"
+    source = browser.read_text(encoding="utf-8")
+    anchor = "  let nonQuery = url.prePath + url.filePath;"
+    blank_cuqui_pages = """  if (
+    url.spec === "chrome://cuqui/content/webui/index.html?page=start" ||
+    url.spec === "chrome://cuqui/content/webui/index.html?page=theme"
+  ) {
+    return true;
+  }
+
+"""
+    if blank_cuqui_pages not in source:
+        if source.count(anchor) != 1:
+            raise RuntimeError(f"Initial-page URL check missing in {browser}")
+        browser.write_text(source.replace(anchor, blank_cuqui_pages + anchor), encoding="utf-8")
+
     # Pick a single Cuqui startup page before Gecko creates any tabs.
     handler = src_dir / "browser/components/BrowserContentHandler.sys.mjs"
     source = handler.read_text(encoding="utf-8")
