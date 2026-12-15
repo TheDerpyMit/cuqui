@@ -292,3 +292,14 @@
 @keyframes frame-out { 35%, 75% { inset: 42px 0 0; border-radius: 0; border-color: transparent; } }
 @keyframes tab-drag { 0%, 10%, 100% { transform: none; opacity: 1; } 38% { transform: translate(90px, 75px); opacity: 1; } 45%, 92% { transform: translate(90px, 75px); opacity: 0; } }
 @keyframes split-grow { 0%, 12%, 100% { width: 16%; opacity: .2; } 40%, 55% { width: 49%; opacity: 1; } 75%, 88% { width: 34%; opacity: 1; } }
+
+.build-versions {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 16px;
+  margin: 4px 0 16px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.build-versions dt { opacity: .75; }
+.build-versions dd { margin: 0; text-align: end; }

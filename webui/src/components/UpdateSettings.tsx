@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import type { CuquiUpdateResult } from '../bridge/gecko';
 
-export function UpdateSettings() {
+export function UpdateSettings({ windows }: { windows: boolean }) {
+  const info = window.cuquiGecko?.buildInfo?.();
+  const month = info?.date && new Date(info.date).toLocaleDateString(undefined, {
+    month: 'long', year: 'numeric', timeZone: 'UTC',
+  });
   const [result, setResult] = useState<CuquiUpdateResult>();
   const [working, setWorking] = useState(false);
   const ready = result?.status === 'ready';
@@ -32,9 +36,16 @@ export function UpdateSettings() {
 
   return <>
     <h2>Updates</h2>
+    {info && <dl className="build-versions">
+      <dt>Cuqui</dt><dd>{info.cuqui}</dd>
+      <dt>Gecko</dt><dd>{info.gecko}</dd>
+      <dt>Security fixes</dt><dd>{month && info.patch ? `${month} · Firefox ${info.patch}` : 'Unverified'}</dd>
+    </dl>}
+    {windows && <>
     <button type="button" disabled={working || result?.status === 'unsupported'} onClick={() => void update()}>
       {ready ? 'Restart and update' : 'Check for updates'}
     </button>
     <small role="status">{message}</small>
+    </>}
   </>;
 }

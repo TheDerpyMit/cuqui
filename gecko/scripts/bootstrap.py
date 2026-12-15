@@ -1,8 +1,11 @@
-"""Fetch pinned Firefox/Gecko 162.0 source and apply Cuqui's Rust FFI, WebUI, branding, and chrome overlay."""
+"""Fetch the selected Firefox/Gecko revision source and apply Cuqui's Rust FFI, WebUI, branding, and chrome overlay."""
 
 from __future__ import annotations
 
 import argparse
+import json
+import os
+import tomllib
 import base64
 import platform
 import shutil
@@ -370,12 +373,28 @@ def bootstrap(skip_fetch: bool = False, skip_webui: bool = False) -> Path:
         skip_fetch=skip_fetch,
     )
 
+    actual = (src_dir / "browser/config/version.txt").read_text().strip()
+    if actual != version_info["FIREFOX_VERSION"]:
+        raise RuntimeError(f"Firefox checkout version mismatch: {actual}")
+
     overlay_comp = gecko_dir / "overlay" / "browser" / "components" / "cuqui"
     build_rust_ffi(repo_root, overlay_comp / "native")
     build_and_stage_webui(repo_root, overlay_comp / "webui", skip_webui=skip_webui)
     apply_branding_overlay(repo_root, src_dir)
     apply_browser_labels(src_dir)
     apply_cuqui_component_overlay(repo_root, src_dir)
+    workspace = tomllib.loads((repo_root / "Cargo.toml").read_text(encoding="utf-8"))
+    version = workspace["workspace"]["package"]["version"]
+    if os.getenv("GITHUB_RUN_NUMBER"):
+        version += f" (build {os.environ['GITHUB_RUN_NUMBER']}.{os.getenv('GITHUB_RUN_ATTEMPT', '1')})"
+    metadata = dict(cuqui=version, patch=version_info.get("SECURITY_VERSION", ""),
+                    date=version_info.get("SECURITY_DATE", ""))
+    chrome = src_dir / "browser/components/cuqui/CuquiChrome.sys.mjs"
+    marker = "/* CUQUI_BUILD */ {}"
+    source = chrome.read_text(encoding="utf-8")
+    if source.count(marker) != 1:
+        raise RuntimeError("Missing Cuqui build metadata marker")
+    chrome.write_text(source.replace(marker, json.dumps(metadata)), encoding="utf-8")
     apply_illustration_overrides(src_dir)
     wire_upstream_hooks(src_dir)
     return src_dir

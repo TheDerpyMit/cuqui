@@ -50,6 +50,12 @@ def main() -> int:
         "mozconfig.artifact" if args.mode == "artifact" else "mozconfig.release"
     )
     env = os.environ.copy()
+    if args.mode == "artifact":
+        # Never let mach walk back to an older push for precompiled binaries.
+        env["MOZ_ARTIFACT_REVISION"] = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=src_dir, text=True).strip()
+        for key in ("MOZ_ARTIFACT_FILE", "MOZ_ARTIFACT_URL"):
+            env.pop(key, None)
     env["MOZCONFIG"] = str(mozconfig)
     env["MACH_NO_TELEMETRY"] = "1"
     env.setdefault("MOZ_NOSPAM", "1")

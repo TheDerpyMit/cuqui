@@ -449,6 +449,11 @@ function attachWebUIBridge(doc) {
       broadcastState();
     },
 
+    buildInfo() {
+      const build = /* CUQUI_BUILD */ {};
+      return Cu.cloneInto({ ...build, gecko: Services.appinfo.platformVersion }, contentWin);
+    },
+
     async prepareUpdate() {
       return Cu.cloneInto(await CuquiUpdates.prepare(), contentWin);
     },

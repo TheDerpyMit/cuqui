@@ -167,7 +167,7 @@ export function ThemeStudio({
           <small role="status">{sleepFeedback}</small>
         </>}
         <KeyboardSoundSettings />
-        {windows && <UpdateSettings />}
+        <UpdateSettings windows={!!windows} />
         <h2>Browser</h2>
         {onNavigate && <>
           <button onClick={() => onNavigate('about:preferences')}>General settings <ArrowUpRight size={16} /></button>

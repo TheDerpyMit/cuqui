@@ -61,6 +61,7 @@ export interface CuquiGeckoBridge {
   getState: () => CuquiGeckoState;
   setAppearance: (patch: AppearancePatch) => void;
   setDefaultBrowser: () => void;
+  buildInfo: () => { cuqui: string; gecko: string; patch: string; date: string };
   prepareUpdate: () => Promise<CuquiUpdateResult>;
   installUpdate: () => Promise<CuquiUpdateResult>;
   getKeyboardSounds: () => CuquiKeyboardSettings;
