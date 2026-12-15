@@ -18,6 +18,7 @@ export interface CuquiKeyboardSettings {
 export type KeyboardSoundsPatch = Partial<Omit<CuquiKeyboardSettings, 'packs'>>;
 
 export interface CuquiGeckoState {
+  nativePalette?: { scheme: string; canvas: string; middle: string; ink: string; accent: string; field: string } | null;
   theme: ThemeId;
   customThemes: CustomTheme[];
   customThemeId: string;

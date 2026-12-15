@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowUpRight, Check } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import type { AppearancePatch } from '../bridge/gecko';
 import { UpdateSettings } from './UpdateSettings';
 import { KeyboardSoundSettings } from './KeyboardSoundSettings';
@@ -9,24 +9,22 @@ import {
   GlassDensity,
   SHADER_MOODS,
   ShaderMood,
-  THEMES,
   ThemeId,
 } from '../data/themes';
 
 import { SpaceSettings, type SpaceProps } from './SpaceSettings';
 import { ResourcePanel } from './ResourcePanel';
-import { CustomThemeSettings } from './CustomThemeSettings';
 import type { CustomTheme } from '../data/themes';
 
 interface ThemeStudioProps extends SpaceProps {
   frameless?: boolean;
   autoHide?: boolean;
-  themeId: ThemeId;
+  themeId?: ThemeId;
+  onSelectTheme?: (id: ThemeId) => void;
   glass: GlassDensity;
   shader: ShaderMood;
   layout: ChromeLayout;
   shaderPaused: boolean;
-  onSelectTheme: (id: ThemeId) => void;
   onSelectGlass: (g: GlassDensity) => void;
   onSelectShader: (s: ShaderMood) => void;
   onSelectLayout: (l: ChromeLayout) => void;
@@ -59,12 +57,10 @@ const SLEEP_OPTIONS: { label: string; ms: number }[] = [
 ];
 
 export function ThemeStudio({
-  themeId,
   glass,
   shader,
   layout,
   shaderPaused,
-  onSelectTheme,
   onSelectGlass,
   onSelectShader,
   onSelectLayout,
@@ -72,7 +68,6 @@ export function ThemeStudio({
   onReplayOnboarding,
   spaces, activeSpace, onSelectSpace, onChangeSpaces, frameless, autoHide,
   showSpaces, backdrop, windowTransparency = 84, frostClarity = false, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
-  customThemes = [], customThemeId = "",
   nativeRustLoaded = false,
   rustVersion = 'cuqui-core 0.1.0',
   idleSleepMs = 300_000,
@@ -93,21 +88,9 @@ export function ThemeStudio({
       <div className="preferences-body">
         <h1>Cuqui settings</h1>
         <h2>Appearance</h2>
-        <div className="theme-options">
-          {THEMES.map(theme => (
-            <button key={theme.id} aria-pressed={theme.id === themeId && !customThemeId}
-              onClick={() => onSelectTheme(theme.id)}>
-              <span className="theme-preview" style={{ background: theme.previewBg }}>
-                <span style={{ background: theme.previewSidebar }} />
-                <span style={{ background: theme.previewViewport }} />
-                {theme.id === themeId && !customThemeId && <Check size={16} style={{ color: theme.previewInk }} />}
-              </span>
-              {theme.shortName}
-            </button>
-          ))}
-        </div>
-        {onAppearance && <CustomThemeSettings themes={customThemes} selected={customThemeId}
-          base={themeId} onAppearance={onAppearance} />}
+        {onNavigate && <button onClick={() => onNavigate('about:addons')}>
+          Manage Firefox themes <ArrowUpRight size={16} />
+        </button>}
         <label>Tab layout
           <select value={layout} onChange={e => onSelectLayout(e.target.value as ChromeLayout)}>
             <option value="compact-top-bar">Top bar</option>

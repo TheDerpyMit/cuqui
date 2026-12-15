@@ -41,7 +41,7 @@
   --cuqui-focus-ring: 0 0 0 2.5px rgba(218, 154, 99, 0.38);
 }
 
-:root {
+:root:not([cuqui-native-theme]) {
   /* Dynamic Firefox System Token Overrides (follow active Cuqui theme) */
   --lwt-accent-color: var(--cuqui-canvas);
   --lwt-text-color: var(--cuqui-ink);
@@ -53,8 +53,8 @@
   --toolbar-color: var(--cuqui-ink);
   --toolbar-field-background-color: var(--cuqui-inset-bg);
   --toolbar-field-color: var(--cuqui-ink);
-  --toolbar-field-focus-background-color: var(--cuqui-elevated-bg);
-  --toolbar-field-focus-color: var(--cuqui-ink);
+  --toolbar-field-background-color-focus: var(--cuqui-elevated-bg);
+  --toolbar-field-color-focus: var(--cuqui-ink);
   --toolbar-field-border-color: var(--cuqui-border);
   --toolbarbutton-icon-fill: var(--cuqui-ink-secondary);
   --toolbarbutton-icon-fill-attention: var(--cuqui-accent);
@@ -908,3 +908,37 @@ findbar {
   border: none !important;
   border-radius: 0 !important;
 }
+
+/* Keep Cuqui geometry while using the selected Firefox theme's colors. */
+:root[cuqui-native-theme] {
+  --cuqui-canvas: var(--lwt-accent-color, Canvas);
+  --cuqui-canvas-mid: var(--toolbar-bgcolor, var(--cuqui-canvas));
+  --cuqui-canvas-glow: var(--cuqui-canvas-mid);
+  --cuqui-ink: var(--lwt-text-color, CanvasText);
+  --cuqui-ink-secondary: color-mix(in srgb, var(--cuqui-ink) 80%, transparent);
+  --cuqui-ink-muted: color-mix(in srgb, var(--cuqui-ink) 60%, transparent);
+  --cuqui-inset-bg: var(--toolbar-field-background-color, var(--cuqui-canvas));
+  --cuqui-toolbox-bg: var(--cuqui-canvas-mid);
+  --cuqui-toolbar-bg: var(--cuqui-canvas-mid);
+  --cuqui-card-bg: var(--cuqui-inset-bg);
+  --cuqui-elevated-bg: var(--cuqui-canvas-mid);
+  --cuqui-hover-bg: color-mix(in srgb, var(--cuqui-ink) 12%, var(--cuqui-canvas));
+  --cuqui-border: color-mix(in srgb, var(--cuqui-ink) 20%, transparent);
+  --cuqui-border-subtle: color-mix(in srgb, var(--cuqui-ink) 10%, transparent);
+  --cuqui-accent: var(--cuqui-ink);
+  --cuqui-accent-soft: color-mix(in srgb, var(--cuqui-ink) 15%, transparent);
+}
+:root[cuqui-native-theme][data-cuqui-native-scheme="dark"] { color-scheme: dark; }
+:root[cuqui-native-theme][data-cuqui-native-scheme="light"] { color-scheme: light; }
+:root[cuqui-native-theme] #urlbar-background,
+:root[cuqui-native-theme] #searchbar {
+  background-color: var(--cuqui-inset-bg) !important;
+}
+:root[cuqui-native-theme] #urlbar-background {
+  --urlbar-background-color: var(--cuqui-inset-bg);
+  --urlbar-background-color-focus: var(--cuqui-inset-bg);
+}
+:root[cuqui-native-theme] #urlbar[focused] #urlbar-background {
+  background-color: var(--cuqui-inset-bg) !important;
+}
+:root[cuqui-native-theme] #urlbar-input { color: var(--cuqui-ink) !important; }

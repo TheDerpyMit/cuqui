@@ -154,10 +154,35 @@ function getShortcuts() {
   }
 }
 
+function nativePalette(win) {
+  if (!win?.document.documentElement.hasAttribute("cuqui-native-theme")) return null;
+  const root = win.document.documentElement;
+  const style = win.getComputedStyle(root);
+  const canvas = win.document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext("2d");
+  function color(name) {
+    context.clearRect(0, 0, 1, 1);
+    context.fillStyle = style.getPropertyValue("--cuqui-" + name).trim();
+    context.fillRect(0, 0, 1, 1);
+    const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+    return "#" + [r, g, b].map(n => n.toString(16).padStart(2, "0")).join("");
+  }
+  return {
+    scheme: root.dataset.cuquiNativeScheme,
+    canvas: color("canvas"),
+    middle: color("canvas-mid"),
+    ink: color("ink"),
+    accent: color("accent"),
+    field: color("inset-bg"),
+  };
+}
+
 function buildStateSnapshot(win) {
   const appearance = getAppearanceFromPrefs();
   return {
     ...appearance,
+    nativePalette: nativePalette(win),
     spaces: CuquiSpaces.getSpaces(),
     shortcuts: getShortcuts(),
     activeSpace: win ? CuquiSpaces.getActiveSpace(win) : "personal",
@@ -287,42 +312,6 @@ function applyWindowBackdrop(win, { backdrop, windowTransparency, frostClarity, 
   root.toggleAttribute("cuqui-dwm", CuquiNative.applyBackdrop(win, mode));
 }
 
-const CUQUI_NATIVE_THEME_ID = "cuqui-appearance";
-let lastNativeTheme;
-
-function syncNativeTheme(win, theme, scheme, custom) {
-  const root = win.document.documentElement;
-  const signature = JSON.stringify([theme, custom?.accent]);
-  if (signature === lastNativeTheme &&
-      (root.getAttribute("theme-effective-id") === CUQUI_NATIVE_THEME_ID ||
-       win.matchMedia("(forced-colors: active)").matches)) {
-    return;
-  }
-
-  // Share the Cuqui palette through Gecko's theme consumer so native panels and
-  // color-scheme-aware pages receive the same appearance as browser chrome.
-  const style = win.getComputedStyle(root);
-  const color = name => style.getPropertyValue("--cuqui-" + name).trim();
-  const data = {
-    theme: {
-      id: CUQUI_NATIVE_THEME_ID,
-      color_scheme: scheme,
-      content_color_scheme: scheme,
-      popup: color("elevated-bg"),
-      popup_text: color("ink"),
-      popup_border: custom
-        ? `color-mix(in srgb, ${custom.accent} 35%, ${color("border")})`
-        : color("border"),
-      popup_highlight: color("hover-bg"),
-      popup_highlight_text: color("ink"),
-      ntp_background: color("canvas"),
-      ntp_text: color("ink"),
-    },
-  };
-  Services.obs.notifyObservers(data, "lightweight-theme-styling-update");
-  lastNativeTheme = signature;
-}
-
 function applyAppearanceToWindow(win) {
   if (!win || win.closed) return;
   const doc = win.document;
@@ -338,7 +327,7 @@ function applyAppearanceToWindow(win) {
   root.toggleAttribute("cuqui-frameless", Services.prefs.getBoolPref("cuqui.frameless", false));
   root.toggleAttribute("cuqui-auto-hide", Services.prefs.getBoolPref("cuqui.autoHide", false));
   const custom = appearance.customThemes.find(item => item.id === appearance.customThemeId);
-  if (custom) root.style.setProperty("--cuqui-accent", custom.accent, "important");
+  if (custom && Services.prefs.getStringPref("extensions.activeThemeID", "default-theme@mozilla.org") === "default-theme@mozilla.org") root.style.setProperty("--cuqui-accent", custom.accent, "important");
   else root.style.removeProperty("--cuqui-accent");
   root.dataset.cuquiTheme = theme;
   root.dataset.cuquiGlass = glass;
@@ -346,14 +335,18 @@ function applyAppearanceToWindow(win) {
   root.dataset.cuquiPolarity = isLight ? "light" : "dark";
   root.dataset.cuquiSpace = CuquiSpaces.getActiveSpace(win);
 
-  try {
-    // Harmonize light-dark() system surfaces (menus, popups, scrollbars) with active Cuqui theme.
-    Services.prefs.setIntPref("ui.systemUsesDarkTheme", isLight ? 0 : 1);
-  } catch {
-    // Ignore if pref is locked in test harness.
+  // Preserve Firefox's active theme and use its scheme for Cuqui surfaces.
+  const nativeTheme = Services.prefs.getStringPref("extensions.activeThemeID", "default-theme@mozilla.org");
+  const useNative = nativeTheme !== "default-theme@mozilla.org";
+  root.toggleAttribute("cuqui-native-theme", useNative);
+  if (useNative) {
+    const scheme = Services.prefs.getIntPref("browser.theme.toolbar-theme", 2);
+    root.dataset.cuquiNativeScheme = scheme === 0 ? "dark" : scheme === 1 ? "light" :
+      win.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  } else {
+    delete root.dataset.cuquiNativeScheme;
   }
 
-  syncNativeTheme(win, theme, isLight ? "light" : "dark", custom);
   syncSpaceBarPlacement(win, layout);
   syncToolbarButtons(win);
 }
@@ -1499,6 +1492,12 @@ export const CuquiChrome = {
     );
     injectToolbarControls(win);
     applyLayoutToWindow(win, layout);
+    const syncTheme = () => {
+      applyAppearanceToWindow(win);
+      broadcastState(win);
+    };
+    win.addEventListener("windowlwthemeupdate", syncTheme);
+    win.__cuquiRemoveThemeSync = () => win.removeEventListener("windowlwthemeupdate", syncTheme);
     attachShortcuts(win);
     syncSetup(win);
     win.__cuquiRemoveBangs = attachBangs(win);
@@ -1557,6 +1556,7 @@ export const CuquiChrome = {
     CuquiResources.uninit(win);
     CuquiBrowserEffects.uninit(win);
     CuquiKeyboard.uninit(win);
+    win.__cuquiRemoveThemeSync?.();
     win.__cuquiRemoveSnap?.();
     const timerId = windowTimers.get(win);
     if (timerId) {

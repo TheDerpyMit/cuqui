@@ -122,6 +122,27 @@ export function App() {
   }, [customTheme]);
 
   useEffect(() => {
+    const root = document.documentElement;
+    const palette = geckoState.nativePalette;
+    if (!palette) return;
+    const values = {
+      '--bg-canvas': palette.canvas,
+      '--bg-canvas-mid': palette.middle,
+      '--bg-canvas-glow': palette.middle,
+      '--accent-primary': palette.accent,
+      '--accent-soft': `color-mix(in srgb, ${palette.accent} 18%, transparent)`,
+      '--setup-ink': palette.ink,
+      '--bg-surface': palette.field,
+    };
+    for (const [key, value] of Object.entries(values)) root.style.setProperty(key, value);
+    root.style.colorScheme = palette.scheme;
+    return () => {
+      for (const key of Object.keys(values)) root.style.removeProperty(key);
+      root.style.removeProperty('color-scheme');
+    };
+  }, [geckoState.nativePalette]);
+
+  useEffect(() => {
     document.documentElement.setAttribute('data-theme', themeId);
     document.documentElement.setAttribute('data-glass', glass);
   }, [themeId, glass]);
@@ -277,7 +298,9 @@ export function App() {
           }}
         >
           {(geckoPage === 'start' || geckoPage === 'welcome') &&
-            <ShaderBackdrop themeId={themeId} mood={shader} paused={shaderPaused} colors={customTheme?.colors} />}
+            <ShaderBackdrop themeId={themeId} mood={shader} paused={shaderPaused} colors={geckoState.nativePalette
+              ? [geckoState.nativePalette.canvas, geckoState.nativePalette.middle, geckoState.nativePalette.field, geckoState.nativePalette.accent]
+              : customTheme?.colors} />}
 
           <main
             style={{
@@ -324,16 +347,12 @@ export function App() {
                 frostClarity={geckoState.frostClarity}
                 frostColor={geckoState.frostColor}
                 frostTint={geckoState.frostTint}
-                customThemes={geckoState.customThemes}
-                customThemeId={geckoState.customThemeId}
                 windows={geckoState.windows}
                 onAppearance={pushAppearance}
-                themeId={themeId}
                 glass={glass}
                 shader={shader}
                 layout={layout}
                 shaderPaused={shaderPaused}
-                onSelectTheme={handleSelectTheme}
                 onSelectGlass={handleSelectGlass}
                 onSelectShader={handleSelectShader}
                 onSelectLayout={handleSelectLayout}
