@@ -49,13 +49,12 @@ export function SpaceSettings({ spaces = [], activeSpace, onSelectSpace, onChang
 
   const addSpace = () => {
     if (spaces.length >= MAX_SPACES) return;
-    const base = 'New space';
     const used = new Set(spaces.map((space) => space.id));
     let n = 1;
-    let label = base;
-    while (used.has(slugifySpace(label))) {
+    let label = String(n);
+    while (used.has(slugifySpace(label)) || spaces.some(space => space.label === label)) {
       n += 1;
-      label = `${base} ${n}`;
+      label = String(n);
     }
     onChangeSpaces([...spaces, { id: slugifySpace(label), label }]);
   };

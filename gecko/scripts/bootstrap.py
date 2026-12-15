@@ -326,29 +326,6 @@ def wire_upstream_hooks(src_dir: Path) -> None:
         )
         browser_action.write_text(source.replace(anchor, unpinned_default), encoding="utf-8")
 
-    # Connect the snap overlay to Gecko's native tab drag lifecycle.
-    drag_drop = src_dir / "browser/components/tabbrowser/content/drag-and-drop.mjs"
-    source = drag_drop.read_text(encoding="utf-8")
-    hooks = {
-        "    // Set the cursor to an arrow during tab drags.": """    if (event.isTrusted && dataTransferOrderedTabs.length === 1 && isTab(tab)) {
-      window.__cuquiShowSnapTargets?.(tab);
-    }
-
-""",
-        "    // Disable detach within the browser toolbox": """    if (event.isTrusted && window.__cuquiFinishSnapDrag?.(event, draggedTab)) {
-      delete draggedTab._dragData;
-      return;
-    }
-
-""",
-    }
-    for anchor, hook in hooks.items():
-        if hook not in source:
-            if source.count(anchor) != 1:
-                raise RuntimeError(f"Tab drag hook missing in {drag_drop}: {anchor}")
-            source = source.replace(anchor, hook + anchor)
-    drag_drop.write_text(source, encoding="utf-8")
-
     # Pick a single Cuqui startup page before Gecko creates any tabs.
     handler = src_dir / "browser/components/BrowserContentHandler.sys.mjs"
     source = handler.read_text(encoding="utf-8")

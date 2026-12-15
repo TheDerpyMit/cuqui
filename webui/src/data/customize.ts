@@ -14,9 +14,9 @@ export const MAX_SPACES = 6;
 export const MAX_SHORTCUTS = 16;
 
 export const DEFAULT_SPACES: CuquiSpace[] = [
-  { id: 'personal', label: 'Personal' },
-  { id: 'studio', label: 'Studio' },
-  { id: 'roam', label: 'Roam' },
+  { id: 'personal', label: '1' },
+  { id: 'studio', label: '2' },
+  { id: 'roam', label: '3' },
 ];
 
 export const SPACES_STORAGE_KEY = 'cuqui.spaces';
@@ -83,7 +83,7 @@ export function normalizeShortcuts(input: unknown): QuickShortcut[] {
 }
 
 export function spaceLabel(spaces: CuquiSpace[], spaceId: string): string {
-  return spaces.find((space) => space.id === spaceId)?.label ?? spaces[0]?.label ?? 'Personal';
+  return spaces.find((space) => space.id === spaceId)?.label ?? spaces[0]?.label ?? '1';
 }
 
 export function readStoredJson<T>(key: string, fallback: T): T {

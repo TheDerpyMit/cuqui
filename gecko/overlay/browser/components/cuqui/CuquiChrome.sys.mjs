@@ -27,9 +27,11 @@ const VALID_THEMES = new Set([
   "violet-night",
   "deep-tide",
   "peach-bloom",
+  "astolfo-blossom",
+  "astolfo-white",
   "blue-mist",
 ]);
-const LIGHT_THEMES = new Set(["morning-cuqui", "meadow-collar", "peach-bloom", "blue-mist"]);
+const LIGHT_THEMES = new Set(["morning-cuqui", "meadow-collar", "peach-bloom", "astolfo-blossom", "astolfo-white", "blue-mist"]);
 const VALID_GLASS = new Set(["soft", "crystal", "mist"]);
 const VALID_SHADERS = new Set(["calm-mesh", "tactile-grain", "fluid-warp", "aurora-drift", "ripple-rings"]);
 const VALID_LAYOUTS = new Set([
@@ -102,6 +104,7 @@ function getAppearanceFromPrefs() {
     glass: VALID_GLASS.has(glass) ? glass : "crystal",
     shader: VALID_SHADERS.has(shader) ? shader : "calm-mesh",
     layout: VALID_LAYOUTS.has(layout) ? layout : "compact-top-bar",
+    smoothScroll: Services.prefs.getBoolPref("general.smoothScroll", true),
     showSpaces: Services.prefs.getBoolPref("cuqui.showSpaces", true),
     frameless: Services.prefs.getBoolPref("cuqui.frameless", false),
     autoHide: Services.prefs.getBoolPref("cuqui.autoHide", false),
@@ -613,7 +616,9 @@ function syncSpaceBarPlacement(win, layout) {
     return;
   }
 
-  if (layout === "vertical-sidebar" && verticalTabs) {
+  const sidebar = verticalTabs?.closest("sidebar-main");
+  if (layout === "vertical-sidebar" && sidebar?.hasAttribute("expanded") &&
+      !doc.getElementById("sidebar-container")?.hidden) {
     if (spaceBar.parentElement !== verticalTabs) {
       verticalTabs.prepend(spaceBar);
     }
@@ -672,10 +677,13 @@ function applyWindowBackdrop(win, { backdrop, windowTransparency, frostClarity, 
   if (backdrop === "frost") root.style.setProperty("--cuqui-window-color", frostColor);
   else root.style.removeProperty("--cuqui-window-color");
   if (root.dataset.cuquiBackdrop === mode) return;
+  if (mode === "frost" && Services.prefs.getIntPref("widget.windows.mica.toplevel-backdrop", 0) === 2) {
+    Services.prefs.setStringPref("cuqui.backdrop", backdrop);
+    Services.prefs.setIntPref("widget.windows.mica.toplevel-backdrop", 0);
+  }
 
   root.dataset.cuquiBackdrop = mode;
-  if (mode === "frost") root.setAttribute("windowsmica", "true");
-  else root.removeAttribute("windowsmica");
+  root.removeAttribute("windowsmica");
   root.toggleAttribute("cuqui-dwm", CuquiNative.applyBackdrop(win, mode));
 }
 
@@ -883,6 +891,9 @@ function attachWebUIBridge(doc) {
         const win = getChromeWin();
         applyLayoutToWindow(win, patch.layout);
       }
+      if (typeof patch.smoothScroll === "boolean") {
+        Services.prefs.setBoolPref("general.smoothScroll", patch.smoothScroll);
+      }
       if (typeof patch.showSpaces === "boolean") {
         Services.prefs.setBoolPref("cuqui.showSpaces", patch.showSpaces);
       }
@@ -891,7 +902,7 @@ function attachWebUIBridge(doc) {
       }
       if (["solid", "frost", "clear"].includes(patch.backdrop) && Services.appinfo.OS === "WINNT") {
         Services.prefs.setStringPref("cuqui.backdrop", patch.backdrop);
-        Services.prefs.setIntPref("widget.windows.mica.toplevel-backdrop", patch.backdrop === "frost" ? 2 : 0);
+        Services.prefs.setIntPref("widget.windows.mica.toplevel-backdrop", 0);
       }
       if (Services.appinfo.OS === "WINNT") {
         if (typeof patch.frostClarity === "boolean") {
@@ -1220,6 +1231,8 @@ function appendSpaceButtons(win, spaceBar) {
     const btn = doc.createXULElement("toolbarbutton");
     btn.className = "cuqui-space-btn";
     btn.dataset.space = space.id;
+    btn.setAttribute("tooltiptext", space.label + " (Ctrl+" + (spaceBar.childElementCount + 1) + ")");
+    btn.setAttribute("crop", "end");
     btn.setAttribute("label", space.label);
     if (space.id === CuquiSpaces.getActiveSpace(win)) {
       btn.setAttribute("checked", "true");
@@ -1273,116 +1286,14 @@ function injectToolbarControls(win) {
   splitBtn.className = "cuqui-icon-btn";
   splitBtn.setAttribute(
     "tooltiptext",
-    "Split view (Ctrl+Alt+S) or drop a tab here"
+    "Split view (Ctrl+Alt+S)"
   );
   splitBtn.addEventListener("command", () => {
     CuquiSpaces.toggleSplitView(win);
     syncToolbarButtons(win);
   });
 
-  const targets = [];
   const deck = doc.getElementById("tabbrowser-tabpanels");
-  let dragged;
-  let partner;
-  function clearTargets() {
-    for (const box of targets) box.remove();
-    targets.length = 0;
-    splitBtn.removeAttribute("drop-target");
-    dragged = partner = null;
-  }
-
-  function splitDrop(event) {
-    if (!event.isTrusted || !dragged || !partner) return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.dataTransfer.dropEffect = "move";
-    const target = event.currentTarget;
-    if (event.type !== "drop") {
-      target.setAttribute(target === splitBtn ? "drop-target" : "active", "true");
-      return;
-    }
-    if (target.dataset.edge === "cancel") clearTargets();
-    else commitSnap(target.dataset.edge || "right");
-  }
-
-  function commitSnap(edge) {
-    const tab = dragged;
-    const base = partner;
-    clearTargets();
-    // Let Gecko finish cleaning up its drag state before moving tabs into a split.
-    win.setTimeout(() => {
-      if (win.closed || ![tab, base].every(eligibleTab)) return;
-      win.gBrowser.selectedTab = base;
-      CuquiSpaces.toggleSplitView(win, tab, edge);
-      syncToolbarButtons(win);
-    }, 0);
-  }
-
-  function eligibleTab(tab) {
-    if (tab?.ownerGlobal !== win || tab.localName !== "tab" || !tab.isConnected ||
-        tab.pinned || tab.closing || tab.hidden || tab.splitview) {
-      return false;
-    }
-    CuquiSpaces.ensureTabTagged(win, tab);
-    return tab.dataset.cuquiSpace === CuquiSpaces.getActiveSpace(win);
-  }
-
-  function startSnapDrag(event) {
-    if (!event.isTrusted || win.__cuquiSetupTab) return;
-    const tab = event.composedPath().find(node => node.classList?.contains("tabbrowser-tab"));
-    if (!tab || (tab.multiselected && win.gBrowser.selectedTabs.length > 1)) return;
-    // Wait until Firefox has populated the native drag data and made its drag image.
-    win.queueMicrotask(() => {
-      if (!event.defaultPrevented && !win.closed) showTargets(tab);
-    });
-  }
-
-  function showTargets(tab) {
-    if (dragged === tab && targets.length) return;
-    clearTargets();
-    if (!deck || !eligibleTab(tab)) return;
-    const current = win.gBrowser.selectedTab;
-    const base = current !== tab && eligibleTab(current) ? current : Array.from(win.gBrowser.visibleTabs)
-      .filter(candidate => candidate !== tab && eligibleTab(candidate))
-      .sort((a, b) => b.lastAccessed - a.lastAccessed)[0];
-    if (!eligibleTab(base)) return;
-    dragged = tab;
-    partner = base;
-    const rect = deck.getBoundingClientRect();
-    const layer = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
-    layer.id = "cuqui-snap-grid";
-    Object.assign(layer.style, {
-      left: rect.left + "px", top: rect.top + "px",
-      width: rect.width + "px", height: rect.height + "px",
-    });
-    for (const edge of ["left", "right", "top", "bottom", "cancel"]) {
-      const box = doc.createElementNS(layer.namespaceURI, "div");
-      box.className = "cuqui-snap";
-      box.dataset.edge = edge;
-      box.textContent = edge === "cancel" ? "Release to cancel" : "Split " + edge;
-      box.addEventListener("dragenter", splitDrop);
-      box.addEventListener("dragover", splitDrop);
-      box.addEventListener("drop", splitDrop);
-      box.addEventListener("dragleave", () => box.removeAttribute("active"));
-      layer.appendChild(box);
-    }
-    doc.body.appendChild(layer);
-    targets.push(layer);
-  }
-
-  function finishSnapDrag(event, tab) {
-    if (!deck || tab?.ownerGlobal !== win || tab.localName !== "tab") return false;
-    const x = event.screenX - win.mozInnerScreenX;
-    const y = event.screenY - win.mozInnerScreenY;
-    const rect = deck.getBoundingClientRect();
-    if (x < rect.left || x >= rect.right || y < rect.top || y >= rect.bottom) return false;
-    if (dragged === tab && !event.dataTransfer.mozUserCancelled) {
-      const edge = doc.elementFromPoint(x, y)?.closest(".cuqui-snap")?.dataset.edge;
-      if (edge && edge !== "cancel") commitSnap(edge);
-    }
-    return true;
-  }
-
   function resizeStack(event) {
     const split = win.gBrowser.selectedTab?.splitview;
     if (!split?.hasAttribute("cuqui-stacked") || event.button !== 0 ||
@@ -1403,24 +1314,7 @@ function injectToolbarControls(win) {
     }, { once: true });
   }
   deck?.addEventListener("pointerdown", resizeStack, true);
-  function queueSnapCleanup() {
-    win.setTimeout(clearTargets, 0);
-  }
-  win.__cuquiShowSnapTargets = showTargets;
-  win.__cuquiFinishSnapDrag = finishSnapDrag;
-  win.addEventListener("dragstart", startSnapDrag, true);
-  win.addEventListener("dragend", queueSnapCleanup, true);
-  win.__cuquiRemoveSnap = () => {
-    clearTargets();
-    delete win.__cuquiShowSnapTargets;
-    delete win.__cuquiFinishSnapDrag;
-    deck?.removeEventListener("pointerdown", resizeStack, true);
-    win.removeEventListener("dragstart", startSnapDrag, true);
-    win.removeEventListener("dragend", queueSnapCleanup, true);
-  };
-  splitBtn.addEventListener("dragover", splitDrop);
-  splitBtn.addEventListener("drop", splitDrop);
-  splitBtn.addEventListener("dragleave", () => splitBtn.removeAttribute("drop-target"));
+  win.__cuquiRemoveStackResize = () => deck?.removeEventListener("pointerdown", resizeStack, true);
 
   const groupBtn = doc.createXULElement("toolbarbutton");
   groupBtn.id = "cuqui-group-btn";
@@ -1437,6 +1331,32 @@ function injectToolbarControls(win) {
   spaceBar.id = "cuqui-space-bar";
   spaceBar.className = "cuqui-space-bar";
   spaceBar.setAttribute("align", "center");
+  let distance = 0, locked = false, timer;
+  spaceBar.addEventListener("wheel", event => {
+    if (!event.isTrusted || event.ctrlKey || event.metaKey || !event.deltaX ||
+        Math.abs(event.deltaX) < Math.abs(event.deltaY)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    win.clearTimeout(timer);
+    timer = win.setTimeout(() => {
+      distance = 0;
+      locked = false;
+      spaceBar.style.removeProperty("--cuqui-swipe");
+    }, 180);
+    if (locked) return;
+    const spaces = CuquiSpaces.getSpaces();
+    const index = spaces.findIndex(s => s.id === CuquiSpaces.getActiveSpace(win));
+    const threshold = Math.min(80, Math.max(40, spaceBar.clientWidth / 4));
+    distance += event.deltaX * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? threshold : 1);
+    const next = spaces[index + Math.sign(distance)];
+    if (!next) distance = 0;
+    spaceBar.style.setProperty("--cuqui-swipe", (-distance / threshold * 14) + "px");
+    if (next && Math.abs(distance) >= threshold) {
+      locked = true;
+      spaceBar.style.removeProperty("--cuqui-swipe");
+      CuquiSpaces.switchSpace(win, next.id);
+    }
+  }, { passive: false });
   appendSpaceButtons(win, spaceBar);
 
   const themeBtn = doc.createXULElement("toolbarbutton");
@@ -1565,8 +1485,29 @@ function themeSidebar(win) {
   }
 }
 
+function updateThemeWarning(doc) {
+  if (doc.readyState === "loading") {
+    doc.addEventListener("DOMContentLoaded", () => updateThemeWarning(doc), { once: true });
+    return;
+  }
+  const existing = doc.getElementById("cuqui-theme-warning");
+  if (!Services.prefs.getBoolPref("cuqui.preferCuquiTheme", true)) {
+    existing?.remove();
+    return;
+  }
+  const main = doc.getElementById("main");
+  if (!main || existing) return;
+  const notice = doc.createElement("div");
+  notice.id = "cuqui-theme-warning";
+  notice.setAttribute("role", "status");
+  notice.style.cssText = "margin-block: 12px; padding: 12px 16px; border-radius: 10px; border-inline-start: 4px solid var(--cuqui-warning, #dc994f); background: var(--background-color-warning); line-height: 1.5";
+  notice.textContent = "Custom themes may not display correctly while 'Use Cuqui theme throughout' is on. Turn it off in Cuqui Settings to see all custom theme colors.";
+  main.before(notice);
+}
+
 function applyInContentTheme(doc) {
   if (!doc?.documentElement) return;
+  if (doc.location.href.startsWith("about:addons")) updateThemeWarning(doc);
   const win = doc.defaultView?.browsingContext?.topChromeWindow || Services.wm.getMostRecentWindow("navigator:browser");
   const palette = readChromePalette(win);
   if (!palette) return;
@@ -1766,6 +1707,21 @@ function attachShortcuts(win) {
     }
     if (!mod) {
       return;
+    }
+    if (ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.shiftKey &&
+        Services.prefs.getBoolPref("cuqui.showSpaces", true) &&
+        /^(ArrowLeft|ArrowRight|[1-6])$/.test(ev.key)) {
+      const arrow = ev.key.startsWith("Arrow");
+      if (arrow && win.windowUtils.IMEStatus !== 0) return;
+      const spaces = CuquiSpaces.getSpaces();
+      const index = spaces.findIndex(s => s.id === CuquiSpaces.getActiveSpace(win));
+      const target = arrow ? index + (ev.key === "ArrowRight" ? 1 : -1) : Number(ev.key) - 1;
+      if (spaces[target]) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        if (!ev.repeat && target !== index) CuquiSpaces.switchSpace(win, spaces[target].id);
+        return;
+      }
     }
     const key = ev.key?.toLowerCase();
     if (!ev.altKey && ((ev.shiftKey && ev.code === "Space") || (!ev.shiftKey && key === "k"))) {
@@ -2110,6 +2066,14 @@ export const CuquiChrome = {
     sidebar?.addEventListener("load", refreshSidebar, true);
     win.__cuquiRemoveSidebarTheme = () => sidebar?.removeEventListener("load", refreshSidebar, true);
     injectToolbarControls(win);
+    const spaceSidebar = win.document.querySelector("sidebar-main");
+    const sidebarContainer = win.document.getElementById("sidebar-container");
+    const spacePlacement = new win.MutationObserver(() => {
+      syncSpaceBarPlacement(win, win.document.documentElement.dataset.cuquiLayout);
+    });
+    if (spaceSidebar) spacePlacement.observe(spaceSidebar, { attributeFilter: ["expanded"] });
+    if (sidebarContainer) spacePlacement.observe(sidebarContainer, { attributeFilter: ["hidden"] });
+    win.__cuquiSpacePlacement = spacePlacement;
     applyLayoutToWindow(win, layout);
     const syncTheme = () => {
       applyAppearanceToWindow(win);
@@ -2204,7 +2168,8 @@ export const CuquiChrome = {
     win.__cuquiRemoveThemeSync?.();
     win.__cuquiRemoveSetupGuard?.();
     win.__cuquiRemoveSidebarTheme?.();
-    win.__cuquiRemoveSnap?.();
+    win.__cuquiSpacePlacement?.disconnect();
+    win.__cuquiRemoveStackResize?.();
     const timerId = windowTimers.get(win);
     if (timerId) {
       clearInterval(timerId);

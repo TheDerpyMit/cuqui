@@ -74,3 +74,5 @@ pref("cuqui.showSpaces", true);
 pref("browser.startup.homepage_override.mstone", "ignore");
 pref("browser.shell.checkDefaultBrowser", false);
 pref("trailhead.firstrun.didSeeAboutWelcome", true);
+
+pref("general.smoothScroll", true);

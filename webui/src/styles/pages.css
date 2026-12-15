@@ -263,7 +263,7 @@
   border: 1px solid var(--setup-hairline); padding: 10px; font-size: 13px;
 }
 .tour-tabs, .tour-nav, .engine-picker { display: flex; gap: 8px; }
-.tour-tabs span, .tour-nav button, .engine-picker button, .tour-query, .tour-palette, .tour-frame, .tour-split span {
+.tour-tabs span, .tour-nav button, .engine-picker button, .tour-query, .tour-palette, .tour-frame {
   border: 1px solid var(--setup-hairline); background: var(--bg-canvas-mid); border-radius: 10px;
 }
 .tour-tabs span { padding: 6px 16px; }
@@ -296,25 +296,17 @@
 .tour-palette span { display: block; padding: 6px; margin-top: 5px; }
 .tour-palette span:last-child { background: var(--accent-soft); border-radius: 6px; }
 .demo-key { position: absolute; bottom: 16px; inset-inline: 0; }
-.tour-split { position: absolute; inset: 74px 10px 10px; display: flex; justify-content: end; }
-.tour-split span { width: 46%; display: grid; place-items: center; border: 1px dashed var(--accent-primary); }
-.lesson-1 .demo-page { right: 50%; }
 @media (prefers-reduced-motion: no-preference) {
   .setup-mascot { animation: mascot-in .8s cubic-bezier(.2,.8,.25,1) backwards; }
   .demo-address span { animation: type-query 3.1s steps(10) both; }
   .demo-result { animation: palette-in 3.1s ease both; }
   .tour-palette { animation: palette-in 3.6s ease infinite; }
-  .lesson-2 .demo-page { animation: frame-out 3.6s ease infinite; }
-  .lesson-1 .demo-page { animation: resize-page 3.6s ease infinite; }
-  .tour-split span:last-child { animation: split-grow 3.6s ease infinite; }
-  .lesson-1 .tour-tabs span:last-child { animation: tab-drag 3.6s ease infinite; z-index: 1; }
+  .lesson-1 .demo-page { animation: frame-out 3.6s ease infinite; }
 }
 @keyframes mascot-in { from { opacity: 0; transform: translateY(25px) scale(.72) rotate(-9deg); } }
 @keyframes type-query { 0%, 15% { width: 0; } 55%, 100% { width: 74px; } }
 @keyframes palette-in { 0%, 100% { opacity: 0; transform: translateY(-8px) scale(.95); } 18%, 84% { opacity: 1; transform: none; } }
 @keyframes frame-out { 35%, 75% { inset: 74px 0 0; border-radius: 0; border-color: transparent; } }
-@keyframes tab-drag { 0%, 10%, 100% { transform: none; opacity: 1; } 38% { transform: translate(120px, 105px); opacity: 1; } 45%, 92% { transform: translate(120px, 105px); opacity: 0; } }
-@keyframes split-grow { 0%, 12%, 100% { width: 16%; opacity: .2; } 40%, 55% { width: 49%; opacity: 1; } 75%, 88% { width: 34%; opacity: 1; } }
 
 .build-versions {
   display: grid;
@@ -339,11 +331,6 @@
 }
 .theme-options button:disabled { opacity: 0.45; cursor: not-allowed; }
 
-@keyframes resize-page {
-  0%, 12%, 100% { right: 10px; }
-  40%, 55% { right: calc(49% + 8px); }
-  75%, 88% { right: calc(34% + 10px); }
-}
 
 
 /* Settings use the same lettering as first run. Keep controls in the UI font. */
@@ -475,4 +462,83 @@
   width: 20px;
   height: 20px;
   flex: none;
+}
+
+.start-search:has(.start-search-character) { position: relative; }
+.start-search-character {
+  display: block;
+  position: absolute;
+  width: clamp(92px, 21vw, 230px);
+  height: auto;
+  inset-inline-end: -8%;
+  top: 0;
+  transform: translateY(-60%);
+  pointer-events: none;
+  z-index: 1;
+}
+@media (max-width: 560px) {
+  .start-search-character { inset-inline-end: 0; }
+}
+
+.setup-theme-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 36px) / 4);
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  padding-block-end: 8px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+.setup-theme-row > button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  scroll-snap-align: start;
+}
+.setup-theme-row > button:focus-visible {
+  outline-offset: -4px;
+}
+
+[data-theme="astolfo-blossom"] .start-content h1 {
+  color: #A32C60;
+}
+
+[data-theme="astolfo-white"] .start-page {
+  background: #fff url("../../public/astolfo-white-wallpaper.webp") center / cover no-repeat;
+}
+
+[data-theme="astolfo-white"] .start-search {
+  background: #fffffff0;
+}
+
+[data-theme="astolfo-white"] .start-content h1 {
+  color: #40251F;
+  text-shadow: 0 1px 12px #fff, 0 1px 3px #fff;
+}
+
+.start-wallpaper-picker {
+  flex-wrap: wrap;
+}
+.start-wallpaper-picker input {
+  max-width: 100%;
+}
+.start-page[data-custom-wallpaper] {
+  background-color: var(--bg-canvas);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+[data-theme] .start-page[data-custom-wallpaper] .start-content {
+  width: min(100%, 620px);
+  margin-inline: auto;
+}
+.start-page[data-custom-wallpaper] .start-search {
+  background-color: var(--bg-canvas-mid);
+}
+.start-page[data-custom-wallpaper] .start-content h1 {
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: var(--bg-canvas);
 }

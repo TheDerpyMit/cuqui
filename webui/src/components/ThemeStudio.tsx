@@ -31,6 +31,7 @@ interface ThemeStudioProps extends SpaceProps {
   onToggleShaderPause: () => void;
   onReplayOnboarding: () => void;
   geckoMode?: boolean;
+  smoothScroll?: boolean;
   showSpaces?: boolean;
   backdrop?: AppearancePatch['backdrop'];
   windowTransparency?: number;
@@ -70,7 +71,7 @@ export function ThemeStudio({
   onToggleShaderPause,
   onReplayOnboarding,
   spaces, activeSpace, onSelectSpace, onChangeSpaces, frameless, autoHide,
-  lightweight = false, showSpaces, backdrop, windowTransparency = 84, frostClarity = false, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
+  lightweight = false, smoothScroll = true, showSpaces, backdrop, windowTransparency = 84, frostClarity = false, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
   firefoxTheme, preferCuquiTheme = true,
   nativeRustLoaded = false,
   rustVersion = 'cuqui-core 0.1.0',
@@ -90,7 +91,7 @@ export function ThemeStudio({
   return (
     <div className="preferences">
       <div className="preferences-body">
-        <h1><img src="./cuqui-icon.png" alt="" width="54" height="54" />Cuqui settings</h1>
+        <h1><img src={themeId === 'astolfo-blossom' ? './cuqui-astolfo.png' : './cuqui-icon.png'} alt="" width="54" height="54" />Cuqui settings</h1>
         <h2>Appearance</h2>
         {onNavigate && <button onClick={() => onNavigate('about:addons')}>
           Manage Firefox themes <ArrowUpRight size={16} />
@@ -135,7 +136,11 @@ export function ThemeStudio({
               onChange={e => onAppearance({ autoHide: e.target.checked })} />
           </label>
         </>}
-        {onAppearance && <label>Show Spaces in the toolbar
+        {onAppearance && <label>Smooth scrolling
+          <input type="checkbox" role="switch" checked={smoothScroll}
+            onChange={e => onAppearance({ smoothScroll: e.target.checked })} />
+        </label>}
+        {onAppearance && <label><span>Show Spaces in the toolbar<small>Ctrl + ← / → switches Spaces. Ctrl + 1–6 selects a Space instead of a tab.</small></span>
           <input type="checkbox" role="switch" checked={showSpaces}
             onChange={e => onAppearance({ showSpaces: e.target.checked })} />
         </label>}

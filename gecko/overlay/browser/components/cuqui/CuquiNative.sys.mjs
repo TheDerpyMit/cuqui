@@ -5,6 +5,31 @@
 import { ctypes } from "resource://gre/modules/ctypes.sys.mjs";
 import { AppConstants } from "resource://gre/modules/AppConstants.sys.mjs";
 
+// ACCENT_ENABLE_BLURBEHIND leaves color and opacity to the chrome CSS.
+// This optional user32 API is unavailable on some Windows versions.
+function setAccentBlur(handle, enabled) {
+  let user;
+  try {
+    user = ctypes.open("user32.dll");
+    const Accent = ctypes.StructType("ACCENT_POLICY", [
+      { state: ctypes.int32_t }, { flags: ctypes.uint32_t },
+      { color: ctypes.uint32_t }, { animation: ctypes.uint32_t },
+    ]);
+    const Data = ctypes.StructType("WINDOWCOMPOSITIONATTRIBDATA", [
+      { attribute: ctypes.int32_t }, { policy: Accent.ptr }, { size: ctypes.size_t },
+    ]);
+    const set = user.declare("SetWindowCompositionAttribute", ctypes.winapi_abi,
+      ctypes.int32_t, ctypes.uintptr_t, Data.ptr);
+    const policy = new Accent(enabled ? 3 : 0, 0, 0, 0);
+    const data = new Data(19, policy.address(), Accent.size);
+    return !!set(handle, data.address());
+  } catch {
+    return false;
+  } finally {
+    user?.close();
+  }
+}
+
 const FALLBACK_IDLE_SLEEP_MS = 5 * 60 * 1000;
 
 function getLibraryFileName() {
@@ -59,6 +84,20 @@ class CuquiNativeBridge {
 
       // On modern Windows blur-behind enables per-pixel alpha without adding blur.
       // Acrylic is a separate DWM backdrop and must be disabled for clear mode.
+      if (mode === "frost") {
+        const none = ctypes.int32_t(1);
+        setAttribute(handle, 38, none.address(), ctypes.int32_t.size);
+        const transparent = new BlurBehind(1, 1, null, 0);
+        enableBlurBehind(handle, transparent.address());
+        if (setAccentBlur(handle, true)) {
+          win.__cuquiAccentBlur = true;
+          return true;
+        }
+      }
+      if (win.__cuquiAccentBlur) {
+        setAccentBlur(handle, false);
+        delete win.__cuquiAccentBlur;
+      }
       const alpha = new BlurBehind(1, Number(mode === "clear"), null, 0);
       const alphaStatus = enableBlurBehind(handle, alpha.address());
       const material = ctypes.int32_t(mode === "frost" ? 3 : mode === "clear" ? 1 : 0);

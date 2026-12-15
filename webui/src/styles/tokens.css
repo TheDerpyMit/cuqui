@@ -177,6 +177,8 @@
 
 [data-theme="meadow-collar"],
 [data-theme="peach-bloom"],
+[data-theme="astolfo-blossom"],
+[data-theme="astolfo-white"],
 [data-theme="blue-mist"] {
   color-scheme: light;
 
@@ -295,26 +297,49 @@
   --collar-dot: #81DFC9;
 }
 
-[data-theme="peach-bloom"] {
-  --bg-canvas: #FFF3EC;
-  --bg-canvas-mid: #FADED1;
-  --bg-canvas-glow: #F6BEAA;
-  --ink-primary: #40251F;
-  --accent-primary: #9B4237;
-  --glass-shell: #F9D9CC;
-  --glass-card: #FFFAF6;
-  --bg-viewport: #FFFAF6;
-  --glass-inset: #FADED1;
-  --glass-elevated: #FFFAF6;
-  --glass-hover: #FADED1;
-  --ink-secondary: #40251FBF;
-  --ink-muted: #40251F99;
-  --accent-soft: #9B423726;
-  --accent-primary-hover: color-mix(in srgb, #9B4237 90%, #40251F);
-  --accent-primary-pressed: color-mix(in srgb, #9B4237 76%, #40251F);
-  --ink-on-accent: #FFFAF6;
-  --glass-active: #9B423726;
-  --collar-dot: #9B4237;
+[data-theme="peach-bloom"],
+[data-theme="astolfo-blossom"] {
+  --bg-canvas: #FFF0F5;
+  --bg-canvas-mid: #F9CDDA;
+  --bg-canvas-glow: #F19AAE;
+  --ink-primary: #462335;
+  --accent-primary: #943655;
+  --glass-shell: #F7C2D3;
+  --glass-card: #FFF7FB;
+  --bg-viewport: #FFF7FB;
+  --glass-inset: #F9CDDA;
+  --glass-elevated: #FFF7FB;
+  --glass-hover: #F9CDDA;
+  --ink-secondary: #462335BF;
+  --ink-muted: #46233599;
+  --accent-soft: #94365526;
+  --accent-primary-hover: color-mix(in srgb, #943655 90%, #462335);
+  --accent-primary-pressed: color-mix(in srgb, #943655 76%, #462335);
+  --ink-on-accent: #FFF7FB;
+  --glass-active: #94365526;
+  --collar-dot: #943655;
+}
+
+[data-theme="astolfo-white"] {
+  --bg-canvas: #FFFFFF;
+  --bg-canvas-mid: #F7F3F5;
+  --bg-canvas-glow: #F1DFE7;
+  --ink-primary: #462335;
+  --accent-primary: #943655;
+  --glass-shell: #FBF8FA;
+  --glass-card: #FFFFFF;
+  --bg-viewport: #FFFFFF;
+  --glass-inset: #F7F3F5;
+  --glass-elevated: #FFFFFF;
+  --glass-hover: #F7F3F5;
+  --ink-secondary: #462335BF;
+  --ink-muted: #46233599;
+  --accent-soft: #94365526;
+  --accent-primary-hover: color-mix(in srgb, #943655 90%, #462335);
+  --accent-primary-pressed: color-mix(in srgb, #943655 76%, #462335);
+  --ink-on-accent: #FFFFFF;
+  --glass-active: #94365526;
+  --collar-dot: #943655;
 }
 
 [data-theme="blue-mist"] {

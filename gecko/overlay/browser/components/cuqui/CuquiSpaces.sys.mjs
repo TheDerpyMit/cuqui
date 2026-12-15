@@ -5,9 +5,9 @@
 import { CuquiBrowserEffects } from "moz-src:///browser/components/cuqui/CuquiBrowserEffects.sys.mjs";
 
 export const CUQUI_SPACES = [
-  { id: "personal", label: "Personal" },
-  { id: "studio", label: "Studio" },
-  { id: "roam", label: "Roam" },
+  { id: "personal", label: "1" },
+  { id: "studio", label: "2" },
+  { id: "roam", label: "3" },
 ];
 
 export const CUQUI_MAX_SPACES = 6;
@@ -216,7 +216,7 @@ export const CuquiSpaces = {
     if (prevSpace !== valid) {
       const direction = spaces.findIndex(s => s.id === valid) >
         spaces.findIndex(s => s.id === prevSpace) ? 1 : -1;
-      CuquiBrowserEffects.space(win, direction);
+      CuquiBrowserEffects.space(win, direction, spaces.find(s => s.id === valid).label);
     }
     Services.obs.notifyObservers(win, "cuqui-state-dirty", "");
     return valid;

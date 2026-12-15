@@ -3,7 +3,6 @@ import { motion, useReducedMotion } from 'motion/react';
 
 const lessons = [
   ['Bangs', 'Type !yt for YouTube, !pin for Pinterest or !gim for Google Images. Add your query and press Enter.'],
-  ['Snap to grid', 'Drag a tab from the top bar or sidebar to an edge. Drag the divider to resize.'],
   ['Frameless mode', 'Press Ctrl + Alt + F to remove the page border. Press it again to bring it back.'],
   ['Quick search', 'Press Ctrl + K to Google a query, open a website, switch tabs or run a browser command.'],
   ['Choose your search engine', 'Use your preferred search engine on the start page and in the address bar.'],
@@ -69,9 +68,8 @@ function Demo({ lesson }: { lesson: number }) {
       <div className="demo-search">Search the web</div>
     </div>
     {lesson === 0 && <div className="demo-result" key={destination}>{destination} · {query}</div>}
-    {lesson === 1 && <div className="tour-split"><span>Notes</span></div>}
-    {lesson === 2 && <kbd className="demo-key">Ctrl + Alt + F</kbd>}
-    {lesson === 3 && <div className="tour-palette"><kbd>Ctrl + K</kbd><b>hist</b><span>Search Google for “hist”</span><span>History</span></div>}
+    {lesson === 1 && <kbd className="demo-key">Ctrl + Alt + F</kbd>}
+    {lesson === 2 && <div className="tour-palette"><kbd>Ctrl + K</kbd><b>hist</b><span>Search Google for “hist”</span><span>History</span></div>}
   </div>;
 }
 
@@ -81,7 +79,7 @@ export function SetupTour({ lesson, goTo }: { lesson: number; goTo: (step: numbe
     animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .2 }}>
     <h2>{title}</h2>
     <div className="tour-stage">
-      {lesson === 4 ? <EnginePicker /> : <Demo lesson={lesson} />}
+      {lesson === 3 ? <EnginePicker /> : <Demo lesson={lesson} />}
     </div>
     <p>{description}</p>
     <div className="tour-nav">

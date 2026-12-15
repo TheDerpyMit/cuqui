@@ -236,7 +236,7 @@ export function OnboardingFlow({
                 </p>
               </div>
 
-              <div style={{ display: 'flex', gap: '12px', width: '100%' }}>
+              <div className="setup-theme-row" role="group" aria-label="Themes">
                 {THEMES.map((t) => {
                   const active = themeId === t.id;
                   return (
@@ -245,8 +245,7 @@ export function OnboardingFlow({
                       type="button"
                       onClick={() => onSelectTheme(t.id)}
                       style={{
-                        flex: 1,
-                        padding: '20px 16px',
+                        padding: '20px 6px',
                         borderRadius: 'var(--rounded-lg)',
                         background: active ? 'var(--setup-tile-active)' : 'var(--setup-tile-bg)',
                         border: active
@@ -725,8 +724,8 @@ export function OnboardingFlow({
               </div>
             </motion.div>
           )}
-          {step >= 4 && step <= 8 && <SetupTour key={step} lesson={step - 4} goTo={goTo} />}
-          {step === 9 && (
+          {step >= 4 && step <= 7 && <SetupTour key={step} lesson={step - 4} goTo={goTo} />}
+          {step === 8 && (
             <motion.div
               key="zen-step-4"
               custom={direction}
@@ -796,7 +795,7 @@ export function OnboardingFlow({
                 <button
                   type="button"
                   aria-label="Back"
-                  onClick={() => goTo(8)}
+                  onClick={() => goTo(7)}
                   style={{
                     width: '38px',
                     height: '38px',
@@ -836,7 +835,7 @@ export function OnboardingFlow({
 
         {/* Quiet progress dots */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {([1, 2, 3, 4, 5, 6, 7, 8, 9] as const).map((idx) => (
+          {([1, 2, 3, 4, 5, 6, 7, 8] as const).map((idx) => (
             <button
               key={idx}
               type="button"

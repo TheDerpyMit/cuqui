@@ -32,6 +32,7 @@ export interface CuquiGeckoState {
   glass: GlassDensity;
   shader: ShaderMood;
   layout: ChromeLayout;
+  smoothScroll: boolean;
   showSpaces: boolean;
   frameless: boolean;
   autoHide: boolean;
@@ -60,6 +61,7 @@ export interface AppearancePatch {
   glass?: GlassDensity;
   shader?: ShaderMood;
   layout?: ChromeLayout;
+  smoothScroll?: boolean;
   showSpaces?: boolean;
   frameless?: boolean;
   autoHide?: boolean;
@@ -125,6 +127,7 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   glass: 'crystal',
   shader: 'calm-mesh',
   layout: 'compact-top-bar',
+  smoothScroll: true,
   showSpaces: true,
   frameless: false,
   autoHide: false,
@@ -161,7 +164,7 @@ export function getGeckoPageMode(): GeckoPageMode | null {
 }
 
 export function formatSpaceLabel(space: SpaceKey | string): string {
-  if (space === 'studio') return 'Studio';
-  if (space === 'roam') return 'Roam';
-  return 'Personal';
+  if (space === 'studio') return '2';
+  if (space === 'roam') return '3';
+  return '1';
 }

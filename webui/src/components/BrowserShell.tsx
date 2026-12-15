@@ -115,6 +115,7 @@ export function BrowserShell({
     }
     return (
       <StartPage
+        themeId={themeId}
         activeSpace={activeSpaceId}
         spaces={spaces}
         shortcuts={shortcuts}
@@ -174,7 +175,7 @@ export function BrowserShell({
                   <span style={{ width: '10px', height: '10px', borderRadius: '999px', backgroundColor: '#889887' }} />
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <img src="./cuqui-icon.png" alt="" style={{ width: '18px', height: '18px', objectFit: 'contain' }} />
+                  <img src={themeId === 'astolfo-blossom' ? './cuqui-astolfo.png' : './cuqui-icon.png'} alt="" style={{ width: '18px', height: '18px', objectFit: 'contain' }} />
                   <span style={{ fontSize: '13px', fontWeight: 600 }}>Cuqui</span>
                 </div>
               </div>
@@ -403,7 +404,7 @@ export function BrowserShell({
             }}
           >
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', width: '100%' }}>
-              <img src="./cuqui-icon.png" alt="Cuqui" style={{ width: '22px', height: '22px', objectFit: 'contain' }} />
+              <img src={themeId === 'astolfo-blossom' ? './cuqui-astolfo.png' : './cuqui-icon.png'} alt="Cuqui" style={{ width: '22px', height: '22px', objectFit: 'contain' }} />
 
               <button
                 type="button"
@@ -533,7 +534,7 @@ export function BrowserShell({
                 <span style={{ width: '10px', height: '10px', borderRadius: '999px', backgroundColor: '#DA9A63' }} />
                 <span style={{ width: '10px', height: '10px', borderRadius: '999px', backgroundColor: '#889887' }} />
               </div>
-              <img src="./cuqui-icon.png" alt="Cuqui" style={{ width: '20px', height: '20px', objectFit: 'contain' }} />
+              <img src={themeId === 'astolfo-blossom' ? './cuqui-astolfo.png' : './cuqui-icon.png'} alt="Cuqui" style={{ width: '20px', height: '20px', objectFit: 'contain' }} />
               <div style={{ display: 'flex', gap: '2px', color: 'var(--ink-secondary)' }}>
                 <button type="button" onClick={() => onNavigate('cuqui://start')} style={{ padding: '4px' }}><ArrowLeft size={13} /></button>
                 <button type="button" onClick={() => onNavigate('cuqui://reading')} style={{ padding: '4px', opacity: 0.55 }}><ArrowRight size={13} /></button>

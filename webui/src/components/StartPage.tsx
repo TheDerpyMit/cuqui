@@ -1,3 +1,5 @@
+import { readWallpaper, writeWallpaper } from '../data/startWallpaper';
+import { searchBarCharacters, type ThemeId } from '../data/themes';
 import { useEffect, useState, type DragEvent, type FormEvent } from 'react';
 import { ArrowRight, Settings, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import {
@@ -14,6 +16,7 @@ import { formatWeatherCity, type WeatherCity } from '../data/weather';
 const widgets = ['Clock', 'Calendar', 'Weather'] as const;
 type Widget = typeof widgets[number];
 const defaults = {
+  hiddenSearchCharacters: {} as Partial<Record<ThemeId, boolean>>,
   slots: {} as Partial<Record<Widget, number>>,
   city: '', weatherCity: null as WeatherCity | null, alerts: false, fahrenheit: false,
   logo: true, compact: false, tiles: true,
@@ -28,6 +31,7 @@ function loadOptions() {
 }
 
 interface StartPageProps {
+  themeId: ThemeId;
   startOptions?: string;
   activeSpace: string;
   spaces: CuquiSpace[];
@@ -74,6 +78,7 @@ const sectionLabel = {
 } as const;
 
 export function StartPage({
+  themeId,
   startOptions,
   shortcuts,
   onChangeShortcuts,
@@ -86,10 +91,65 @@ export function StartPage({
   const [editing, setEditing] = useState(false);
 
   const [options, setOptions] = useState(loadOptions);
+  const searchCharacter = searchBarCharacters[themeId];
+  const showSearchCharacter = !options.hiddenSearchCharacters?.[themeId];
   useEffect(() => {
     if (startOptions !== undefined) setOptions(loadOptions());
   }, [startOptions]);
   const [notice, setNotice] = useState('');
+  const [wallpaper, setWallpaper] = useState<{ theme: ThemeId; url: string }>();
+  const [wallpaperRevision, refreshWallpaper] = useState(0);
+  const [savingWallpaper, setSavingWallpaper] = useState(false);
+  const wallpaperUrl = wallpaper?.theme === themeId ? wallpaper.url : undefined;
+
+  useEffect(() => {
+    let active = true;
+    let url: string | undefined;
+    void readWallpaper(themeId).then(image => {
+      if (!active) return;
+      url = image && URL.createObjectURL(image);
+      setWallpaper(url ? { theme: themeId, url } : undefined);
+    }).catch(() => {
+      if (active) setWallpaper(undefined);
+    });
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [themeId, wallpaperRevision]);
+
+  useEffect(() => {
+    const channel = new BroadcastChannel('cuqui.start-wallpapers');
+    channel.onmessage = () => refreshWallpaper(revision => revision + 1);
+    return () => channel.close();
+  }, []);
+
+  async function changeWallpaper(file?: File) {
+    setSavingWallpaper(true);
+    setNotice('');
+    try {
+      if (file) {
+        const url = URL.createObjectURL(file);
+        try {
+          const image = new Image();
+          image.src = url;
+          await image.decode();
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      }
+      await writeWallpaper(themeId, file);
+      refreshWallpaper(revision => revision + 1);
+      const channel = new BroadcastChannel('cuqui.start-wallpapers');
+      channel.postMessage(themeId);
+      channel.close();
+    } catch {
+      setNotice(file ? 'Could not use this image as a wallpaper.' : 'Could not reset the wallpaper.');
+    } finally {
+      setSavingWallpaper(false);
+    }
+  }
+
   const [dragging, setDragging] = useState('');
   const [moving, setMoving] = useState<Widget>();
   const [now, setNow] = useState(() => new Date());
@@ -212,7 +272,9 @@ export function StartPage({
   };
 
   return (
-    <div className="start-page" onDragOver={event => {
+    <div className="start-page" data-custom-wallpaper={wallpaperUrl ? 'true' : undefined}
+      style={wallpaperUrl ? { backgroundImage: 'url("' + wallpaperUrl + '")' } : undefined}
+      onDragOver={event => {
       if (dragging || event.dataTransfer.types.includes('text/uri-list') ||
           event.dataTransfer.types.includes('text/plain')) event.preventDefault();
     }} onDrop={event => dropTile(event, shortcuts.length)}>
@@ -246,8 +308,10 @@ export function StartPage({
       </div>
       <div className="start-content">
         {options.slots.Weather === undefined && weather}
-        {options.logo && <h1><img src="./cuqui-icon.png" alt="" />Cuqui</h1>}
+        {options.logo && <h1><img src={themeId === 'astolfo-blossom' ? './cuqui-astolfo.png' : './cuqui-icon.png'} alt="" />Cuqui</h1>}
         <form className="start-search" onSubmit={handleSubmit}>
+          {searchCharacter && showSearchCharacter &&
+            <img className="start-search-character" src={searchCharacter} alt="" draggable={false} />}
           <Search size={20} />
           <input
             type="text"
@@ -303,6 +367,23 @@ export function StartPage({
           }}
         >
           <div className="home-options">
+            <label className="start-wallpaper-picker">
+              Custom background
+              <input type="file" accept="image/*" aria-label="Choose wallpaper image" disabled={savingWallpaper}
+                onChange={event => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = '';
+                  if (file) void changeWallpaper(file);
+                }} />
+            </label>
+            {wallpaperUrl && <button type="button" disabled={savingWallpaper}
+              onClick={() => void changeWallpaper()}>Restore theme background</button>}
+            {searchCharacter && <label>
+              <input type="checkbox" checked={showSearchCharacter} onChange={event => change({
+                hiddenSearchCharacters: { ...options.hiddenSearchCharacters, [themeId]: !event.target.checked },
+              })} />
+              Show search bar character
+            </label>}
             <strong>Widgets</strong>
             <small>Drag a widget or select it and choose a free spot.</small>
             <div className="widget-tray">

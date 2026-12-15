@@ -107,6 +107,8 @@ export const CuquiBrowserEffects = {
       win.removeEventListener("TabSplitViewActivate", onSplit);
       win.removeEventListener("SplitViewRemoved", onSplit);
       if (state.timer !== undefined) win.clearTimeout(state.timer);
+      win.clearTimeout(state.toastTimer);
+      state.toast?.remove();
       for (const audio of state.audio.values()) audio.pause();
     };
     windows.set(win, state);
@@ -122,11 +124,32 @@ export const CuquiBrowserEffects = {
     });
   },
 
-  space(win, direction) {
+  space(win, direction, label) {
     play(win, "space");
-    const indicator = win.document.querySelector("#cuqui-space-bar .cuqui-space-btn[checked]");
-    pulse(win, indicator, [{ opacity: 0.65, translate: `${direction * 5}px` },
-      { opacity: 1, translate: "0px" }], 145);
+    const state = windows.get(win);
+    if (!state) return;
+    const doc = win.document;
+    const indicator = doc.querySelector("#cuqui-space-bar .cuqui-space-btn[checked]");
+    const slide = [{ opacity: .4, translate: direction * 24 + "px 0" },
+      { opacity: 1, translate: "0px 0" }];
+    pulse(win, indicator, slide, 210);
+    pulse(win, doc.getElementById("tabbrowser-tabpanels"),
+      [{ opacity: .78, translate: direction * 28 + "px 0" }, slide[1]], 230);
+    if (!state.toast) {
+      state.toast = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
+      state.toast.id = "cuqui-space-toast";
+      state.toast.setAttribute("role", "status");
+      doc.body.appendChild(state.toast);
+    }
+    const toast = state.toast;
+    toast.textContent = "Space · " + label;
+    toast.hidden = false;
+    pulse(win, toast, slide, 220);
+    win.clearTimeout(state.toastTimer);
+    state.toastTimer = win.setTimeout(() => {
+      pulse(win, toast, [{ opacity: 1 }, { opacity: 0 }], 150);
+      state.toastTimer = win.setTimeout(() => { toast.hidden = true; }, 150);
+    }, 1850);
   },
 
   uninit(win) {

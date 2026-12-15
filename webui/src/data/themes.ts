@@ -1,4 +1,4 @@
-export type ThemeId = 'midnight-atlas' | 'hearth-espresso' | 'morning-cuqui' | 'meadow-collar' | 'violet-night' | 'deep-tide' | 'peach-bloom' | 'blue-mist';
+export type ThemeId = 'midnight-atlas' | 'hearth-espresso' | 'morning-cuqui' | 'meadow-collar' | 'violet-night' | 'deep-tide' | 'astolfo-blossom' | 'astolfo-white' | 'peach-bloom' | 'blue-mist';
 export type GlassDensity = 'soft' | 'crystal' | 'mist';
 export type ShaderMood = 'calm-mesh' | 'tactile-grain' | 'fluid-warp' | 'aurora-drift' | 'ripple-rings';
 export type ChromeLayout = 'compact-top-bar' | 'vertical-sidebar' | 'collapsed-sidebar';
@@ -158,6 +158,45 @@ export const THEMES: ThemeMeta[] = [
     warpColors: ['#FFF3EC', '#FADED1', '#F6BEAA', '#F9D9CC'],
   },
   {
+    id: 'astolfo-blossom',
+    name: 'Astolfo Blossom',
+    shortName: 'Astolfo',
+    subtitle: 'Rose pink and soft blush',
+    mode: 'Light',
+    swatches: ['#FFF0F5', '#F19AAE', '#943655', '#462335'],
+    previewBg: 'linear-gradient(135deg, #FFF0F5, #F19AAE)',
+    previewInk: '#462335',
+    previewMuted: '#462335B8',
+    previewSidebar: '#F7C2D3',
+    previewViewport: '#FFF7FB',
+    previewAccent: '#943655',
+    previewHttps: '#943655',
+    meshColors: ['#FFF0F5', '#F9CDDA', '#F19AAE', '#F7C2D3'],
+    grainBack: '#FFF0F5',
+    grainColors: ['#F9CDDA', '#F19AAE', '#F7C2D3'],
+    warpColors: ['#FFF0F5', '#F9CDDA', '#F19AAE', '#F7C2D3'],
+  },
+
+  {
+    id: 'astolfo-white',
+    name: 'Astolfo White',
+    shortName: 'White',
+    subtitle: 'White with a full-screen wallpaper',
+    mode: 'Light',
+    swatches: ['#FFFFFF', '#F1DFE7', '#943655', '#462335'],
+    previewBg: 'linear-gradient(135deg, #FFFFFF, #F1DFE7)',
+    previewInk: '#462335',
+    previewMuted: '#462335B8',
+    previewSidebar: '#FBF8FA',
+    previewViewport: '#FFFFFF',
+    previewAccent: '#943655',
+    previewHttps: '#943655',
+    meshColors: ['#FFFFFF', '#F7F3F5', '#F1DFE7', '#FBF8FA'],
+    grainBack: '#FFFFFF',
+    grainColors: ['#F7F3F5', '#F1DFE7', '#FBF8FA'],
+    warpColors: ['#FFFFFF', '#F7F3F5', '#F1DFE7', '#FBF8FA'],
+  },
+  {
     id: 'blue-mist',
     name: 'Blue Mist',
     shortName: 'Mist',
@@ -195,3 +234,8 @@ export const GLASS_DENSITIES: { id: GlassDensity; label: string }[] = [
 export function getThemeMeta(id: ThemeId): ThemeMeta {
   return THEMES.find((t) => t.id === id) ?? THEMES[0];
 }
+
+export const searchBarCharacters: Partial<Record<ThemeId, string>> = {
+  "astolfo-blossom": "./astolfo.webp",
+  "astolfo-white": "./astolfo.webp",
+};

@@ -324,6 +324,7 @@ export function App() {
 
             {geckoPage === 'theme' && (
               <ThemeStudio
+                smoothScroll={geckoState.smoothScroll}
                 showSpaces={geckoState.showSpaces}
                 frameless={geckoState.frameless}
                 autoHide={geckoState.autoHide}
@@ -369,6 +370,7 @@ export function App() {
 
             {geckoPage === 'start' && (
               <StartPage
+                themeId={themeId}
                 startOptions={geckoState.startOptions}
                 activeSpace={geckoState.activeSpace}
                 spaces={spaces}
