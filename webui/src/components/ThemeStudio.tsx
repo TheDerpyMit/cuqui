@@ -38,6 +38,7 @@ interface ThemeStudioProps extends SpaceProps {
   frostColor?: string;
   frostTint?: number;
   windows?: boolean;
+  preferCuquiTheme?: boolean;
   firefoxTheme?: FirefoxThemeState;
   lightweight?: boolean;
   onAppearance?: (patch: AppearancePatch) => void;
@@ -70,7 +71,7 @@ export function ThemeStudio({
   onReplayOnboarding,
   spaces, activeSpace, onSelectSpace, onChangeSpaces, frameless, autoHide,
   lightweight = false, showSpaces, backdrop, windowTransparency = 84, frostClarity = false, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
-  firefoxTheme,
+  firefoxTheme, preferCuquiTheme = false,
   nativeRustLoaded = false,
   rustVersion = 'cuqui-core 0.1.0',
   idleSleepMs = 300_000,
@@ -94,9 +95,14 @@ export function ThemeStudio({
         {onNavigate && <button onClick={() => onNavigate('about:addons')}>
           Manage Firefox themes <ArrowUpRight size={16} />
         </button>}
+        {onAppearance && <label>
+          <span>Use Cuqui theme throughout<small>Apply Cuqui colors across browser controls and internal pages, overriding the Firefox theme.</small></span>
+          <input type="checkbox" role="switch" checked={preferCuquiTheme}
+            onChange={event => onAppearance({ preferCuquiTheme: event.target.checked })} />
+        </label>}
         {firefoxTheme?.active ? (
           <p className="theme-override-note" role="status">
-            <strong>{firefoxTheme.name}</strong> is active. Switch to Firefox Default to use Cuqui presets.
+            <strong>{firefoxTheme.name}</strong> is active. Turn on the Cuqui override to use Cuqui presets.
           </p>
         ) : (
         <div className="theme-options">

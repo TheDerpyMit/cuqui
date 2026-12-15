@@ -244,6 +244,9 @@
 }
 .cuqui-setup-window {
   --font-display: Georgia, "Times New Roman", serif;
+  background: color-mix(in srgb, var(--setup-glass) 48%, transparent);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border: none !important;
   border-radius: 0 !important;
   box-shadow: none !important;

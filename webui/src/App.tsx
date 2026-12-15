@@ -288,7 +288,7 @@ export function App() {
           }}
         >
           {(geckoPage === 'start' || geckoPage === 'welcome') &&
-            <ShaderBackdrop themeId={themeId} mood={shader} paused={shaderPaused || geckoState.lightweight}
+            <ShaderBackdrop themeId={themeId} mood={shader} paused={geckoPage === 'start' && (shaderPaused || geckoState.lightweight)}
               colors={geckoState.firefoxTheme?.active ? geckoState.firefoxTheme.shaderColors : undefined} />}
 
           <main
@@ -339,6 +339,7 @@ export function App() {
                 windows={geckoState.windows}
                 firefoxTheme={geckoState.firefoxTheme}
                 lightweight={geckoState.lightweight}
+                preferCuquiTheme={geckoState.preferCuquiTheme}
                 onAppearance={pushAppearance}
                 themeId={themeId}
                 glass={glass}

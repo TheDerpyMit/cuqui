@@ -112,6 +112,7 @@ function getAppearanceFromPrefs() {
     frostTint: Math.max(0, Math.min(100, Services.prefs.getIntPref("cuqui.frostTint", 16))),
     windowTransparency: Math.max(0, Math.min(100, windowTransparency)),
     windows: Services.appinfo.OS === "WINNT",
+    preferCuquiTheme: Services.prefs.getBoolPref("cuqui.preferCuquiTheme", false),
     lightweight: Services.prefs.getBoolPref("cuqui.lightweight", lightweightDefault),
     shaderPaused: Services.prefs.getBoolPref("cuqui.shaderPaused", false),
     onboardingCompleted: Services.prefs.getBoolPref(
@@ -694,7 +695,8 @@ function applyAppearanceToWindow(win) {
   root.toggleAttribute("cuqui-frameless", Services.prefs.getBoolPref("cuqui.frameless", false));
   root.toggleAttribute("cuqui-auto-hide", Services.prefs.getBoolPref("cuqui.autoHide", false));
   // Drop preset CSS before sampling computed Firefox colors.
-  const themeId = effectiveThemeId(win);
+  const themeId = appearance.preferCuquiTheme ? DEFAULT_FIREFOX_THEME_ID : effectiveThemeId(win);
+  root.toggleAttribute("cuqui-theme-override", appearance.preferCuquiTheme);
   root.toggleAttribute("cuqui-native-theme", themeId !== DEFAULT_FIREFOX_THEME_ID);
   const firefoxTheme = resolveFirefoxTheme(win, themeId);
   win.__cuquiResolvedFirefoxTheme = firefoxTheme;
@@ -917,6 +919,9 @@ function attachWebUIBridge(doc) {
         clearTimeout(transparencyStateTimer);
         transparencyStateTimer = setTimeout(broadcastState, 150);
         return;
+      }
+      if (typeof patch.preferCuquiTheme === "boolean") {
+        Services.prefs.setBoolPref("cuqui.preferCuquiTheme", patch.preferCuquiTheme);
       }
       if (typeof patch.lightweight === "boolean") {
         Services.prefs.setBoolPref("cuqui.lightweight", patch.lightweight);

@@ -43,49 +43,49 @@
 
 :root:not([cuqui-native-theme]) {
   /* Dynamic Firefox System Token Overrides (follow active Cuqui theme) */
-  --lwt-accent-color: var(--cuqui-canvas);
-  --lwt-text-color: var(--cuqui-ink);
-  --toolbox-background-color: var(--cuqui-canvas);
-  --toolbox-background-color-inactive: var(--cuqui-canvas-mid);
-  --toolbox-text-color: var(--cuqui-ink);
-  --toolbar-background-color: var(--cuqui-canvas-mid);
-  --toolbar-bgcolor: var(--cuqui-toolbox-bg);
-  --toolbar-text-color: var(--cuqui-ink);
-  --toolbar-color: var(--cuqui-ink);
-  --toolbar-field-background-color: var(--cuqui-inset-bg);
-  --toolbar-field-text-color: var(--cuqui-ink);
-  --toolbar-field-background-color-focus: var(--cuqui-elevated-bg);
-  --toolbar-field-text-color-focus: var(--cuqui-ink);
-  --toolbar-field-border-color: var(--cuqui-border);
-  --toolbar-field-border-color-focus: var(--cuqui-accent);
-  --toolbar-field-color: var(--cuqui-ink);
-  --toolbar-field-color-focus: var(--cuqui-ink);
-  --toolbar-field-focus-background-color: var(--cuqui-elevated-bg);
-  --toolbar-field-focus-color: var(--cuqui-ink);
-  --toolbarbutton-icon-fill: var(--cuqui-ink-secondary);
-  --toolbarbutton-icon-fill-attention: var(--cuqui-accent);
-  --toolbarbutton-background-color-hover: var(--cuqui-hover-bg);
-  --toolbarbutton-background-color-active: var(--cuqui-accent-soft);
-  --button-background-color-ghost-hover: var(--cuqui-hover-bg);
-  --tab-selected-bgcolor: var(--cuqui-card-bg);
-  --tab-selected-textcolor: var(--cuqui-ink);
-  --tab-hover-background-color: var(--cuqui-hover-bg);
-  --sidebar-background-color: transparent;
-  --sidebar-border-color: transparent;
-  --sidebar-text-color: var(--cuqui-ink);
-  --arrowpanel-background: var(--cuqui-elevated-bg);
-  --arrowpanel-color: var(--cuqui-ink);
-  --arrowpanel-border-color: var(--cuqui-border);
-  --panel-background: var(--cuqui-elevated-bg);
-  --panel-background-color: var(--cuqui-elevated-bg);
-  --panel-text-color: var(--cuqui-ink);
-  --panel-color: var(--cuqui-ink);
-  --panel-border-color: var(--cuqui-border);
-  --chrome-content-separator-color: var(--cuqui-border);
-  --focus-outline-color: var(--cuqui-accent);
-  --tabpanel-background-color: var(--cuqui-canvas);
-  --urlbar-box-background-color: var(--cuqui-inset-bg);
-  --urlbar-box-text-color: var(--cuqui-ink);
+  --lwt-accent-color: var(--cuqui-canvas) !important;
+  --lwt-text-color: var(--cuqui-ink) !important;
+  --toolbox-background-color: var(--cuqui-canvas) !important;
+  --toolbox-background-color-inactive: var(--cuqui-canvas-mid) !important;
+  --toolbox-text-color: var(--cuqui-ink) !important;
+  --toolbar-background-color: var(--cuqui-canvas-mid) !important;
+  --toolbar-bgcolor: var(--cuqui-toolbox-bg) !important;
+  --toolbar-text-color: var(--cuqui-ink) !important;
+  --toolbar-color: var(--cuqui-ink) !important;
+  --toolbar-field-background-color: var(--cuqui-inset-bg) !important;
+  --toolbar-field-text-color: var(--cuqui-ink) !important;
+  --toolbar-field-background-color-focus: var(--cuqui-elevated-bg) !important;
+  --toolbar-field-text-color-focus: var(--cuqui-ink) !important;
+  --toolbar-field-border-color: var(--cuqui-border) !important;
+  --toolbar-field-border-color-focus: var(--cuqui-accent) !important;
+  --toolbar-field-color: var(--cuqui-ink) !important;
+  --toolbar-field-color-focus: var(--cuqui-ink) !important;
+  --toolbar-field-focus-background-color: var(--cuqui-elevated-bg) !important;
+  --toolbar-field-focus-color: var(--cuqui-ink) !important;
+  --toolbarbutton-icon-fill: var(--cuqui-ink-secondary) !important;
+  --toolbarbutton-icon-fill-attention: var(--cuqui-accent) !important;
+  --toolbarbutton-background-color-hover: var(--cuqui-hover-bg) !important;
+  --toolbarbutton-background-color-active: var(--cuqui-accent-soft) !important;
+  --button-background-color-ghost-hover: var(--cuqui-hover-bg) !important;
+  --tab-selected-bgcolor: var(--cuqui-card-bg) !important;
+  --tab-selected-textcolor: var(--cuqui-ink) !important;
+  --tab-hover-background-color: var(--cuqui-hover-bg) !important;
+  --sidebar-background-color: transparent !important;
+  --sidebar-border-color: transparent !important;
+  --sidebar-text-color: var(--cuqui-ink) !important;
+  --arrowpanel-background: var(--cuqui-elevated-bg) !important;
+  --arrowpanel-color: var(--cuqui-ink) !important;
+  --arrowpanel-border-color: var(--cuqui-border) !important;
+  --panel-background: var(--cuqui-elevated-bg) !important;
+  --panel-background-color: var(--cuqui-elevated-bg) !important;
+  --panel-text-color: var(--cuqui-ink) !important;
+  --panel-color: var(--cuqui-ink) !important;
+  --panel-border-color: var(--cuqui-border) !important;
+  --chrome-content-separator-color: var(--cuqui-border) !important;
+  --focus-outline-color: var(--cuqui-accent) !important;
+  --tabpanel-background-color: var(--cuqui-canvas) !important;
+  --urlbar-box-background-color: var(--cuqui-inset-bg) !important;
+  --urlbar-box-text-color: var(--cuqui-ink) !important;
 }
 
 :root[data-cuqui-theme="hearth-espresso"] {
@@ -1323,4 +1323,10 @@ panel-list {
   --cuqui-ink-secondary: #182B44BF;
   --cuqui-ink-muted: #182B4499;
   --cuqui-accent-soft: #315F9B26;
+}
+
+:root[cuqui-theme-override] {
+  --toolbox-background-image: none !important;
+  --lwt-header-image: none !important;
+  --lwt-additional-images: none !important;
 }
