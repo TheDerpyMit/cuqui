@@ -112,7 +112,7 @@ function getAppearanceFromPrefs() {
     frostTint: Math.max(0, Math.min(100, Services.prefs.getIntPref("cuqui.frostTint", 16))),
     windowTransparency: Math.max(0, Math.min(100, windowTransparency)),
     windows: Services.appinfo.OS === "WINNT",
-    preferCuquiTheme: Services.prefs.getBoolPref("cuqui.preferCuquiTheme", false),
+    preferCuquiTheme: Services.prefs.getBoolPref("cuqui.preferCuquiTheme", true),
     lightweight: Services.prefs.getBoolPref("cuqui.lightweight", lightweightDefault),
     shaderPaused: Services.prefs.getBoolPref("cuqui.shaderPaused", false),
     onboardingCompleted: Services.prefs.getBoolPref(

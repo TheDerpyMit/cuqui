@@ -71,7 +71,7 @@ export function ThemeStudio({
   onReplayOnboarding,
   spaces, activeSpace, onSelectSpace, onChangeSpaces, frameless, autoHide,
   lightweight = false, showSpaces, backdrop, windowTransparency = 84, frostClarity = false, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
-  firefoxTheme, preferCuquiTheme = false,
+  firefoxTheme, preferCuquiTheme = true,
   nativeRustLoaded = false,
   rustVersion = 'cuqui-core 0.1.0',
   idleSleepMs = 300_000,

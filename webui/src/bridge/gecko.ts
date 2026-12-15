@@ -135,7 +135,7 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   frostColor: "#8796ab",
   frostTint: 16,
   windows: false,
-  preferCuquiTheme: false,
+  preferCuquiTheme: true,
   lightweight: false,
   shaderPaused: false,
   activeSpace: 'personal',

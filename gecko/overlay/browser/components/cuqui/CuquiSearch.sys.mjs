@@ -159,15 +159,19 @@ function createSearch(win, openSettings) {
       const row = element("div", list);
       row.id = "cuqui-result-" + i;
       row.setAttribute("role", "option");
-      const icon = element("img", row);
-      icon.alt = "";
-      const fallback = `chrome://global/skin/icons/${item.completion ? "search-glass" : "defaultFavicon"}.svg`;
-      icon.onerror = () => {
-        icon.onerror = null;
-        icon.src = fallback;
-      };
-      icon.src = item.icon || (!item.completion && item.url && websiteURL(item.url) &&
-        !PrivateBrowsingUtils.isWindowPrivate(win) ? `page-icon:${item.url}` : fallback);
+      const iconSlot = element("div", row);
+      iconSlot.className = "cuqui-result-icon";
+      iconSlot.setAttribute("aria-hidden", "true");
+      iconSlot.dataset.kind = item.completion ? "search" : item.hint === "Action" ? "action" : "site";
+      const favicon = item.icon || (!item.completion && item.url && websiteURL(item.url) &&
+        !PrivateBrowsingUtils.isWindowPrivate(win) ? `page-icon:${item.url}` : null);
+      if (favicon) {
+        const icon = element("img", iconSlot);
+        icon.alt = "";
+        icon.onload = () => iconSlot.dataset.loaded = "true";
+        icon.onerror = () => icon.remove();
+        icon.src = favicon;
+      }
       element("span", row, item.label);
       element("small", row, item.hint);
       row.onmousedown = e => e.preventDefault();
