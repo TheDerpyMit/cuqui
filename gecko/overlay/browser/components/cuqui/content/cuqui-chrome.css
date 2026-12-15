@@ -1133,9 +1133,18 @@ panel-list {
   --button-text-color-menu-active: var(--cuqui-ink) !important;
 }
 
-.urlbarView {
+/* Paint both halves of Gecko's joint popover with the same opaque surface. */
+:root .urlbar,
+:root .urlbarView {
+  --cuqui-results-bg: color-mix(in srgb, var(--cuqui-canvas-mid) 94%, var(--cuqui-ink));
+  --urlbar-background-color-focus: var(--cuqui-results-bg) !important;
+  --toolbar-field-background-color-focus: var(--cuqui-results-bg) !important;
+  --toolbar-field-color-focus: var(--cuqui-ink) !important;
+}
+
+:root .urlbarView {
   color: var(--cuqui-ink) !important;
-  background-color: transparent !important;
+  background: var(--cuqui-results-bg) !important;
   --urlbarview-background-color-hover: var(--cuqui-hover-bg) !important;
   --urlbarview-background-color-selected: color-mix(in srgb, var(--cuqui-accent) 22%, var(--cuqui-elevated-bg)) !important;
   --urlbarview-text-color-hover: var(--cuqui-ink) !important;
@@ -1154,11 +1163,19 @@ panel-list {
   --link-color-hover: var(--cuqui-accent) !important;
 }
 
-.urlbarView-background {
-  background-color: var(--cuqui-elevated-bg) !important;
-  border: 1px solid var(--cuqui-border) !important;
+:root .urlbarView-background,
+:root .urlbar[open] > .urlbar-background {
+  background: var(--cuqui-results-bg) !important;
+  border-color: var(--cuqui-border) !important;
   box-shadow: var(--cuqui-shadow-elevated) !important;
-  backdrop-filter: blur(var(--cuqui-blur-elevated)) saturate(var(--cuqui-sat-elevated));
+}
+
+:root .urlbarView :is(.urlbarView-title, .urlbarView-row, .urlbarView-results) {
+  color: var(--cuqui-ink) !important;
+}
+
+:root .urlbarView :is(.urlbarView-url, .urlbarView-action, .urlbarView-group-label) {
+  color: var(--cuqui-ink-secondary) !important;
 }
 
 .urlbarView-results {

@@ -716,6 +716,7 @@ function applyAppearanceToWindow(win) {
     // Ignore if the pref is locked in test harness.
   }
 
+  themeSidebar(win);
   syncSpaceBarPlacement(win, layout);
   syncToolbarButtons(win);
 }
@@ -1493,6 +1494,45 @@ function readChromePalette(win) {
   return palette.canvas && palette.ink ? palette : null;
 }
 
+const SIDEBAR_PAGES = new Set(
+  ["history", "bookmarks", "syncedtabs", "opentabs", "customize"].map(
+    name => `chrome://browser/content/sidebar/sidebar-${name}.html`
+  )
+);
+
+function themeSidebar(win) {
+  const sidebar = win.document.getElementById("sidebar");
+  const doc = sidebar?.contentDocument;
+  if (!SIDEBAR_PAGES.has(doc?.documentURI) || !doc.documentElement) return;
+  const palette = readChromePalette(win);
+  if (!palette) return;
+
+  // The sidebar has its own document. Its shadow DOM controls inherit these tokens.
+  const { canvas, canvasMid, ink, inkSecondary, border, accent, hover, dark } = palette;
+  const colors = {
+    "color-scheme": dark ? "dark" : "light",
+    color: ink,
+    "background-color": canvas,
+    "--sidebar-text-color": ink,
+    "--sidebar-background-color": canvas,
+    "--sidebar-box-color": ink,
+    "--sidebar-box-background": canvasMid,
+    "--text-color": ink,
+    "--text-color-deemphasized": inkSecondary,
+    "--background-color-canvas": canvas,
+    "--background-color-box": canvasMid,
+    "--background-color-list-item-hover": hover,
+    "--input-text-background-color": canvasMid,
+    "--input-text-color": ink,
+    "--input-border-color": border,
+    "--border-color-deemphasized": border,
+    "--focus-outline-color": accent,
+  };
+  for (const [name, value] of Object.entries(colors)) {
+    doc.documentElement.style.setProperty(name, value, "important");
+  }
+}
+
 function applyInContentTheme(doc) {
   if (!doc?.documentElement) return;
   const win = Services.wm.getMostRecentWindow("navigator:browser");
@@ -2023,6 +2063,10 @@ export const CuquiChrome = {
       "cuqui.layout",
       "compact-top-bar"
     );
+    const sidebar = win.document.getElementById("sidebar");
+    const refreshSidebar = () => themeSidebar(win);
+    sidebar?.addEventListener("load", refreshSidebar, true);
+    win.__cuquiRemoveSidebarTheme = () => sidebar?.removeEventListener("load", refreshSidebar, true);
     injectToolbarControls(win);
     applyLayoutToWindow(win, layout);
     const syncTheme = () => {
@@ -2090,6 +2134,7 @@ export const CuquiChrome = {
     CuquiBrowserEffects.uninit(win);
     CuquiKeyboard.uninit(win);
     win.__cuquiRemoveThemeSync?.();
+    win.__cuquiRemoveSidebarTheme?.();
     win.__cuquiRemoveSnap?.();
     const timerId = windowTimers.get(win);
     if (timerId) {
