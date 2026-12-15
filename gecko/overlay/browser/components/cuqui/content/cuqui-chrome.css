@@ -1227,3 +1227,13 @@ panel-list {
 :root[cuqui-lightweight] :is(#nav-bar, #sidebar-container, #urlbar-background, .urlbarView-background) {
   backdrop-filter: none !important;
 }
+
+#cuqui-setup-drag { display: none; }
+#main-window[cuqui-setup] #cuqui-setup-drag {
+  display: block;
+  position: fixed;
+  inset: 0 176px auto 0;
+  height: 54px;
+  z-index: 2147483646;
+  -moz-window-dragging: drag;
+}

@@ -1071,7 +1071,8 @@ function attachWebUIBridge(doc) {
       Services.prefs.setBoolPref("cuqui.onboardingCompleted", true);
       const win = getChromeWin();
       if (win?.gBrowser) {
-        syncSetup(win);
+        win.__cuquiSetupTab = null;
+        win.document.documentElement.removeAttribute("cuqui-setup");
         win.gBrowser.loadURI(Services.io.newURI(pageUrl("start")), {
           loadFlags: Ci.nsIWebNavigation.LOAD_FLAGS_REPLACE_HISTORY,
           triggeringPrincipal:
@@ -1697,11 +1698,26 @@ function hideRemovedSettings(doc) {
 }
 
 function syncSetup(win) {
-  const root = win.document.documentElement;
-  const active = win.gBrowser.selectedBrowser?.currentURI?.spec === pageUrl("welcome") &&
-    !Services.prefs.getBoolPref("cuqui.onboardingCompleted", false) &&
-    !Services.env.exists("CUQUI_SMOKE_TEST_OUT");
+  if (Services.env.exists("CUQUI_SMOKE_TEST_OUT")) return;
+  const { gBrowser, document } = win;
+  const root = document.documentElement;
+  const setup = win.__cuquiSetupTab;
+  if (setup?.isConnected && !setup.closing) {
+    root.toggleAttribute("cuqui-setup", setup.linkedBrowser.currentURI?.spec === pageUrl("welcome"));
+    if (gBrowser.selectedTab !== setup) {
+      gBrowser.showTab(setup);
+      gBrowser.selectedTab = setup;
+    }
+    return;
+  }
+  const active = gBrowser.selectedBrowser?.currentURI?.spec === pageUrl("welcome");
+  win.__cuquiSetupTab = active ? gBrowser.selectedTab : null;
   root.toggleAttribute("cuqui-setup", active);
+  if (active && !document.getElementById("cuqui-setup-drag")) {
+    const strip = document.createXULElement("box");
+    strip.id = "cuqui-setup-drag";
+    document.body.appendChild(strip);
+  }
 }
 
 function attachShortcuts(win) {
@@ -1709,7 +1725,9 @@ function attachShortcuts(win) {
     const mod = ev.ctrlKey || ev.metaKey;
     if (win.document.documentElement.hasAttribute("cuqui-setup")) {
       // Keep navigation shortcuts out of setup while preserving window exit.
-      if (ev.key === "F11" || (mod && /^(t|n|l|k|tab|[1-9]| )$/i.test(ev.key))) {
+      const navigation = mod && /^(t|n|l|k|tab|[1-9]| |w|r|h|j|o|b|p|u|f|g|s|pageup|pagedown|,|\[|\])$/i.test(ev.key);
+      const history = ev.altKey && ["ArrowLeft", "ArrowRight", "Home"].includes(ev.key);
+      if (navigation || history || ["F5", "F6", "F11", "BrowserBack", "BrowserForward", "BrowserHome"].includes(ev.key)) {
         ev.preventDefault();
         ev.stopImmediatePropagation();
       }
@@ -2076,6 +2094,18 @@ export const CuquiChrome = {
     win.addEventListener("windowlwthemeupdate", syncTheme);
     win.__cuquiRemoveThemeSync = () => win.removeEventListener("windowlwthemeupdate", syncTheme);
     attachShortcuts(win);
+    const preventSetupNavigation = event => {
+      if (!win.__cuquiSetupTab) return;
+      if (event.type === "command" && !/^(cmd_(newNavigatorTab|newNavigator|openFile|close|preferences)|Browser:(Back|Forward|Home|Reload|NextTab|PrevTab))$/.test(event.target.id)) return;
+      if (event.type === "mousedown" && ![3, 4].includes(event.button)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    const guardedEvents = ["command", "mousedown", "drop", "contextmenu"];
+    for (const type of guardedEvents) win.addEventListener(type, preventSetupNavigation, true);
+    win.__cuquiRemoveSetupGuard = () => {
+      for (const type of guardedEvents) win.removeEventListener(type, preventSetupNavigation, true);
+    };
     syncSetup(win);
     win.__cuquiRemoveBangs = attachBangs(win);
     CuquiKeyboard.init(win);
@@ -2104,6 +2134,20 @@ export const CuquiChrome = {
 
       const progressListener = {
         onLocationChange(browser, progress, request, location) {
+          if (progress?.isTopLevel && win.__cuquiSetupTab?.linkedBrowser === browser &&
+              location?.spec !== pageUrl("welcome")) {
+            // Never display a different document with the address bar hidden.
+            win.document.documentElement.removeAttribute("cuqui-setup");
+            win.setTimeout(() => {
+              if (win.closed || win.__cuquiSetupTab?.linkedBrowser !== browser ||
+                  browser.currentURI?.spec === pageUrl("welcome")) return;
+              browser.loadURI(Services.io.newURI(pageUrl("welcome")), {
+                loadFlags: Ci.nsIWebNavigation.LOAD_FLAGS_REPLACE_HISTORY,
+                triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+              });
+            }, 0);
+            return;
+          }
           if (progress?.isTopLevel && location?.spec === "about:home") {
             win.setTimeout(() => routeHome(browser), 0);
           }
@@ -2134,6 +2178,7 @@ export const CuquiChrome = {
     CuquiBrowserEffects.uninit(win);
     CuquiKeyboard.uninit(win);
     win.__cuquiRemoveThemeSync?.();
+    win.__cuquiRemoveSetupGuard?.();
     win.__cuquiRemoveSidebarTheme?.();
     win.__cuquiRemoveSnap?.();
     const timerId = windowTimers.get(win);
