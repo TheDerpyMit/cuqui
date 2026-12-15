@@ -225,3 +225,14 @@
   .widget-tray button, .start-links button { transition: transform 130ms ease-out, background 130ms; }
   .widget-tray button:hover, .start-links button:hover { transform: translateY(-3px); }
 }
+.bang-hint {
+  max-width: 42%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  background: var(--glass-active);
+  color: var(--accent-primary);
+  padding: 5px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+}

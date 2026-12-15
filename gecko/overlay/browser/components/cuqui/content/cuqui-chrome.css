@@ -879,3 +879,14 @@ findbar {
 @keyframes cuqui-search-arrive {
   from { opacity: 0; transform: translateY(-10px) scale(.975); }
 }
+#cuqui-bang-hint {
+  max-width: 36%;
+  align-self: center;
+  color: var(--cuqui-accent);
+  background: var(--cuqui-accent-soft);
+  padding: 3px 9px;
+  border-radius: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

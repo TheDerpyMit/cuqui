@@ -10,6 +10,7 @@ import {
 } from "resource://gre/modules/Timer.sys.mjs";
 import { CuquiNative } from "moz-src:///browser/components/cuqui/CuquiNative.sys.mjs";
 import { CuquiAddons } from "moz-src:///browser/components/cuqui/CuquiAddons.sys.mjs";
+import { attachBangs, matchBang } from "moz-src:///browser/components/cuqui/CuquiBangs.sys.mjs";
 import { CuquiBrowserEffects } from "moz-src:///browser/components/cuqui/CuquiBrowserEffects.sys.mjs";
 import { CuquiKeyboard } from "moz-src:///browser/components/cuqui/CuquiKeyboard.sys.mjs";
 import { CuquiResources } from "moz-src:///browser/components/cuqui/CuquiResources.sys.mjs";
@@ -535,12 +536,16 @@ function attachWebUIBridge(doc) {
       broadcastState();
     },
 
+    bangHint(input) {
+      return Cu.cloneInto(matchBang(input), contentWin);
+    },
+
     navigate(input) {
       const win = getChromeWin();
       if (!win?.gBrowser) {
         return;
       }
-      const targetUrl = resolveInputToUrl(input);
+      const targetUrl = matchBang(input)?.target || resolveInputToUrl(input);
       win.gBrowser.loadURI(Services.io.newURI(targetUrl), {
         triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
       });
@@ -1277,6 +1282,7 @@ export const CuquiChrome = {
     injectToolbarControls(win);
     applyLayoutToWindow(win, layout);
     attachShortcuts(win);
+    win.__cuquiRemoveBangs = attachBangs(win);
     CuquiKeyboard.init(win);
     CuquiResources.init(win);
     CuquiBrowserEffects.init(win);
@@ -1324,6 +1330,7 @@ export const CuquiChrome = {
   },
 
   uninit(win) {
+    win.__cuquiRemoveBangs?.();
     CuquiResources.uninit(win);
     CuquiBrowserEffects.uninit(win);
     CuquiKeyboard.uninit(win);

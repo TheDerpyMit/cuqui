@@ -82,6 +82,7 @@ export function StartPage({
 
 }: StartPageProps) {
   const [query, setQuery] = useState('');
+  const bang = window.cuquiGecko?.bangHint?.(query);
   const [editing, setEditing] = useState(false);
 
   const [options, setOptions] = useState(loadOptions);
@@ -233,10 +234,20 @@ export function StartPage({
           <input
             type="text"
             value={query}
+            onKeyDown={e => {
+              if (bang && e.key === 'Tab' && !e.shiftKey && !e.nativeEvent.isComposing &&
+                  (!bang.target || !query.includes(' '))) {
+                e.preventDefault();
+                setQuery(bang.completion);
+              }
+            }}
             onChange={e => setQuery(e.target.value)}
             placeholder="Search the web or enter an address"
             aria-label="Search the web or enter an address"
           />
+          {bang && <span className="bang-hint" role="status" title={bang.host}>
+            {bang.target ? bang.name : `Tab → !${bang.tag} · ${bang.name}`}
+          </span>}
           <button type="submit" aria-label="Go" disabled={!query.trim() && !onOpenCommandPalette}>
             <ArrowRight size={19} />
           </button>

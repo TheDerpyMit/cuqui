@@ -24,6 +24,8 @@ Cuqui is a desktop browser built on Firefox’s Gecko engine. Keep school, work,
 
 ## Make it yours
 
+Type `!yt jazz`, `!gh cuqui`, or `!w astronomy` in the address bar or start page to search a site directly. Press Tab to complete a suggested shortcut. Cuqui bundles the HTTPS search entries from [Helium’s bang catalog](https://helium.computer/bangs).
+
 | Feature | What you can do |
 | :--- | :--- |
 | **Start page** | Pin your favorite sites, drag tiles into place, and choose what appears around the search bar. |

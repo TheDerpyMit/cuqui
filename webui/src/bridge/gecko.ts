@@ -76,6 +76,9 @@ export interface CuquiGeckoBridge {
   setStartOptions: (json: string) => void;
   setShortcuts: (shortcuts: QuickShortcut[]) => void;
   navigate: (input: string) => void;
+  bangHint: (input: string) => {
+    name: string; tag: string; host: string; completion: string; target: string | null;
+  } | null;
   completeOnboarding: () => void;
   onStateChange: (cb: (state: CuquiGeckoState) => void) => () => void;
 }
