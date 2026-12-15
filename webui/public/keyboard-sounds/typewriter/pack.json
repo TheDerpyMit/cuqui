@@ -1,0 +1,27 @@
+{
+  "format": "wmkeyboard-sound-pack",
+  "version": 1,
+  "id": "typewriter",
+  "name": "Typewriter",
+  "author": "Monkeytype contributors",
+  "packVersion": "1.0.0",
+  "description": "A real typebar striking the platen, with the carriage rattle left in. Six recordings \u2014 the variation is most of the effect \u2014 and the typebar falling back is its own sound on key-up.",
+  "gain": 1.0,
+  "press": [
+    "sounds/1.wav",
+    "sounds/2.wav",
+    "sounds/3.wav",
+    "sounds/4.wav",
+    "sounds/5.wav",
+    "sounds/6.wav"
+  ],
+  "release": [
+    "sounds/1-up.wav",
+    "sounds/2-up.wav",
+    "sounds/3-up.wav",
+    "sounds/4-up.wav",
+    "sounds/5-up.wav",
+    "sounds/6-up.wav"
+  ],
+  "roles": {}
+}

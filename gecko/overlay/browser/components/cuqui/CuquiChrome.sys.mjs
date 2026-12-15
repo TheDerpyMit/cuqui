@@ -10,6 +10,7 @@ import {
 } from "resource://gre/modules/Timer.sys.mjs";
 import { CuquiNative } from "moz-src:///browser/components/cuqui/CuquiNative.sys.mjs";
 import { CuquiAddons } from "moz-src:///browser/components/cuqui/CuquiAddons.sys.mjs";
+import { CuquiKeyboard } from "moz-src:///browser/components/cuqui/CuquiKeyboard.sys.mjs";
 import { CuquiSpaces } from "moz-src:///browser/components/cuqui/CuquiSpaces.sys.mjs";
 import { CuquiUpdates } from "moz-src:///browser/components/cuqui/CuquiUpdates.sys.mjs";
 
@@ -436,6 +437,22 @@ function attachWebUIBridge(doc) {
 
     async prepareUpdate() {
       return Cu.cloneInto(await CuquiUpdates.prepare(), contentWin);
+    },
+
+    getKeyboardSounds() {
+      return Cu.cloneInto(CuquiKeyboard.settings(), contentWin);
+    },
+
+    setKeyboardSounds(patch) {
+      return Cu.cloneInto(CuquiKeyboard.configure(patch), contentWin);
+    },
+
+    previewKeyboardSound() {
+      const win = getChromeWin();
+      if (win?.gBrowser?.selectedBrowser?.contentWindow === contentWin &&
+          contentWin.windowUtils.isHandlingUserInput) {
+        void CuquiKeyboard.preview(win);
+      }
     },
 
     async installUpdate() {
@@ -1220,6 +1237,7 @@ export const CuquiChrome = {
     injectToolbarControls(win);
     applyLayoutToWindow(win, layout);
     attachShortcuts(win);
+    CuquiKeyboard.init(win);
 
     const gBrowser = win.gBrowser;
     if (gBrowser) {
@@ -1264,6 +1282,7 @@ export const CuquiChrome = {
   },
 
   uninit(win) {
+    CuquiKeyboard.uninit(win);
     win.__cuquiRemoveSnap?.();
     const timerId = windowTimers.get(win);
     if (timerId) {

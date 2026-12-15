@@ -1,0 +1,37 @@
+import { useState } from 'react';
+import type { KeyboardSoundsPatch } from '../bridge/gecko';
+
+export function KeyboardSoundSettings() {
+  const bridge = window.cuquiGecko;
+  const [settings, setSettings] = useState(() => bridge?.getKeyboardSounds?.());
+  if (!settings || !bridge) return null;
+
+  function change(patch: KeyboardSoundsPatch) {
+    if (bridge) setSettings(bridge.setKeyboardSounds(patch));
+  }
+
+  return <>
+    <h2>Keyboard sounds</h2>
+    <label>
+      <span>Play sounds while typing<small>Muted in private windows and password fields.</small></span>
+      <input type="checkbox" role="switch" checked={settings.enabled}
+        onChange={event => change({ enabled: event.target.checked })} />
+    </label>
+    <label>Sound pack
+      <select value={settings.pack} onChange={event => change({ pack: event.target.value })}>
+        {Object.entries(settings.packs).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+      </select>
+    </label>
+    <label>
+      <span>Volume</span>
+      <span className="window-transparency-control">
+        <input type="range" min={0} max={100} value={settings.volume} aria-label="Keyboard sound volume"
+          aria-valuetext={`${settings.volume}%`} onChange={event => change({ volume: event.target.valueAsNumber })} />
+        <span aria-hidden="true">{settings.volume}%</span>
+      </span>
+    </label>
+    <button type="button" disabled={settings.volume === 0} onClick={() => bridge.previewKeyboardSound()}>
+      Preview sound
+    </button>
+  </>;
+}

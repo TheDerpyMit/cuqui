@@ -1,0 +1,17 @@
+{
+  "format": "wmkeyboard-sound-pack",
+  "version": 1,
+  "id": "click",
+  "name": "Click",
+  "author": "Monkeytype contributors",
+  "packVersion": "1.0.0",
+  "description": "Monkeytype's default: a dry, very short interface click with no body under it. The quietest thing in the pack and the easiest to type on for hours.",
+  "gain": 1.0,
+  "press": [
+    "sounds/1.wav",
+    "sounds/2.wav",
+    "sounds/3.wav"
+  ],
+  "release": [],
+  "roles": {}
+}

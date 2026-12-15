@@ -1,0 +1,17 @@
+{
+  "format": "wmkeyboard-sound-pack",
+  "version": 1,
+  "id": "pop",
+  "name": "Pop",
+  "author": "Monkeytype contributors",
+  "packVersion": "1.0.0",
+  "description": "A soft bubble pop: a low blip with a quick downward bend and almost no attack. Rounded where Click is dry.",
+  "gain": 1.0,
+  "press": [
+    "sounds/1.wav",
+    "sounds/2.wav",
+    "sounds/3.wav"
+  ],
+  "release": [],
+  "roles": {}
+}

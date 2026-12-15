@@ -8,6 +8,15 @@ export type CuquiUpdateResult =
   | { status: 'ready'; tag: string; portable: boolean }
   | { status: 'current' | 'unsupported' | 'busy' | 'error' | 'installing' };
 
+export interface CuquiKeyboardSettings {
+  enabled: boolean;
+  pack: string;
+  volume: number;
+  packs: Record<string, string>;
+}
+
+export type KeyboardSoundsPatch = Partial<Omit<CuquiKeyboardSettings, 'packs'>>;
+
 export interface CuquiGeckoState {
   theme: ThemeId;
   glass: GlassDensity;
@@ -46,6 +55,9 @@ export interface CuquiGeckoBridge {
   setDefaultBrowser: () => void;
   prepareUpdate: () => Promise<CuquiUpdateResult>;
   installUpdate: () => Promise<CuquiUpdateResult>;
+  getKeyboardSounds: () => CuquiKeyboardSettings;
+  setKeyboardSounds: (patch: KeyboardSoundsPatch) => CuquiKeyboardSettings;
+  previewKeyboardSound: () => void;
   setIdleSleepMs: (ms: number) => void;
   sleepBackgroundTabsNow: () => number;
   switchSpace: (space: SpaceKey) => void;
