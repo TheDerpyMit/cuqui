@@ -686,6 +686,21 @@ function applyAppearanceToWindow(win) {
     : (isLight ? "light" : "dark");
   root.dataset.cuquiSpace = CuquiSpaces.getActiveSpace(win);
 
+  try {
+    if (firefoxTheme.active) {
+      if (Services.prefs.prefHasUserValue("ui.systemUsesDarkTheme")) {
+        Services.prefs.clearUserPref("ui.systemUsesDarkTheme");
+      }
+    } else {
+      const schemePref = isLight ? 0 : 1;
+      if (Services.prefs.getIntPref("ui.systemUsesDarkTheme", -1) !== schemePref) {
+        Services.prefs.setIntPref("ui.systemUsesDarkTheme", schemePref);
+      }
+    }
+  } catch {
+    // Ignore if the pref is locked in test harness.
+  }
+
   syncSpaceBarPlacement(win, layout);
   syncToolbarButtons(win);
 }
@@ -764,6 +779,10 @@ function broadcastState(spaceWindow = null) {
       try {
         const browser = tab.linkedBrowser;
         const href = browser?.currentURI?.spec || "";
+        if (isInContentPage(href)) {
+          applyInContentTheme(browser.contentDocument);
+          continue;
+        }
         if (!href.startsWith("chrome://cuqui/content/webui/")) {
           continue;
         }
@@ -1069,8 +1088,11 @@ function ensureGlobalObservers() {
         const href = subject?.location?.href || "";
         if (href.startsWith("chrome://cuqui/content/webui/")) {
           attachWebUIBridge(subject);
-        } else if (href.startsWith("about:preferences")) {
-          hideRemovedSettings(subject);
+        } else if (isInContentPage(href)) {
+          applyInContentTheme(subject);
+          if (href.startsWith("about:preferences")) {
+            hideRemovedSettings(subject);
+          }
         }
       } else if (topic === "cuqui-state-dirty") {
         broadcastState(subject);
@@ -1416,6 +1438,163 @@ function injectTabBarLogo(win) {
   logo.setAttribute("src", "chrome://branding/content/about-logo.png");
   logo.setAttribute("aria-hidden", "true");
   tabsToolbar.prepend(logo);
+}
+
+const IN_CONTENT_PAGE = /^about:(preferences|addons|config|downloads|profiles|support|networking|debugging|processes|performance|memory|serviceworkers|certificate|logins)(?:[#?/]|$)/;
+
+function isInContentPage(href) {
+  return IN_CONTENT_PAGE.test(String(href || ""));
+}
+
+function readChromePalette(win) {
+  const root = win?.document?.documentElement;
+  if (!root) return null;
+  const style = win.getComputedStyle(root);
+  const value = name => style.getPropertyValue(name).trim();
+  const palette = {
+    canvas: value("--cuqui-canvas"),
+    canvasMid: value("--cuqui-canvas-mid"),
+    inset: value("--cuqui-inset-bg"),
+    card: value("--cuqui-card-bg"),
+    elevated: value("--cuqui-elevated-bg"),
+    hover: value("--cuqui-hover-bg"),
+    border: value("--cuqui-border"),
+    borderSubtle: value("--cuqui-border-subtle"),
+    ink: value("--cuqui-ink"),
+    inkSecondary: value("--cuqui-ink-secondary"),
+    inkMuted: value("--cuqui-ink-muted"),
+    accent: value("--cuqui-accent"),
+    accentSoft: value("--cuqui-accent-soft"),
+    https: value("--cuqui-https"),
+    httpsBg: value("--cuqui-https-bg"),
+    shadow: value("--cuqui-shadow-elevated"),
+    focus: value("--cuqui-focus-ring"),
+    dark: root.dataset.cuquiPolarity !== "light",
+  };
+  return palette.canvas && palette.ink ? palette : null;
+}
+
+function applyInContentTheme(doc) {
+  if (!doc?.documentElement) return;
+  const win = Services.wm.getMostRecentWindow("navigator:browser");
+  const palette = readChromePalette(win);
+  if (!palette) return;
+  const {
+    canvas, canvasMid, inset, card, elevated, hover, border, borderSubtle,
+    ink, inkSecondary, inkMuted, accent, accentSoft, https, httpsBg, shadow,
+    focus, dark,
+  } = palette;
+  let style = doc.getElementById("cuqui-in-content-theme");
+  if (!style) {
+    style = doc.createElementNS("http://www.w3.org/1999/xhtml", "style");
+    style.id = "cuqui-in-content-theme";
+    doc.documentElement.appendChild(style);
+  }
+  style.textContent = `
+    :root {
+      color-scheme: ${dark ? "dark" : "light"} !important;
+      --background-color-canvas: ${canvas} !important;
+      --background-color-box: ${card} !important;
+      --background-color-box-info: ${elevated} !important;
+      --background-color-list-item-hover: ${hover} !important;
+      --background-color-success: ${httpsBg} !important;
+      --background-color-warning: ${accentSoft} !important;
+      --background-color-critical: ${hover} !important;
+      --card-background-color: ${card} !important;
+      --card-border-color: ${borderSubtle} !important;
+      --card-box-shadow: ${shadow} !important;
+      --dialog-background-color: ${elevated} !important;
+      --popup-background-color: ${elevated} !important;
+      --popup-box-shadow: ${shadow} !important;
+      --background-color-overlay: color-mix(in srgb, ${canvas} 72%, transparent) !important;
+      --text-color: ${ink} !important;
+      --text-color-deemphasized: ${inkSecondary} !important;
+      --text-color-disabled: ${inkMuted} !important;
+      --text-color-list-item-hover: ${ink} !important;
+      --border-color: ${border} !important;
+      --border-color-deemphasized: ${borderSubtle} !important;
+      --border-color-interactive: ${border} !important;
+      --border-color-interactive-hover: ${accent} !important;
+      --border-color-interactive-active: ${accent} !important;
+      --color-accent-primary: ${accent} !important;
+      --color-accent-primary-hover: color-mix(in srgb, ${accent} 86%, ${ink}) !important;
+      --color-accent-primary-active: color-mix(in srgb, ${accent} 82%, ${canvas}) !important;
+      --color-accent-primary-selected: ${accent} !important;
+      --button-background-color: ${inset} !important;
+      --button-background-color-hover: ${hover} !important;
+      --button-background-color-active: ${accentSoft} !important;
+      --button-background-color-ghost: transparent !important;
+      --button-background-color-ghost-hover: ${hover} !important;
+      --button-background-color-ghost-active: ${accentSoft} !important;
+      --button-background-color-menu: transparent !important;
+      --button-background-color-menu-hover: ${hover} !important;
+      --button-background-color-menu-active: ${accentSoft} !important;
+      --button-background-color-primary: ${accent} !important;
+      --button-background-color-primary-hover: color-mix(in srgb, ${accent} 86%, ${ink}) !important;
+      --button-background-color-primary-active: color-mix(in srgb, ${accent} 82%, ${canvas}) !important;
+      --button-text-color: ${ink} !important;
+      --button-text-color-hover: ${ink} !important;
+      --button-text-color-active: ${ink} !important;
+      --button-text-color-ghost: ${inkSecondary} !important;
+      --button-text-color-ghost-hover: ${ink} !important;
+      --button-text-color-ghost-active: ${ink} !important;
+      --button-text-color-menu: ${ink} !important;
+      --button-text-color-menu-hover: ${ink} !important;
+      --button-text-color-menu-active: ${ink} !important;
+      --button-text-color-primary: ${canvas} !important;
+      --button-border-color: ${border} !important;
+      --button-border-color-hover: ${accent} !important;
+      --button-border-color-active: ${accent} !important;
+      --input-background-color: ${inset} !important;
+      --input-text-color: ${ink} !important;
+      --input-border-color: ${border} !important;
+      --input-border-color-hover: ${border} !important;
+      --link-color: ${accent} !important;
+      --link-color-hover: ${accent} !important;
+      --link-color-active: ${accent} !important;
+      --focus-outline-color: ${accent} !important;
+      --panel-background-color: ${elevated} !important;
+      --panel-text-color: ${ink} !important;
+      --panel-border-color: ${border} !important;
+      --panel-separator-color: ${borderSubtle} !important;
+      --panel-item-hover-bgcolor: ${hover} !important;
+      --panel-item-active-bgcolor: ${accentSoft} !important;
+      --panel-item-hover-color: ${ink} !important;
+      --panel-item-active-color: ${ink} !important;
+      --panel-list-background-color: ${elevated} !important;
+      --panel-list-text-color: ${ink} !important;
+      --panel-list-border-color: ${border} !important;
+      --panel-list-box-shadow: ${shadow} !important;
+      --sidebar-background-color: ${canvasMid} !important;
+      --sidebar-text-color: ${ink} !important;
+      --sidebar-border-color: ${borderSubtle} !important;
+      --in-content-page-background: ${canvas} !important;
+      --in-content-page-color: ${ink} !important;
+      --in-content-box-background: ${card} !important;
+      --in-content-box-border-color: ${border} !important;
+      --in-content-border-color: ${border} !important;
+      --in-content-text-color: ${ink} !important;
+      --in-content-link-color: ${accent} !important;
+      --in-content-primary-button-background: ${accent} !important;
+      --in-content-primary-button-text-color: ${canvas} !important;
+      --in-content-focus-outline-color: ${accent} !important;
+    }
+    panel-list {
+      color-scheme: ${dark ? "dark" : "light"} !important;
+      --panel-list-background-color: ${elevated} !important;
+      --panel-list-text-color: ${ink} !important;
+      --panel-list-border-color: ${border} !important;
+      --background-color-box: ${elevated} !important;
+      --text-color: ${ink} !important;
+      --text-color-deemphasized: ${inkSecondary} !important;
+      --button-background-color-menu-hover: ${hover} !important;
+      --button-background-color-menu-active: ${accentSoft} !important;
+      --button-text-color-menu: ${ink} !important;
+      --button-text-color-menu-hover: ${ink} !important;
+      --button-text-color-menu-active: ${ink} !important;
+    }
+    html, body { background-color: ${canvas} !important; color: ${ink} !important; }
+  `;
 }
 
 function hideRemovedSettings(doc) {

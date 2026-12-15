@@ -958,3 +958,251 @@ findbar {
 :root[cuqui-native-theme] :is(.urlbar, #urlbar-input, .urlbar-input) {
   color: var(--cuqui-ink) !important;
 }
+
+/* ==========================================================================
+   Firefox 162 chrome design tokens, menus, panels & URL bar results
+   ========================================================================== */
+
+:root {
+  --background-color-canvas: var(--cuqui-canvas) !important;
+  --background-color-box: var(--cuqui-card-bg) !important;
+  --background-color-box-info: var(--cuqui-elevated-bg) !important;
+  --background-color-list-item-hover: var(--cuqui-hover-bg) !important;
+  --background-color-success: var(--cuqui-https-bg) !important;
+  --background-color-warning: var(--cuqui-accent-soft) !important;
+  --background-color-critical: var(--cuqui-hover-bg) !important;
+  --card-background-color: var(--cuqui-card-bg) !important;
+  --card-border-color: var(--cuqui-border-subtle) !important;
+  --card-box-shadow: var(--cuqui-shadow-elevated) !important;
+  --dialog-background-color: var(--cuqui-elevated-bg) !important;
+  --popup-background-color: var(--cuqui-elevated-bg) !important;
+  --popup-box-shadow: var(--cuqui-shadow-elevated) !important;
+  --background-color-overlay: color-mix(in srgb, var(--cuqui-canvas) 72%, transparent) !important;
+  --text-color: var(--cuqui-ink) !important;
+  --text-color-deemphasized: var(--cuqui-ink-secondary) !important;
+  --text-color-disabled: var(--cuqui-ink-muted) !important;
+  --text-color-list-item-hover: var(--cuqui-ink) !important;
+  --border-color: var(--cuqui-border) !important;
+  --border-color-deemphasized: var(--cuqui-border-subtle) !important;
+  --border-color-transparent: transparent !important;
+  --border-color-interactive: var(--cuqui-border) !important;
+  --border-color-interactive-hover: var(--cuqui-accent) !important;
+  --border-color-interactive-active: var(--cuqui-accent) !important;
+  --color-accent-primary: var(--cuqui-accent) !important;
+  --color-accent-primary-hover: color-mix(in srgb, var(--cuqui-accent) 86%, var(--cuqui-ink)) !important;
+  --color-accent-primary-active: color-mix(in srgb, var(--cuqui-accent) 82%, var(--cuqui-canvas)) !important;
+  --color-accent-primary-selected: var(--cuqui-accent) !important;
+  --button-background-color: var(--cuqui-inset-bg) !important;
+  --button-background-color-hover: var(--cuqui-hover-bg) !important;
+  --button-background-color-active: var(--cuqui-accent-soft) !important;
+  --button-background-color-ghost: transparent !important;
+  --button-background-color-ghost-hover: var(--cuqui-hover-bg) !important;
+  --button-background-color-ghost-active: var(--cuqui-accent-soft) !important;
+  --button-background-color-menu: transparent !important;
+  --button-background-color-menu-hover: var(--cuqui-hover-bg) !important;
+  --button-background-color-menu-active: var(--cuqui-accent-soft) !important;
+  --button-background-color-menu-disabled: transparent !important;
+  --button-background-color-primary: var(--cuqui-accent) !important;
+  --button-background-color-primary-hover: color-mix(in srgb, var(--cuqui-accent) 86%, var(--cuqui-ink)) !important;
+  --button-background-color-primary-active: color-mix(in srgb, var(--cuqui-accent) 82%, var(--cuqui-canvas)) !important;
+  --button-text-color: var(--cuqui-ink) !important;
+  --button-text-color-hover: var(--cuqui-ink) !important;
+  --button-text-color-active: var(--cuqui-ink) !important;
+  --button-text-color-ghost: var(--cuqui-ink-secondary) !important;
+  --button-text-color-ghost-hover: var(--cuqui-ink) !important;
+  --button-text-color-ghost-active: var(--cuqui-ink) !important;
+  --button-text-color-menu: var(--cuqui-ink) !important;
+  --button-text-color-menu-hover: var(--cuqui-ink) !important;
+  --button-text-color-menu-active: var(--cuqui-ink) !important;
+  --button-text-color-primary: var(--cuqui-canvas) !important;
+  --button-border-color: var(--cuqui-border) !important;
+  --button-border-color-hover: var(--cuqui-accent) !important;
+  --button-border-color-active: var(--cuqui-accent) !important;
+  --input-background-color: var(--cuqui-inset-bg) !important;
+  --input-text-color: var(--cuqui-ink) !important;
+  --input-border-color: var(--cuqui-border) !important;
+  --input-border-color-hover: var(--cuqui-border) !important;
+  --link-color: var(--cuqui-accent) !important;
+  --link-color-hover: var(--cuqui-accent) !important;
+  --link-color-active: var(--cuqui-accent) !important;
+  --focus-outline-color: var(--cuqui-accent) !important;
+  --panel-background-color: var(--cuqui-elevated-bg) !important;
+  --panel-text-color: var(--cuqui-ink) !important;
+  --panel-border-color: var(--cuqui-border) !important;
+  --panel-separator-color: var(--cuqui-border-subtle) !important;
+  --panel-item-hover-bgcolor: var(--cuqui-hover-bg) !important;
+  --panel-item-active-bgcolor: var(--cuqui-accent-soft) !important;
+  --panel-item-hover-color: var(--cuqui-ink) !important;
+  --panel-item-active-color: var(--cuqui-ink) !important;
+  --panel-list-background-color: var(--cuqui-elevated-bg) !important;
+  --panel-list-text-color: var(--cuqui-ink) !important;
+  --panel-list-border-color: var(--cuqui-border) !important;
+  --panel-list-box-shadow: var(--cuqui-shadow-elevated) !important;
+  --toolbar-field-background-color: var(--cuqui-inset-bg) !important;
+  --toolbar-field-text-color: var(--cuqui-ink) !important;
+  --toolbar-field-background-color-focus: var(--cuqui-elevated-bg) !important;
+  --toolbar-field-text-color-focus: var(--cuqui-ink) !important;
+  --toolbar-field-border-color: var(--cuqui-border) !important;
+  --toolbar-field-border-color-focus: var(--cuqui-accent) !important;
+  --urlbar-background-color: var(--cuqui-inset-bg) !important;
+  --urlbar-background-color-focus: var(--cuqui-elevated-bg) !important;
+  --urlbarview-background-color-hover: var(--cuqui-hover-bg) !important;
+  --urlbarview-background-color-selected: color-mix(in srgb, var(--cuqui-accent) 22%, var(--cuqui-elevated-bg)) !important;
+  --urlbarview-text-color-hover: var(--cuqui-ink) !important;
+  --urlbarview-text-color-selected: var(--cuqui-ink) !important;
+  --urlbarview-text-color-action: var(--cuqui-accent) !important;
+  --urlbarview-text-color-secondary: var(--cuqui-ink-muted) !important;
+  --urlbarview-separator-color: var(--cuqui-border-subtle) !important;
+  --urlbarview-result-button-selected-color: var(--cuqui-ink) !important;
+  --urlbarview-result-button-selected-background-color: var(--cuqui-hover-bg) !important;
+  --urlbarview-action-button-background-color: var(--cuqui-inset-bg) !important;
+  --urlbarview-action-button-background-color-hover: var(--cuqui-hover-bg) !important;
+  --urlbar-box-background-color: var(--cuqui-inset-bg) !important;
+  --urlbar-box-background-color-hover: var(--cuqui-hover-bg) !important;
+  --urlbar-box-background-color-active: var(--cuqui-accent-soft) !important;
+  --urlbar-box-background-color-focus: var(--cuqui-hover-bg) !important;
+  --urlbar-box-text-color: var(--cuqui-ink) !important;
+  --urlbar-box-text-color-hover: var(--cuqui-ink) !important;
+  --urlbar-box-text-color-active: var(--cuqui-ink) !important;
+  --urlbar-box-text-color-focus: var(--cuqui-ink) !important;
+  --urlbar-icon-fill-opacity: 0.85 !important;
+}
+
+panel,
+menupopup,
+#PopupAutoComplete,
+#PopupSearchAutoComplete,
+#PopupAutoCompleteRichResult {
+  color-scheme: inherit !important;
+  --panel-background: var(--cuqui-elevated-bg) !important;
+  --panel-background-color: var(--cuqui-elevated-bg) !important;
+  --panel-color: var(--cuqui-ink) !important;
+  --panel-text-color: var(--cuqui-ink) !important;
+  --panel-border-color: var(--cuqui-border) !important;
+  --panel-border-radius: 14px !important;
+  --panel-separator-color: var(--cuqui-border-subtle) !important;
+  --panel-item-hover-bgcolor: var(--cuqui-hover-bg) !important;
+  --panel-item-active-bgcolor: var(--cuqui-accent-soft) !important;
+  --panel-item-hover-color: var(--cuqui-ink) !important;
+  --panel-item-active-color: var(--cuqui-ink) !important;
+  --panel-description-color: var(--cuqui-ink-secondary) !important;
+  --panel-disabled-color: var(--cuqui-ink-muted) !important;
+  --panel-ui-icon-fill: currentColor !important;
+  --arrowpanel-background: var(--cuqui-elevated-bg) !important;
+  --arrowpanel-color: var(--cuqui-ink) !important;
+  --arrowpanel-border-color: var(--cuqui-border) !important;
+  --arrowpanel-dimmed: var(--cuqui-hover-bg) !important;
+  --arrowpanel-dimmed-further: var(--cuqui-accent-soft) !important;
+  --background-color-canvas: var(--cuqui-elevated-bg) !important;
+  --background-color-box: var(--cuqui-elevated-bg) !important;
+  --background-color-list-item-hover: var(--cuqui-hover-bg) !important;
+  --text-color: var(--cuqui-ink) !important;
+  --text-color-deemphasized: var(--cuqui-ink-secondary) !important;
+  --text-color-disabled: var(--cuqui-ink-muted) !important;
+  --border-color: var(--cuqui-border) !important;
+  --border-color-deemphasized: var(--cuqui-border-subtle) !important;
+  --button-background-color: var(--cuqui-inset-bg) !important;
+  --button-background-color-hover: var(--cuqui-hover-bg) !important;
+  --button-background-color-active: var(--cuqui-accent-soft) !important;
+  --button-background-color-menu: transparent !important;
+  --button-background-color-menu-hover: var(--cuqui-hover-bg) !important;
+  --button-background-color-menu-active: var(--cuqui-accent-soft) !important;
+  --button-text-color: var(--cuqui-ink) !important;
+  --button-text-color-menu: var(--cuqui-ink) !important;
+  --button-text-color-menu-hover: var(--cuqui-ink) !important;
+  --button-text-color-menu-active: var(--cuqui-ink) !important;
+  --link-color: var(--cuqui-accent) !important;
+  --focus-outline-color: var(--cuqui-accent) !important;
+}
+
+panel-list {
+  color-scheme: inherit !important;
+  --panel-list-background-color: var(--cuqui-elevated-bg) !important;
+  --panel-list-text-color: var(--cuqui-ink) !important;
+  --panel-list-border-color: var(--cuqui-border) !important;
+  --panel-list-border-radius: 14px !important;
+  --panel-list-box-shadow: var(--cuqui-shadow-elevated) !important;
+  --background-color-box: var(--cuqui-elevated-bg) !important;
+  --text-color: var(--cuqui-ink) !important;
+  --text-color-deemphasized: var(--cuqui-ink-secondary) !important;
+  --border-color-deemphasized: var(--cuqui-border) !important;
+  --button-background-color-menu-hover: var(--cuqui-hover-bg) !important;
+  --button-background-color-menu-active: var(--cuqui-accent-soft) !important;
+  --button-text-color-menu: var(--cuqui-ink) !important;
+  --button-text-color-menu-hover: var(--cuqui-ink) !important;
+  --button-text-color-menu-active: var(--cuqui-ink) !important;
+}
+
+.urlbarView {
+  color: var(--cuqui-ink) !important;
+  background-color: transparent !important;
+  --urlbarview-background-color-hover: var(--cuqui-hover-bg) !important;
+  --urlbarview-background-color-selected: color-mix(in srgb, var(--cuqui-accent) 22%, var(--cuqui-elevated-bg)) !important;
+  --urlbarview-text-color-hover: var(--cuqui-ink) !important;
+  --urlbarview-text-color-selected: var(--cuqui-ink) !important;
+  --urlbarview-text-color-action: var(--cuqui-accent) !important;
+  --urlbarview-text-color-secondary: var(--cuqui-ink-secondary) !important;
+  --urlbarview-separator-color: var(--cuqui-border-subtle) !important;
+  --urlbarview-result-button-selected-color: var(--cuqui-ink) !important;
+  --urlbarview-result-button-selected-background-color: var(--cuqui-hover-bg) !important;
+  --urlbarview-action-button-background-color: var(--cuqui-inset-bg) !important;
+  --urlbarview-action-button-background-color-hover: var(--cuqui-hover-bg) !important;
+  --panel-background-color: var(--cuqui-elevated-bg) !important;
+  --panel-text-color: var(--cuqui-ink) !important;
+  --panel-border-color: var(--cuqui-border) !important;
+  --link-color: var(--cuqui-accent) !important;
+  --link-color-hover: var(--cuqui-accent) !important;
+}
+
+.urlbarView-background {
+  background-color: var(--cuqui-elevated-bg) !important;
+  border: 1px solid var(--cuqui-border) !important;
+  box-shadow: var(--cuqui-shadow-elevated) !important;
+  backdrop-filter: blur(var(--cuqui-blur-elevated)) saturate(var(--cuqui-sat-elevated));
+}
+
+.urlbarView-results {
+  border-top-color: var(--cuqui-border-subtle) !important;
+}
+
+.urlbarView-row {
+  color: var(--cuqui-ink) !important;
+}
+
+.urlbarView-row[row-selectable]:not([selected]):hover,
+.urlbarView-row[menu-trigger] {
+  background-color: var(--cuqui-hover-bg) !important;
+  color: var(--cuqui-ink) !important;
+}
+
+.urlbarView-row[selected] {
+  background-color: color-mix(in srgb, var(--cuqui-accent) 22%, var(--cuqui-elevated-bg)) !important;
+  color: var(--cuqui-ink) !important;
+  border-radius: 10px !important;
+}
+
+.urlbarView-title {
+  color: inherit !important;
+}
+
+.urlbarView-url,
+.urlbarView-action,
+.urlbarView-explanation,
+.urlbarView-title-separator {
+  color: var(--cuqui-ink-secondary) !important;
+}
+
+.urlbarView-row .urlbarView-url {
+  color: var(--cuqui-accent) !important;
+}
+
+.urlbarView-tag {
+  background-color: var(--cuqui-inset-bg) !important;
+  color: var(--cuqui-ink-secondary) !important;
+  border-color: var(--cuqui-border) !important;
+}
+
+.urlbarView-row-body-description,
+.urlbarView-row-body-bottom {
+  color: var(--cuqui-ink-secondary) !important;
+}
