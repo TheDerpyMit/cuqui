@@ -656,3 +656,16 @@
 @media (prefers-reduced-motion: no-preference) {
   .home-options input[type=checkbox]::before { transition: transform 150ms ease; }
 }
+
+[data-theme="alya"] .start-search-character {
+  width: auto;
+  height: clamp(152px, 25vh, 252px);
+  inset-inline-end: -3%;
+  transform: translateY(-61%);
+}
+@media (max-width: 560px) {
+  [data-theme="alya"] .start-search-character {
+    inset-inline-end: 0;
+    height: clamp(110px, 22vh, 170px);
+  }
+}

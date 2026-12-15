@@ -11,6 +11,7 @@ pub enum ThemeId {
     DeepTide,
     PeachBloom,
     BlueMist,
+    Alya,
 }
 
 impl ThemeId {
@@ -25,6 +26,7 @@ impl ThemeId {
             Self::DeepTide => "deep-tide",
             Self::PeachBloom => "peach-bloom",
             Self::BlueMist => "blue-mist",
+            Self::Alya => "alya",
         }
     }
 
@@ -39,6 +41,7 @@ impl ThemeId {
             "deep-tide" => Some(Self::DeepTide),
             "peach-bloom" => Some(Self::PeachBloom),
             "blue-mist" => Some(Self::BlueMist),
+            "alya" => Some(Self::Alya),
             _ => None,
         }
     }
@@ -47,7 +50,7 @@ impl ThemeId {
     pub fn is_light(self) -> bool {
         matches!(
             self,
-            Self::MorningCuqui | Self::MeadowCollar | Self::PeachBloom | Self::BlueMist
+            Self::MorningCuqui | Self::MeadowCollar | Self::PeachBloom | Self::BlueMist | Self::Alya
         )
     }
 }
@@ -190,6 +193,7 @@ mod tests {
         assert!(!ThemeId::HearthEspresso.is_light());
         assert!(ThemeId::MorningCuqui.is_light());
         assert!(ThemeId::MeadowCollar.is_light());
+        assert!(ThemeId::Alya.is_light());
     }
 
     #[test]
@@ -199,6 +203,7 @@ mod tests {
             ThemeId::HearthEspresso,
             ThemeId::MorningCuqui,
             ThemeId::MeadowCollar,
+            ThemeId::Alya,
         ] {
             assert_eq!(ThemeId::from_data_attr(theme.data_attr()), Some(theme));
         }

@@ -153,6 +153,7 @@
 :root[data-cuqui-theme="meadow-collar"],
 :root[data-cuqui-theme="peach-bloom"],
 :root[data-cuqui-theme="astolfo-blossom"],
+:root[data-cuqui-theme="alya"],
 :root[data-cuqui-theme="astolfo-white"],
 :root[data-cuqui-theme="blue-mist"] {
   color-scheme: light;
@@ -1384,6 +1385,23 @@ panel-list {
   --cuqui-ink-secondary: #462335BF;
   --cuqui-ink-muted: #46233599;
   --cuqui-accent-soft: #94365526;
+}
+
+:root[data-cuqui-theme="alya"] {
+  --cuqui-canvas: #FFF2F6;
+  --cuqui-canvas-mid: #F3D4E2;
+  --cuqui-canvas-glow: #E6AFC8;
+  --cuqui-ink: #40251F;
+  --cuqui-accent: #A34270;
+  --cuqui-toolbox-bg: #F4D6E3;
+  --cuqui-toolbar-bg: #FFFAFC;
+  --cuqui-card-bg: #FFFAFC;
+  --cuqui-inset-bg: #F3D4E2;
+  --cuqui-elevated-bg: #FFFAFC;
+  --cuqui-hover-bg: #F3D4E2;
+  --cuqui-ink-secondary: #40251FBF;
+  --cuqui-ink-muted: #40251F99;
+  --cuqui-accent-soft: #A3427026;
 }
 
 :root[data-cuqui-theme="astolfo-white"] {

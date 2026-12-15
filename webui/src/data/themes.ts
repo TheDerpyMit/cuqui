@@ -1,4 +1,4 @@
-export type ThemeId = 'midnight-atlas' | 'hearth-espresso' | 'subaru-ember' | 'morning-cuqui' | 'meadow-collar' | 'violet-night' | 'deep-tide' | 'astolfo-blossom' | 'astolfo-white' | 'peach-bloom' | 'blue-mist';
+export type ThemeId = 'midnight-atlas' | 'hearth-espresso' | 'subaru-ember' | 'morning-cuqui' | 'meadow-collar' | 'violet-night' | 'deep-tide' | 'astolfo-blossom' | 'astolfo-white' | 'alya' | 'peach-bloom' | 'blue-mist';
 export type GlassDensity = 'soft' | 'crystal' | 'mist';
 export type ShaderMood = 'calm-mesh' | 'tactile-grain' | 'fluid-warp' | 'aurora-drift' | 'ripple-rings';
 export type ChromeLayout = 'compact-top-bar' | 'vertical-sidebar' | 'collapsed-sidebar';
@@ -195,6 +195,25 @@ export const THEMES: ThemeMeta[] = [
     grainColors: ['#F9CDDA', '#F19AAE', '#F7C2D3'],
     warpColors: ['#FFF0F5', '#F9CDDA', '#F19AAE', '#F7C2D3'],
   },
+  {
+    id: 'alya',
+    name: 'Alya',
+    shortName: 'Alya',
+    subtitle: 'Soft pink and pearlescent silver',
+    mode: 'Light',
+    swatches: ['#FFF2F6', '#E6AFC8', '#A34270', '#40251F'],
+    previewBg: 'linear-gradient(135deg, #FFF2F6, #E6AFC8)',
+    previewInk: '#40251F',
+    previewMuted: '#40251FB8',
+    previewSidebar: '#F4D6E3',
+    previewViewport: '#FFFAFC',
+    previewAccent: '#A34270',
+    previewHttps: '#A34270',
+    meshColors: ['#FFF2F6', '#F3D4E2', '#E6AFC8', '#F4D6E3'],
+    grainBack: '#FFF2F6',
+    grainColors: ['#F3D4E2', '#E6AFC8', '#F4D6E3'],
+    warpColors: ['#FFF2F6', '#F3D4E2', '#E6AFC8', '#F4D6E3'],
+  },
 
   {
     id: 'astolfo-white',
@@ -258,4 +277,5 @@ export const searchBarCharacters: Partial<Record<ThemeId, string>> = {
   "astolfo-blossom": "./astolfo.webp",
   "astolfo-white": "./astolfo.webp",
   "subaru-ember": "./subaru.webp",
+  "alya": "./alya.webp",
 };

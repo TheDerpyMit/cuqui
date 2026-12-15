@@ -30,9 +30,10 @@ const VALID_THEMES = new Set([
   "peach-bloom",
   "astolfo-blossom",
   "astolfo-white",
+  "alya",
   "blue-mist",
 ]);
-const LIGHT_THEMES = new Set(["morning-cuqui", "meadow-collar", "peach-bloom", "astolfo-blossom", "astolfo-white", "blue-mist"]);
+const LIGHT_THEMES = new Set(["morning-cuqui", "meadow-collar", "peach-bloom", "astolfo-blossom", "astolfo-white", "alya", "blue-mist"]);
 const VALID_GLASS = new Set(["soft", "crystal", "mist"]);
 const VALID_SHADERS = new Set(["calm-mesh", "tactile-grain", "fluid-warp", "aurora-drift", "ripple-rings"]);
 const VALID_LAYOUTS = new Set([

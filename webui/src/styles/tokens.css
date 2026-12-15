@@ -178,6 +178,7 @@
 [data-theme="meadow-collar"],
 [data-theme="peach-bloom"],
 [data-theme="astolfo-blossom"],
+[data-theme="alya"],
 [data-theme="astolfo-white"],
 [data-theme="blue-mist"] {
   color-scheme: light;
@@ -318,6 +319,28 @@
   --ink-on-accent: #FFF7FB;
   --glass-active: #94365526;
   --collar-dot: #943655;
+}
+
+[data-theme="alya"] {
+  --bg-canvas: #FFF2F6;
+  --bg-canvas-mid: #F3D4E2;
+  --bg-canvas-glow: #E6AFC8;
+  --ink-primary: #40251F;
+  --accent-primary: #A34270;
+  --glass-shell: #F4D6E3;
+  --glass-card: #FFFAFC;
+  --bg-viewport: #FFFAFC;
+  --glass-inset: #F3D4E2;
+  --glass-elevated: #FFFAFC;
+  --glass-hover: #F3D4E2;
+  --ink-secondary: #40251FBF;
+  --ink-muted: #40251F99;
+  --accent-soft: #A3427026;
+  --accent-primary-hover: color-mix(in srgb, #A34270 90%, #40251F);
+  --accent-primary-pressed: color-mix(in srgb, #A34270 76%, #40251F);
+  --ink-on-accent: #FFFAFC;
+  --glass-active: #A3427026;
+  --collar-dot: #A34270;
 }
 
 [data-theme="astolfo-white"] {
