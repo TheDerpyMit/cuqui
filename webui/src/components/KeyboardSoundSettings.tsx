@@ -4,6 +4,7 @@ import type { KeyboardSoundsPatch } from '../bridge/gecko';
 export function KeyboardSoundSettings() {
   const bridge = window.cuquiGecko;
   const [settings, setSettings] = useState(() => bridge?.getKeyboardSounds?.());
+  const [browserSounds, setBrowserSounds] = useState(() => bridge?.getBrowserSounds?.() ?? false);
   if (!settings || !bridge) return null;
 
   function change(patch: KeyboardSoundsPatch) {
@@ -11,6 +12,12 @@ export function KeyboardSoundSettings() {
   }
 
   return <>
+    <h2>Sound effects</h2>
+    <label>
+      <span>Browser sounds<small>Play soft sounds for buttons, tabs, and Spaces.</small></span>
+      <input type="checkbox" role="switch" checked={browserSounds}
+        onChange={event => setBrowserSounds(bridge.setBrowserSounds(event.target.checked))} />
+    </label>
     <h2>Keyboard sounds</h2>
     <label>
       <span>Play sounds while typing<small>Muted in private windows and password fields.</small></span>

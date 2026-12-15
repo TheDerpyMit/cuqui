@@ -2,6 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { CuquiBrowserEffects } from "moz-src:///browser/components/cuqui/CuquiBrowserEffects.sys.mjs";
+
 export const CUQUI_SPACES = [
   { id: "personal", label: "Personal" },
   { id: "studio", label: "Studio" },
@@ -200,15 +202,6 @@ export const CuquiSpaces = {
 
     this.syncGroupAndSplitVisibility(win, valid);
 
-    if (prevSpace !== valid && !win.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const direction = spaces.findIndex(s => s.id === valid) >
-        spaces.findIndex(s => s.id === prevSpace) ? 1 : -1;
-      win.document.getElementById("tabbrowser-tabpanels")?.animate(
-        [{ opacity: 0.8, transform: `translateX(${direction * 10}px)` },
-         { opacity: 1, transform: "none" }],
-        { duration: 145, easing: "ease-out" }
-      );
-    }
     win.document.documentElement.dataset.cuquiSpace = valid;
     const spaceButtons = win.document.querySelectorAll(
       "#cuqui-space-bar .cuqui-space-btn"
@@ -219,6 +212,11 @@ export const CuquiSpaces = {
       } else {
         btn.removeAttribute("checked");
       }
+    }
+    if (prevSpace !== valid) {
+      const direction = spaces.findIndex(s => s.id === valid) >
+        spaces.findIndex(s => s.id === prevSpace) ? 1 : -1;
+      CuquiBrowserEffects.space(win, direction);
     }
     Services.obs.notifyObservers(win, "cuqui-state-dirty", "");
     return valid;

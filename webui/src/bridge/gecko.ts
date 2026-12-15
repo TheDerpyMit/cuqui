@@ -56,6 +56,8 @@ export interface CuquiGeckoBridge {
   prepareUpdate: () => Promise<CuquiUpdateResult>;
   installUpdate: () => Promise<CuquiUpdateResult>;
   getKeyboardSounds: () => CuquiKeyboardSettings;
+  getBrowserSounds: () => boolean;
+  setBrowserSounds: (enabled: boolean) => boolean;
   setKeyboardSounds: (patch: KeyboardSoundsPatch) => CuquiKeyboardSettings;
   previewKeyboardSound: () => void;
   setIdleSleepMs: (ms: number) => void;

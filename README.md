@@ -31,6 +31,7 @@ Cuqui is a desktop browser built on Firefox’s Gecko engine. Keep school, work,
 | **Split view** | Keep a reference open beside your notes without juggling windows. |
 | **Appearance** | Choose a tab layout and theme, or try frosted window frames on Windows. |
 | **Keyboard sounds** | Turn on optional typing sounds, choose a pack, and adjust the volume in Cuqui Settings. [Sound credits](./webui/public/keyboard-sounds/SOURCE.md) |
+| **Browser effects** | Add soft sounds to clicks, tab actions, and Space switches under Cuqui Settings → Sound effects. [Sound credits](./webui/public/browser-sounds/SOURCE.md) |
 
 ## Try Cuqui
 

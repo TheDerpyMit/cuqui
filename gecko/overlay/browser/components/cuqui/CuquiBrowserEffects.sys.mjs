@@ -1,0 +1,136 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+import { PrivateBrowsingUtils } from "resource://gre/modules/PrivateBrowsingUtils.sys.mjs";
+
+const PREF = "cuqui.browserSounds.enabled";
+const SOUNDS = {
+  click: ["click-soft", 0.22, 0],
+  open: ["card-slide-4", 0.20, 1],
+  close: ["card-slide-1", 0.20, 1],
+  split: ["card-slide-6", 0.22, 2],
+  space: ["card-slide-6", 0.19, 2],
+};
+const windows = new WeakMap();
+
+function pulse(win, element, frames, duration) {
+  const state = windows.get(win);
+  if (!state || !element?.isConnected || win.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  state.animations.get(element)?.cancel();
+  state.animations.set(element, element.animate(frames, { duration, easing: "ease-out" }));
+}
+
+function play(win, action) {
+  const state = windows.get(win);
+  if (!state?.interacted || !CuquiBrowserEffects.enabled() || PrivateBrowsingUtils.isWindowPrivate(win)) return;
+  if (state.pending && SOUNDS[state.pending][2] > SOUNDS[action][2]) return;
+  state.pending = action;
+  if (state.timer !== undefined) return;
+  // A toolbar click can also open a tab or switch Spaces. Play only the specific sound.
+  state.timer = win.setTimeout(() => {
+    state.timer = undefined;
+    const [clip, volume] = SOUNDS[state.pending];
+    state.pending = null;
+    if (!CuquiBrowserEffects.enabled() || win.closed) return;
+    let audio = state.audio.get(clip);
+    if (!audio) {
+      audio = new win.Audio(`chrome://cuqui/content/webui/browser-sounds/${clip}.mp3`);
+      state.audio.set(clip, audio);
+    }
+    audio.volume = volume;
+    audio.currentTime = 0;
+    void audio.play().catch(() => {});
+  }, 65);
+}
+
+export const CuquiBrowserEffects = {
+  enabled() {
+    return Services.prefs.getBoolPref(PREF, false);
+  },
+
+  configure(enabled) {
+    if (typeof enabled === "boolean") Services.prefs.setBoolPref(PREF, enabled);
+    return this.enabled();
+  },
+
+  init(win) {
+    const tabs = win.gBrowser?.tabContainer;
+    if (!tabs || windows.has(win)) return;
+
+    const state = {
+      interacted: false,
+      pending: null,
+      audio: new Map(),
+      animations: new WeakMap(),
+    };
+    const onInput = event => {
+      if (event.isTrusted) state.interacted = true;
+    };
+    const onClick = event => {
+      if (!event.isTrusted) return;
+      const target = event.composedPath()[0];
+      const document = target?.ownerDocument;
+      if (document !== win.document && !document?.documentURI.startsWith("chrome://cuqui/content/webui/")) return;
+      const button = target.closest?.('button, toolbarbutton, [role="button"]');
+      if (!button || button.disabled || button.getAttribute("aria-disabled") === "true") return;
+      state.interacted = true;
+      pulse(win, button, [{ opacity: 0.76 }, { opacity: 1 }], 105);
+      play(win, "click");
+    };
+    const onTab = event => {
+      if (!state.interacted) return;
+      const closing = event.type === "TabClose";
+      const background = event.target.querySelector?.(".tab-background");
+      const frames = closing ? [{ opacity: 1 }, { opacity: 0.35 }]
+        : [{ opacity: 0.45, scale: 0.97 }, { opacity: 1, scale: 1 }];
+      pulse(win, background, frames, closing ? 95 : 135);
+      play(win, closing ? "close" : "open");
+    };
+    const onSplit = event => {
+      if (state.interacted && event.target.ownerDocument === win.document) this.split(win);
+    };
+
+    win.addEventListener("pointerdown", onInput, true);
+    win.addEventListener("keydown", onInput, true);
+    win.addEventListener("click", onClick, true);
+    tabs.addEventListener("TabOpen", onTab);
+    tabs.addEventListener("TabClose", onTab);
+    win.addEventListener("TabSplitViewActivate", onSplit);
+    win.addEventListener("SplitViewRemoved", onSplit);
+    state.cleanup = () => {
+      win.removeEventListener("pointerdown", onInput, true);
+      win.removeEventListener("keydown", onInput, true);
+      win.removeEventListener("click", onClick, true);
+      tabs.removeEventListener("TabOpen", onTab);
+      tabs.removeEventListener("TabClose", onTab);
+      win.removeEventListener("TabSplitViewActivate", onSplit);
+      win.removeEventListener("SplitViewRemoved", onSplit);
+      if (state.timer !== undefined) win.clearTimeout(state.timer);
+      for (const audio of state.audio.values()) audio.pause();
+    };
+    windows.set(win, state);
+  },
+
+  split(win) {
+    play(win, "split");
+    win.requestAnimationFrame(() => {
+      pulse(win, win.document.getElementById("cuqui-split-btn"),
+        [{ opacity: 0.55, scale: 0.9 }, { opacity: 1, scale: 1 }], 145);
+      pulse(win, win.document.querySelector("#tabbrowser-tabpanels[splitview] .split-view-splitter"),
+        [{ opacity: 0.3 }, { opacity: 1 }], 145);
+    });
+  },
+
+  space(win, direction) {
+    play(win, "space");
+    const indicator = win.document.querySelector("#cuqui-space-bar .cuqui-space-btn[checked]");
+    pulse(win, indicator, [{ opacity: 0.65, translate: `${direction * 5}px` },
+      { opacity: 1, translate: "0px" }], 145);
+  },
+
+  uninit(win) {
+    windows.get(win)?.cleanup();
+    windows.delete(win);
+  },
+};

@@ -6,6 +6,7 @@ JAR_MANIFESTS += ["jar.mn"]
 
 MOZ_SRC_FILES += [
     "CuquiAddons.sys.mjs",
+    "CuquiBrowserEffects.sys.mjs",
     "CuquiChrome.sys.mjs",
     "CuquiKeyboard.sys.mjs",
     "CuquiKeyboardChild.sys.mjs",

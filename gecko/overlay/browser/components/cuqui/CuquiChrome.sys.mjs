@@ -10,6 +10,7 @@ import {
 } from "resource://gre/modules/Timer.sys.mjs";
 import { CuquiNative } from "moz-src:///browser/components/cuqui/CuquiNative.sys.mjs";
 import { CuquiAddons } from "moz-src:///browser/components/cuqui/CuquiAddons.sys.mjs";
+import { CuquiBrowserEffects } from "moz-src:///browser/components/cuqui/CuquiBrowserEffects.sys.mjs";
 import { CuquiKeyboard } from "moz-src:///browser/components/cuqui/CuquiKeyboard.sys.mjs";
 import { CuquiSpaces } from "moz-src:///browser/components/cuqui/CuquiSpaces.sys.mjs";
 import { CuquiUpdates } from "moz-src:///browser/components/cuqui/CuquiUpdates.sys.mjs";
@@ -441,6 +442,14 @@ function attachWebUIBridge(doc) {
 
     getKeyboardSounds() {
       return Cu.cloneInto(CuquiKeyboard.settings(), contentWin);
+    },
+
+    getBrowserSounds() {
+      return CuquiBrowserEffects.enabled();
+    },
+
+    setBrowserSounds(enabled) {
+      return CuquiBrowserEffects.configure(enabled);
     },
 
     setKeyboardSounds(patch) {
@@ -1238,6 +1247,7 @@ export const CuquiChrome = {
     applyLayoutToWindow(win, layout);
     attachShortcuts(win);
     CuquiKeyboard.init(win);
+    CuquiBrowserEffects.init(win);
 
     const gBrowser = win.gBrowser;
     if (gBrowser) {
@@ -1282,6 +1292,7 @@ export const CuquiChrome = {
   },
 
   uninit(win) {
+    CuquiBrowserEffects.uninit(win);
     CuquiKeyboard.uninit(win);
     win.__cuquiRemoveSnap?.();
     const timerId = windowTimers.get(win);
