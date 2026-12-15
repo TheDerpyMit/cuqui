@@ -22,6 +22,7 @@ const CUQUI_WEBUI_BASE = "chrome://cuqui/content/webui/index.html";
 const VALID_THEMES = new Set([
   "midnight-atlas",
   "hearth-espresso",
+  "subaru-ember",
   "morning-cuqui",
   "meadow-collar",
   "violet-night",

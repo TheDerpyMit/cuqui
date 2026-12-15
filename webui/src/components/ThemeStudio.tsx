@@ -10,6 +10,7 @@ import {
   SHADER_MOODS,
   ShaderMood,
   THEMES,
+  searchBarCharacters,
   ThemeId,
 } from '../data/themes';
 
@@ -106,19 +107,27 @@ export function ThemeStudio({
             <strong>{firefoxTheme.name}</strong> is active. Turn on the Cuqui override to use Cuqui presets.
           </p>
         ) : (
-        <div className="theme-options">
-          {THEMES.map(theme => (
-            <button key={theme.id} aria-pressed={theme.id === themeId}
-              onClick={() => onSelectTheme?.(theme.id)}>
-              <span className="theme-preview" style={{ background: theme.previewBg }}>
-                <span style={{ background: theme.previewSidebar }} />
-                <span style={{ background: theme.previewViewport }} />
-                {theme.id === themeId && <Check size={16} style={{ color: theme.previewInk }} />}
-              </span>
-              {theme.shortName}
-            </button>
-          ))}
-        </div>)}
+          <div className="theme-groups">
+            {[false, true].map(characters => (
+              <section key={String(characters)} aria-label={characters ? 'Character themes' : 'Cuqui themes'}>
+                {characters && <h3 className="character-themes-heading">Character themes</h3>}
+                <div className="theme-options">
+                  {THEMES.filter(theme => !!searchBarCharacters[theme.id] === characters).map(theme => (
+                    <button key={theme.id} title={theme.name} aria-pressed={theme.id === themeId}
+                      onClick={() => onSelectTheme?.(theme.id)}>
+                      <span className="theme-preview" style={{ background: theme.previewBg }}>
+                        <span style={{ background: theme.previewSidebar }} />
+                        <span style={{ background: theme.previewViewport }} />
+                        {theme.id === themeId && <Check size={16} style={{ color: theme.previewInk }} />}
+                      </span>
+                      {characters ? theme.name : theme.shortName}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        )}
         <label>Tab layout
           <select value={layout} onChange={e => onSelectLayout(e.target.value as ChromeLayout)}>
             <option value="compact-top-bar">Top bar</option>

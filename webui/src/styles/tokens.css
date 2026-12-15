@@ -363,3 +363,17 @@
   --glass-active: #315F9B26;
   --collar-dot: #315F9B;
 }
+
+[data-theme="subaru-ember"] {
+  color-scheme: dark;
+  --bg-canvas: #141419;
+  --bg-canvas-mid: #23232D;
+  --bg-canvas-glow: #41414B;
+  --glass-shell: #23232B;
+  --glass-card: #292932;
+  --glass-inset: #1B1B22;
+  --ink-primary: #F4F2F5;
+  --accent-primary: #FFAD52;
+  --accent-soft: #FFAD5230;
+  --ink-on-accent: #141419;
+}

@@ -542,3 +542,117 @@
   border-radius: 14px;
   background: var(--bg-canvas);
 }
+
+[data-theme="subaru-ember"] .start-search-character {
+  width: clamp(90px, 15vw, 176px);
+  inset-inline-end: -3%;
+  transform: translateY(-62%);
+}
+
+.character-themes-heading {
+  margin: 14px 0 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-glass);
+  color: var(--ink-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.start-content .customize-card {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  max-height: min(640px, 68vh);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.customize-card .home-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.home-options > strong:not(:first-child) {
+  border-top: 1px solid var(--border-glass);
+  padding-top: 14px;
+}
+.custom-row, .color-choices, .background-actions, .layout-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.custom-row { justify-content: space-between; }
+.home-options .picker-button, .home-options .widget-tray button {
+  background: var(--glass-elevated);
+  border: 1px solid var(--border-glass);
+  border-radius: 10px;
+  color: var(--ink-primary);
+  padding: 8px 12px;
+  font-size: 12px;
+}
+.home-options .picker-button {
+  position: relative;
+  gap: 7px;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.picker-button input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.picker-button input::file-selector-button { cursor: pointer; }
+.home-options .picker-button:hover, .home-options .widget-tray button:hover { background: var(--glass-hover); }
+.color-choices button[aria-pressed] {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  padding: 0;
+  border: 1px solid #8885;
+}
+.color-choices button[aria-pressed=true], .color-choices button[aria-pressed]:hover {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 2px;
+}
+.picker-button:focus-within, .home-options .widget-tray button[aria-pressed=true] {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+.layout-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 12px 22px; }
+.layout-options label { flex-direction: row-reverse; justify-content: space-between; }
+.home-options label:has(input[type=checkbox]) { cursor: pointer; min-height: 24px; }
+.home-options label:has(input:disabled) { opacity: .55; cursor: default; }
+.customize-card .home-options input[type=checkbox] {
+  appearance: none;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  padding: 3px;
+  margin: 0;
+  border: none;
+  border-radius: 99px;
+  cursor: inherit;
+  background: color-mix(in srgb, var(--ink-primary) 28%, transparent);
+}
+.customize-card .home-options input[type=checkbox]::before {
+  content: "";
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px #0003;
+}
+.customize-card .home-options input[type=checkbox]:checked { background: var(--accent-primary); }
+.customize-card .home-options input[type=checkbox]:checked::before {
+  transform: translateX(14px);
+  background: var(--ink-on-accent, white);
+}
+.home-options .widget-tray button { flex: 1; }
+.customize-card small { color: var(--ink-secondary); line-height: 1.45; }
+@media (prefers-reduced-motion: no-preference) {
+  .home-options input[type=checkbox]::before { transition: transform 150ms ease; }
+}

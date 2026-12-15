@@ -1,4 +1,4 @@
-export type ThemeId = 'midnight-atlas' | 'hearth-espresso' | 'morning-cuqui' | 'meadow-collar' | 'violet-night' | 'deep-tide' | 'astolfo-blossom' | 'astolfo-white' | 'peach-bloom' | 'blue-mist';
+export type ThemeId = 'midnight-atlas' | 'hearth-espresso' | 'subaru-ember' | 'morning-cuqui' | 'meadow-collar' | 'violet-night' | 'deep-tide' | 'astolfo-blossom' | 'astolfo-white' | 'peach-bloom' | 'blue-mist';
 export type GlassDensity = 'soft' | 'crystal' | 'mist';
 export type ShaderMood = 'calm-mesh' | 'tactile-grain' | 'fluid-warp' | 'aurora-drift' | 'ripple-rings';
 export type ChromeLayout = 'compact-top-bar' | 'vertical-sidebar' | 'collapsed-sidebar';
@@ -61,6 +61,25 @@ export const THEMES: ThemeMeta[] = [
     grainBack: '#140D0A',
     grainColors: ['#4E352D', '#B4754C', '#D69B78'],
     warpColors: ['#140D0A', '#34241F', '#674337', '#DA9A63'],
+  },
+  {
+    id: 'subaru-ember',
+    name: 'Subaru Ember',
+    shortName: 'Subaru',
+    subtitle: 'Charcoal with tracksuit orange',
+    mode: 'Dark',
+    swatches: ['#141419', '#34343E', '#FFAD52', '#F4F2F5'],
+    previewBg: 'linear-gradient(135deg, #141419, #41414B)',
+    previewInk: '#F4F2F5',
+    previewMuted: '#C3C1CB',
+    previewSidebar: '#23232B',
+    previewViewport: '#19191F',
+    previewAccent: '#FFAD52',
+    previewHttps: '#FFAD52',
+    meshColors: ['#141419', '#23232D', '#444451', '#B3632D'],
+    grainBack: '#141419',
+    grainColors: ['#34343E', '#71452C', '#FFAD52'],
+    warpColors: ['#141419', '#272731', '#454554', '#A95628'],
   },
   {
     id: 'morning-cuqui',
@@ -238,4 +257,5 @@ export function getThemeMeta(id: ThemeId): ThemeMeta {
 export const searchBarCharacters: Partial<Record<ThemeId, string>> = {
   "astolfo-blossom": "./astolfo.webp",
   "astolfo-white": "./astolfo.webp",
+  "subaru-ember": "./subaru.webp",
 };

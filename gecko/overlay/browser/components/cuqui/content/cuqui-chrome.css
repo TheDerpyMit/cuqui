@@ -1437,3 +1437,17 @@ panel-list {
 :root[data-cuqui-theme="astolfo-blossom"]:not([cuqui-native-theme]) #cuqui-tabbar-logo {
   content: url("chrome://cuqui/content/webui/cuqui-astolfo.png");
 }
+
+:root[data-cuqui-theme="subaru-ember"] {
+  color-scheme: dark;
+  --cuqui-canvas: #141419;
+  --cuqui-canvas-mid: #23232D;
+  --cuqui-canvas-glow: #41414B;
+  --cuqui-toolbox-bg: #23232B;
+  --cuqui-card-bg: #292932;
+  --cuqui-inset-bg: #1B1B22;
+  --cuqui-ink: #F4F2F5;
+  --cuqui-accent: #FFAD52;
+  --cuqui-accent-soft: #FFAD5230;
+  --cuqui-elevated-bg: #303039;
+}

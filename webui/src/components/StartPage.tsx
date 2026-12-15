@@ -1,7 +1,7 @@
 import { readWallpaper, writeWallpaper } from '../data/startWallpaper';
-import { searchBarCharacters, type ThemeId } from '../data/themes';
+import { getThemeMeta, searchBarCharacters, type ThemeId } from '../data/themes';
 import { useEffect, useState, type DragEvent, type FormEvent } from 'react';
-import { ArrowRight, Settings, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { ImagePlus, Pipette, ArrowRight, Settings, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import {
   readStoredJson, writeStoredJson, CuquiSpace,
   MAX_SHORTCUTS,
@@ -16,6 +16,7 @@ import { formatWeatherCity, type WeatherCity } from '../data/weather';
 const widgets = ['Clock', 'Calendar', 'Weather'] as const;
 type Widget = typeof widgets[number];
 const defaults = {
+  wordmarkColors: {} as Partial<Record<ThemeId, string>>,
   hiddenSearchCharacters: {} as Partial<Record<ThemeId, boolean>>,
   slots: {} as Partial<Record<Widget, number>>,
   city: '', weatherCity: null as WeatherCity | null, alerts: false, fahrenheit: false,
@@ -92,6 +93,15 @@ export function StartPage({
 
   const [options, setOptions] = useState(loadOptions);
   const searchCharacter = searchBarCharacters[themeId];
+  const savedWordmarkColor = options.wordmarkColors?.[themeId];
+  const wordmarkColor = savedWordmarkColor && /^#[0-9a-f]{6}$/i.test(savedWordmarkColor)
+    ? savedWordmarkColor : undefined;
+  const defaultWordmarkColor = themeId === 'astolfo-blossom' ? '#A32C60'
+    : themeId === 'astolfo-white' ? '#40251F' : getThemeMeta(themeId).previewInk;
+  const currentColor = (wordmarkColor ?? defaultWordmarkColor).toLowerCase();
+  const setTextColor = (color: string) => change({
+    wordmarkColors: { ...options.wordmarkColors, [themeId]: color },
+  });
   const showSearchCharacter = !options.hiddenSearchCharacters?.[themeId];
   useEffect(() => {
     if (startOptions !== undefined) setOptions(loadOptions());
@@ -308,7 +318,7 @@ export function StartPage({
       </div>
       <div className="start-content">
         {options.slots.Weather === undefined && weather}
-        {options.logo && <h1><img src={themeId === 'astolfo-blossom' ? './cuqui-astolfo.png' : './cuqui-icon.png'} alt="" />Cuqui</h1>}
+        {options.logo && <h1 style={{ color: wordmarkColor }}><img src={themeId === 'astolfo-blossom' ? './cuqui-astolfo.png' : './cuqui-icon.png'} alt="" />Cuqui</h1>}
         <form className="start-search" onSubmit={handleSubmit}>
           {searchCharacter && showSearchCharacter &&
             <img className="start-search-character" src={searchCharacter} alt="" draggable={false} />}
@@ -367,23 +377,59 @@ export function StartPage({
           }}
         >
           <div className="home-options">
-            <label className="start-wallpaper-picker">
-              Custom background
-              <input type="file" accept="image/*" aria-label="Choose wallpaper image" disabled={savingWallpaper}
-                onChange={event => {
-                  const file = event.currentTarget.files?.[0];
-                  event.currentTarget.value = '';
-                  if (file) void changeWallpaper(file);
-                }} />
-            </label>
-            {wallpaperUrl && <button type="button" disabled={savingWallpaper}
-              onClick={() => void changeWallpaper()}>Restore theme background</button>}
-            {searchCharacter && <label>
-              <input type="checkbox" checked={showSearchCharacter} onChange={event => change({
-                hiddenSearchCharacters: { ...options.hiddenSearchCharacters, [themeId]: !event.target.checked },
-              })} />
-              Show search bar character
-            </label>}
+            <strong>Appearance</strong>
+            <div className="custom-row">
+              <span>Cuqui text color</span>
+              <div className="color-choices" role="group" aria-label="Cuqui text color">
+                {['#fafafa', '#292633', '#ffac62', '#ff91bb', '#b39aff', '#74beff', '#63d5b1'].map(color =>
+                  <button type="button" key={color} style={{ backgroundColor: color }}
+                    aria-label={color} title={color} aria-pressed={currentColor === color}
+                    onClick={() => setTextColor(color)} />)}
+                <label className="picker-button">
+                  <Pipette size={14} />{currentColor.toUpperCase()}
+                  <input type="color" aria-label="Custom Cuqui text color" value={currentColor}
+                    onChange={event => setTextColor(event.target.value)} />
+                </label>
+                {wordmarkColor && <button type="button" aria-label="Reset text color" title="Reset text color"
+                  onClick={() => {
+                    const wordmarkColors = { ...options.wordmarkColors };
+                    delete wordmarkColors[themeId];
+                    change({ wordmarkColors });
+                  }}>Reset</button>}
+              </div>
+            </div>
+            <div className="custom-row">
+              <span>Background</span>
+              <div className="background-actions">
+                {wallpaperUrl && <button type="button" disabled={savingWallpaper}
+                  onClick={() => void changeWallpaper()}>Restore theme</button>}
+                <label className="picker-button">
+                  <ImagePlus size={15} />
+                  {savingWallpaper ? 'Saving…' : wallpaperUrl ? 'Change image' : 'Choose image'}
+                  <input type="file" accept="image/*" aria-label="Choose wallpaper image" disabled={savingWallpaper}
+                    onChange={event => {
+                      const file = event.currentTarget.files?.[0];
+                      event.currentTarget.value = '';
+                      if (file) void changeWallpaper(file);
+                    }} />
+                </label>
+              </div>
+            </div>
+            <strong>Layout</strong>
+            <div className="layout-options">
+              {searchCharacter && <label>
+                <input type="checkbox" checked={showSearchCharacter} onChange={event => change({
+                  hiddenSearchCharacters: { ...options.hiddenSearchCharacters, [themeId]: !event.target.checked },
+                })} />
+                Show search bar character
+              </label>}
+              <label><input type="checkbox" checked={options.logo}
+                onChange={e => change({ logo: e.target.checked })} />Logo</label>
+              <label><input type="checkbox" checked={options.tiles}
+                onChange={e => change({ tiles: e.target.checked })} />Tiles</label>
+              <label><input type="checkbox" disabled={!options.tiles} checked={options.compact}
+                onChange={e => change({ compact: e.target.checked })} />Compact tiles</label>
+            </div>
             <strong>Widgets</strong>
             <small>Drag a widget or select it and choose a free spot.</small>
             <div className="widget-tray">
@@ -395,12 +441,6 @@ export function StartPage({
                 }}
                 onDragEnd={() => setMoving(undefined)}>{name}</button>)}
             </div>
-            <label><input type="checkbox" checked={options.logo}
-              onChange={e => change({ logo: e.target.checked })} />Logo</label>
-            <label><input type="checkbox" checked={options.tiles}
-              onChange={e => change({ tiles: e.target.checked })} />Tiles</label>
-            <label><input type="checkbox" checked={options.compact}
-              onChange={e => change({ compact: e.target.checked })} />Compact tiles</label>
             <WeatherCityPicker city={options.city}
               onSelect={weatherCity => change({ city: formatWeatherCity(weatherCity), weatherCity })}
               onRemove={() => change({ city: '', weatherCity: null, alerts: false })} />
@@ -410,7 +450,6 @@ export function StartPage({
               <label><input type="checkbox" checked={options.alerts}
                 onChange={e => void requestAlerts(e.target.checked)} />Rain, snow and storm alerts</label>
             </>}
-            <small>Drag tiles to reorder, or drop a website link on this page to add it.</small>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -438,6 +477,7 @@ export function StartPage({
                 No shortcuts yet. Add one to show it on this page.
               </span>
             )}
+            <small>Drag tiles to reorder, or drop a website link on this page to add it.</small>
             {shortcuts.map((shortcut) => (
               <div className="shortcut-edit" key={shortcut.id} style={rowStyle}>
                 <input className="cuqui-inset" placeholder="+" maxLength={12}
