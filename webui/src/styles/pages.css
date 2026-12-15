@@ -443,3 +443,33 @@
   from { transform: scale(.92); opacity: .48; }
   to { transform: scale(1.19); opacity: .88; }
 }
+
+.setup-sound-options {
+  display: grid;
+  gap: 8px;
+  width: min(100%, 430px);
+}
+.setup-sound-options label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--setup-hairline);
+  border-radius: 12px;
+  background: var(--setup-tile-bg);
+  color: var(--setup-ink);
+  cursor: pointer;
+}
+.setup-sound-options small {
+  display: block;
+  margin-top: 4px;
+  color: var(--setup-ink-muted);
+}
+.setup-sound-options input {
+  appearance: auto;
+  accent-color: var(--accent-primary);
+  width: 20px;
+  height: 20px;
+  flex: none;
+}

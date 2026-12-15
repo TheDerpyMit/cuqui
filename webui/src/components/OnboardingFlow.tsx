@@ -1,3 +1,4 @@
+import { KeyboardSoundSettings } from './KeyboardSoundSettings';
 import { SetupTour } from './SetupTour';
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -784,6 +785,12 @@ export function OnboardingFlow({
               >
                 {isDefaultBrowser ? 'Cuqui is your default browser' : 'Set Cuqui as default browser'}
               </button>
+
+              {window.cuquiGecko && (
+                <section className="setup-sound-options" aria-label="Sound preferences">
+                  <KeyboardSoundSettings compact />
+                </section>
+              )}
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <button
