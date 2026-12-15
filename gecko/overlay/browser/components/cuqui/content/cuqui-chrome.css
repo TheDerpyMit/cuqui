@@ -1206,3 +1206,7 @@ panel-list {
 .urlbarView-row-body-bottom {
   color: var(--cuqui-ink-secondary) !important;
 }
+
+:root[cuqui-lightweight] :is(#nav-bar, #sidebar-container, #urlbar-background, .urlbarView-background) {
+  backdrop-filter: none !important;
+}

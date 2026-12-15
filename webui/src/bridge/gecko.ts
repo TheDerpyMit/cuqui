@@ -42,6 +42,7 @@ export interface CuquiGeckoState {
   frostColor: string;
   frostTint: number;
   windows: boolean;
+  lightweight: boolean;
   shaderPaused: boolean;
   activeSpace: SpaceKey;
   spaces: CuquiSpace[];
@@ -66,6 +67,7 @@ export interface AppearancePatch {
   frostClarity?: boolean;
   frostColor?: string;
   frostTint?: number;
+  lightweight?: boolean;
   shaderPaused?: boolean;
   onboardingCompleted?: boolean;
 }
@@ -131,6 +133,7 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   frostColor: "#8796ab",
   frostTint: 16,
   windows: false,
+  lightweight: false,
   shaderPaused: false,
   activeSpace: 'personal',
   spaces: [...DEFAULT_SPACES],

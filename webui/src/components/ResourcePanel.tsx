@@ -31,16 +31,29 @@ export function ResourcePanel({ windows }: { windows?: boolean }) {
   useEffect(() => {
     if (!bridge?.resources) return;
     let active = true;
+    let pending = false;
+    let timer: number;
     const refresh = async () => {
-      if (document.hidden) return;
+      window.clearTimeout(timer);
+      if (document.hidden || pending) return;
+      pending = true;
       try {
         const next = await bridge.resources();
         if (active) { setUsage(next); setError(false); }
-      } catch { if (active) setError(true); }
+      } catch {
+        if (active) setError(true);
+      } finally {
+        pending = false;
+        if (active && !document.hidden) timer = window.setTimeout(refresh, 1500);
+      }
     };
     void refresh();
-    const timer = window.setInterval(refresh, 1500);
-    return () => { active = false; window.clearInterval(timer); };
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [bridge]);
   if (!bridge?.resources) return null;
   if (!usage) return <small>{error ? 'Usage unavailable' : 'Measuring browser usage…'}</small>;

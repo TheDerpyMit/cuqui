@@ -70,6 +70,19 @@ function resolveInputToUrl(raw) {
   return null;
 }
 
+function detectLightweightMode() {
+  // Gecko reports physical memory in bytes and logical processor count.
+  const read = key => {
+    try { return Number(Services.sysinfo.getProperty(key)); }
+    catch { return 0; }
+  };
+  const memory = read("memsize");
+  const cores = read("cpucount");
+  return (memory > 0 && memory <= 8 * 1024 ** 3) || (cores > 0 && cores <= 4);
+}
+
+const lightweightDefault = detectLightweightMode();
+
 function getAppearanceFromPrefs() {
   const theme = Services.prefs.getStringPref("cuqui.theme", "midnight-atlas");
   const glass = Services.prefs.getStringPref("cuqui.glass", "crystal");
@@ -95,6 +108,7 @@ function getAppearanceFromPrefs() {
     frostTint: Math.max(0, Math.min(100, Services.prefs.getIntPref("cuqui.frostTint", 16))),
     windowTransparency: Math.max(0, Math.min(100, windowTransparency)),
     windows: Services.appinfo.OS === "WINNT",
+    lightweight: Services.prefs.getBoolPref("cuqui.lightweight", lightweightDefault),
     shaderPaused: Services.prefs.getBoolPref("cuqui.shaderPaused", false),
     onboardingCompleted: Services.prefs.getBoolPref(
       "cuqui.onboardingCompleted",
@@ -605,7 +619,7 @@ function syncToolbarButtons(win) {
   if (!doc || win.closed) {
     return;
   }
-  const { layout } = getAppearanceFromPrefs();
+  const layout = Services.prefs.getStringPref("cuqui.layout", "compact-top-bar");
   const layoutBtn = doc.getElementById("cuqui-layout-btn");
   if (layoutBtn) {
     const tip =
@@ -661,6 +675,7 @@ function applyAppearanceToWindow(win) {
   if (windows) {
     applyWindowBackdrop(win, appearance);
   }
+  root.toggleAttribute("cuqui-lightweight", appearance.lightweight);
   root.toggleAttribute("cuqui-hide-spaces", !showSpaces);
   root.toggleAttribute("cuqui-frameless", Services.prefs.getBoolPref("cuqui.frameless", false));
   root.toggleAttribute("cuqui-auto-hide", Services.prefs.getBoolPref("cuqui.autoHide", false));
@@ -774,7 +789,7 @@ function broadcastState(spaceWindow = null) {
       applyAppearanceToWindow(win);
     }
 
-    const snapshot = buildStateSnapshot(win);
+    let snapshot;
     for (const tab of Array.from(win.gBrowser?.tabs || [])) {
       try {
         const browser = tab.linkedBrowser;
@@ -790,6 +805,7 @@ function broadcastState(spaceWindow = null) {
         if (!contentWin) {
           continue;
         }
+        snapshot ??= buildStateSnapshot(win);
         const detail = Cu.cloneInto(snapshot, contentWin);
         contentWin.dispatchEvent(
           new contentWin.CustomEvent("cuqui-state-changed", { detail })
@@ -884,6 +900,9 @@ function attachWebUIBridge(doc) {
         clearTimeout(transparencyStateTimer);
         transparencyStateTimer = setTimeout(broadcastState, 150);
         return;
+      }
+      if (typeof patch.lightweight === "boolean") {
+        Services.prefs.setBoolPref("cuqui.lightweight", patch.lightweight);
       }
       if (typeof patch.shaderPaused === "boolean") {
         Services.prefs.setBoolPref("cuqui.shaderPaused", patch.shaderPaused);
@@ -2044,7 +2063,7 @@ export const CuquiChrome = {
           if (progress?.isTopLevel && location?.spec === "about:home") {
             win.setTimeout(() => routeHome(browser), 0);
           }
-          if (browser === gBrowser.selectedBrowser) {
+          if (progress?.isTopLevel && browser === gBrowser.selectedBrowser) {
             syncSetup(win);
             syncToolbarButtons(win);
           }
@@ -2056,7 +2075,7 @@ export const CuquiChrome = {
 
     const timerId = setInterval(() => {
       const thresholdMs = Services.prefs.getIntPref("cuqui.idleSleepMs", 300000);
-      CuquiSpaces.sleepIdleTabs(win, thresholdMs);
+      if (thresholdMs > 0 && win.gBrowser.tabs.length > 1) CuquiSpaces.sleepIdleTabs(win, thresholdMs);
     }, 30000);
     windowTimers.set(win, timerId);
 

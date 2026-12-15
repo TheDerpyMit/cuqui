@@ -107,3 +107,8 @@ button:focus-visible {
 .cuqui-spotlight-ring {
   box-shadow: 0 0 0 2px var(--accent-primary), var(--focus-ring);
 }
+
+:root[data-lightweight] :is(.cuqui-shell, .cuqui-elevated, .cuqui-card, .cuqui-setup-window) {
+  backdrop-filter: none;
+}
+:root[data-lightweight] .cuqui-micro-grain { display: none; }

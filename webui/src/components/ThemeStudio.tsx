@@ -39,6 +39,7 @@ interface ThemeStudioProps extends SpaceProps {
   frostTint?: number;
   windows?: boolean;
   firefoxTheme?: FirefoxThemeState;
+  lightweight?: boolean;
   onAppearance?: (patch: AppearancePatch) => void;
   nativeRustLoaded?: boolean;
   rustVersion?: string;
@@ -68,7 +69,7 @@ export function ThemeStudio({
   onToggleShaderPause,
   onReplayOnboarding,
   spaces, activeSpace, onSelectSpace, onChangeSpaces, frameless, autoHide,
-  showSpaces, backdrop, windowTransparency = 84, frostClarity = false, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
+  lightweight = false, showSpaces, backdrop, windowTransparency = 84, frostClarity = false, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
   firefoxTheme,
   nativeRustLoaded = false,
   rustVersion = 'cuqui-core 0.1.0',
@@ -187,11 +188,16 @@ export function ThemeStudio({
             {SHADER_MOODS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
           </select>
         </label>
-        <label>Animate background
-          <input type="checkbox" role="switch" checked={!shaderPaused} onChange={onToggleShaderPause} />
+        <label><span>Animate background{lightweight && <small>Paused by lightweight mode</small>}</span>
+          <input type="checkbox" role="switch" disabled={lightweight} checked={!lightweight && !shaderPaused} onChange={onToggleShaderPause} />
         </label>
         {onSelectIdleSleepMs && <>
           <h2>Performance</h2>
+          {onAppearance && <label>
+            <span>Lightweight mode<small>Use a static background and reduce blur to save GPU work.</small></span>
+            <input type="checkbox" role="switch" checked={lightweight}
+              onChange={event => onAppearance({ lightweight: event.target.checked })} />
+          </label>}
           <ResourcePanel windows={windows} />
           <label>Sleep inactive tabs after
             <select value={idleSleepMs} onChange={e => onSelectIdleSleepMs(Number(e.target.value))}>

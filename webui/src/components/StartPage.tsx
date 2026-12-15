@@ -93,10 +93,28 @@ export function StartPage({
   const [dragging, setDragging] = useState('');
   const [moving, setMoving] = useState<Widget>();
   const [now, setNow] = useState(() => new Date());
+  const hasClock = options.slots.Clock !== undefined;
+  const hasCalendar = options.slots.Calendar !== undefined;
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 15000);
-    return () => window.clearInterval(timer);
-  }, []);
+    if (!hasClock && !hasCalendar) return;
+    let timer: number;
+    function tick() {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      const current = new Date();
+      setNow(current);
+      const next = new Date(current);
+      if (hasClock) next.setMinutes(current.getMinutes() + 1, 0, 0);
+      else next.setHours(24, 0, 0, 0);
+      timer = window.setTimeout(tick, next.getTime() - current.getTime());
+    }
+    tick();
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [hasClock, hasCalendar]);
   function place(widget: Widget, index: number) {
     const slots = { ...options.slots };
     if (index < 0) delete slots[widget];

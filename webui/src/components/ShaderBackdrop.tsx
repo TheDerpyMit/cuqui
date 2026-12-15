@@ -1,8 +1,10 @@
 import React, { Component, useEffect, useState } from 'react';
-import { GrainGradient, MeshGradient, Warp } from '@paper-design/shaders-react';
-import { getThemeMeta, ShaderMood, ThemeId } from '../data/themes';
 
-interface ShaderBackdropProps {
+import type { ShaderMood, ThemeId } from '../data/themes';
+
+const AnimatedBackdrop = React.lazy(() => import('./AnimatedBackdrop'));
+
+export interface ShaderBackdropProps {
   themeId: ThemeId;
   mood: ShaderMood;
   paused: boolean;
@@ -50,9 +52,8 @@ export function ShaderBackdrop({ themeId, mood, paused, colors }: ShaderBackdrop
     };
   }, []);
 
-  const meta = getThemeMeta(themeId);
   const frozen = paused || reducedMotion || documentHidden;
-  const shaderKey = `${themeId}-${mood}`;
+
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 0 }}>
@@ -64,45 +65,9 @@ export function ShaderBackdrop({ themeId, mood, paused, colors }: ShaderBackdrop
         }}
       />
       <WebGLErrorBoundary fallback={null}>
-        {!frozen && mood === 'calm-mesh' && (
-          <MeshGradient
-            maxPixelCount={1_000_000}
-            key={shaderKey}
-            style={{ position: 'relative', width: '100%', height: '100%' }}
-            colors={colors ?? meta.meshColors}
-            distortion={0.75}
-            swirl={0.25}
-            speed={0.22}
-          />
-        )}
-        {!frozen && mood === 'tactile-grain' && (
-          <GrainGradient
-            maxPixelCount={1_000_000}
-            key={shaderKey}
-            style={{ position: 'relative', width: '100%', height: '100%' }}
-            colorBack={colors?.[0] ?? meta.grainBack}
-            colors={colors?.slice(1) ?? meta.grainColors}
-            softness={0.62}
-            intensity={0.45}
-            noise={0.35}
-            shape="corners"
-            speed={0.28}
-          />
-        )}
-        {!frozen && mood === 'fluid-warp' && (
-          <Warp
-            maxPixelCount={1_000_000}
-            key={shaderKey}
-            style={{ position: 'relative', width: '100%', height: '100%' }}
-            colors={colors ?? meta.warpColors}
-            proportion={0.45}
-            softness={0.85}
-            distortion={0.32}
-            swirl={0.55}
-            scale={1.15}
-            speed={0.24}
-          />
-        )}
+        {!frozen && <React.Suspense fallback={null}>
+          <AnimatedBackdrop themeId={themeId} mood={mood} colors={colors} />
+        </React.Suspense>}
       </WebGLErrorBoundary>
       <div className="cuqui-micro-grain" />
     </div>

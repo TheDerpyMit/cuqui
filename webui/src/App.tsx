@@ -49,6 +49,10 @@ export function App() {
   const [glass, setGlass] = useState<GlassDensity>(geckoState.glass);
   const [shader, setShader] = useState<ShaderMood>(geckoState.shader);
   const [layout, setLayout] = useState<ChromeLayout>(geckoState.layout);
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-lightweight', geckoState.lightweight);
+  }, [geckoState.lightweight]);
+
   const [shaderPaused, setShaderPaused] = useState(geckoState.shaderPaused);
   const [spaces, setSpaces] = useState<CuquiSpace[]>(() => {
     if (Array.isArray(geckoState.spaces) && geckoState.spaces.length > 0) {
@@ -284,7 +288,7 @@ export function App() {
           }}
         >
           {(geckoPage === 'start' || geckoPage === 'welcome') &&
-            <ShaderBackdrop themeId={themeId} mood={shader} paused={shaderPaused}
+            <ShaderBackdrop themeId={themeId} mood={shader} paused={shaderPaused || geckoState.lightweight}
               colors={geckoState.firefoxTheme?.active ? geckoState.firefoxTheme.shaderColors : undefined} />}
 
           <main
@@ -334,6 +338,7 @@ export function App() {
                 frostTint={geckoState.frostTint}
                 windows={geckoState.windows}
                 firefoxTheme={geckoState.firefoxTheme}
+                lightweight={geckoState.lightweight}
                 onAppearance={pushAppearance}
                 themeId={themeId}
                 glass={glass}

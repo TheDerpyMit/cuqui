@@ -25,7 +25,7 @@ pref("browser.newtabpage.activity-stream.showSponsored", false);
 pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
 
 // GPU WebRender, Glassmorphism, HTTP/3, Tab Groups & Split View
-pref("gfx.webrender.all", true);
+// Leave graphics acceleration selection to Gecko and its driver checks.
 pref("layout.css.backdrop-filter.enabled", true);
 pref("svg.context-properties.content.enabled", true);
 pref("network.http.http3.enable", true);
