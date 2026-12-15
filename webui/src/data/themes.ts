@@ -1,6 +1,6 @@
-export type ThemeId = 'midnight-atlas' | 'hearth-espresso' | 'morning-cuqui' | 'meadow-collar';
+export type ThemeId = 'midnight-atlas' | 'hearth-espresso' | 'morning-cuqui' | 'meadow-collar' | 'violet-night' | 'deep-tide' | 'peach-bloom' | 'blue-mist';
 export type GlassDensity = 'soft' | 'crystal' | 'mist';
-export type ShaderMood = 'calm-mesh' | 'tactile-grain' | 'fluid-warp';
+export type ShaderMood = 'calm-mesh' | 'tactile-grain' | 'fluid-warp' | 'aurora-drift' | 'ripple-rings';
 export type ChromeLayout = 'compact-top-bar' | 'vertical-sidebar' | 'collapsed-sidebar';
 
 export interface ThemeMeta {
@@ -100,12 +100,90 @@ export const THEMES: ThemeMeta[] = [
     grainColors: ['#C8D7C8', '#9C64A5', '#D69B78'],
     warpColors: ['#EDF3ED', '#DCE6DC', '#BFCFB8', '#DECFE3'],
   },
+  {
+    id: 'violet-night',
+    name: 'Violet Night',
+    shortName: 'Violet',
+    subtitle: 'Deep violet and lilac',
+    mode: 'Dark',
+    swatches: ['#161126', '#493267', '#D3B0FF', '#F8F0FF'],
+    previewBg: 'linear-gradient(135deg, #161126, #493267)',
+    previewInk: '#F8F0FF',
+    previewMuted: '#F8F0FFB8',
+    previewSidebar: '#2E2148',
+    previewViewport: '#1C152E',
+    previewAccent: '#D3B0FF',
+    previewHttps: '#D3B0FF',
+    meshColors: ['#161126', '#251B3B', '#493267', '#2E2148'],
+    grainBack: '#161126',
+    grainColors: ['#251B3B', '#493267', '#2E2148'],
+    warpColors: ['#161126', '#251B3B', '#493267', '#2E2148'],
+  },
+  {
+    id: 'deep-tide',
+    name: 'Deep Tide',
+    shortName: 'Tide',
+    subtitle: 'Deep teal and sea glass',
+    mode: 'Dark',
+    swatches: ['#091C20', '#24565A', '#81DFC9', '#EAFBF7'],
+    previewBg: 'linear-gradient(135deg, #091C20, #24565A)',
+    previewInk: '#EAFBF7',
+    previewMuted: '#EAFBF7B8',
+    previewSidebar: '#193C42',
+    previewViewport: '#10262B',
+    previewAccent: '#81DFC9',
+    previewHttps: '#81DFC9',
+    meshColors: ['#091C20', '#112E34', '#24565A', '#193C42'],
+    grainBack: '#091C20',
+    grainColors: ['#112E34', '#24565A', '#193C42'],
+    warpColors: ['#091C20', '#112E34', '#24565A', '#193C42'],
+  },
+  {
+    id: 'peach-bloom',
+    name: 'Peach Bloom',
+    shortName: 'Peach',
+    subtitle: 'Soft peach and warm coral',
+    mode: 'Light',
+    swatches: ['#FFF3EC', '#F6BEAA', '#9B4237', '#40251F'],
+    previewBg: 'linear-gradient(135deg, #FFF3EC, #F6BEAA)',
+    previewInk: '#40251F',
+    previewMuted: '#40251FB8',
+    previewSidebar: '#F9D9CC',
+    previewViewport: '#FFFAF6',
+    previewAccent: '#9B4237',
+    previewHttps: '#9B4237',
+    meshColors: ['#FFF3EC', '#FADED1', '#F6BEAA', '#F9D9CC'],
+    grainBack: '#FFF3EC',
+    grainColors: ['#FADED1', '#F6BEAA', '#F9D9CC'],
+    warpColors: ['#FFF3EC', '#FADED1', '#F6BEAA', '#F9D9CC'],
+  },
+  {
+    id: 'blue-mist',
+    name: 'Blue Mist',
+    shortName: 'Mist',
+    subtitle: 'Pale blue and slate',
+    mode: 'Light',
+    swatches: ['#EFF6FD', '#BED4EF', '#315F9B', '#182B44'],
+    previewBg: 'linear-gradient(135deg, #EFF6FD, #BED4EF)',
+    previewInk: '#182B44',
+    previewMuted: '#182B44B8',
+    previewSidebar: '#D5E5F6',
+    previewViewport: '#FAFCFF',
+    previewAccent: '#315F9B',
+    previewHttps: '#315F9B',
+    meshColors: ['#EFF6FD', '#DCE9F8', '#BED4EF', '#D5E5F6'],
+    grainBack: '#EFF6FD',
+    grainColors: ['#DCE9F8', '#BED4EF', '#D5E5F6'],
+    warpColors: ['#EFF6FD', '#DCE9F8', '#BED4EF', '#D5E5F6'],
+  },
 ];
 
 export const SHADER_MOODS: { id: ShaderMood; label: string }[] = [
   { id: 'calm-mesh', label: 'Calm Mesh' },
   { id: 'tactile-grain', label: 'Tactile Grain' },
   { id: 'fluid-warp', label: 'Fluid Warp' },
+  { id: 'aurora-drift', label: 'Aurora Drift' },
+  { id: 'ripple-rings', label: 'Ripple Rings' },
 ];
 
 export const GLASS_DENSITIES: { id: GlassDensity; label: string }[] = [

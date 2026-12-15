@@ -1,9 +1,21 @@
+import type { CSSProperties } from 'react';
 import { GrainGradient, MeshGradient, Warp } from '@paper-design/shaders-react';
 import { getThemeMeta } from '../data/themes';
 import type { ShaderBackdropProps } from './ShaderBackdrop';
 
 export default function AnimatedBackdrop({ themeId, mood, colors }: Omit<ShaderBackdropProps, 'paused'>) {
   const meta = getThemeMeta(themeId);
+  if (mood === 'aurora-drift' || mood === 'ripple-rings') {
+    const [base, middle, glow, accent] = colors ?? meta.meshColors;
+    const palette = {
+      '--motion-base': base,
+      '--motion-middle': middle,
+      '--motion-glow': glow,
+      '--motion-accent': accent,
+    } as CSSProperties;
+    return <div className={`ambient-motion ${mood}`} style={palette} aria-hidden="true" />;
+  }
+
   return <>
     {mood === 'calm-mesh' && (
       <MeshGradient

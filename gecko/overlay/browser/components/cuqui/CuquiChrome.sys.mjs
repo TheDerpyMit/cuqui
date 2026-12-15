@@ -24,10 +24,14 @@ const VALID_THEMES = new Set([
   "hearth-espresso",
   "morning-cuqui",
   "meadow-collar",
+  "violet-night",
+  "deep-tide",
+  "peach-bloom",
+  "blue-mist",
 ]);
-const LIGHT_THEMES = new Set(["morning-cuqui", "meadow-collar"]);
+const LIGHT_THEMES = new Set(["morning-cuqui", "meadow-collar", "peach-bloom", "blue-mist"]);
 const VALID_GLASS = new Set(["soft", "crystal", "mist"]);
-const VALID_SHADERS = new Set(["calm-mesh", "tactile-grain", "fluid-warp"]);
+const VALID_SHADERS = new Set(["calm-mesh", "tactile-grain", "fluid-warp", "aurora-drift", "ripple-rings"]);
 const VALID_LAYOUTS = new Set([
   "compact-top-bar",
   "vertical-sidebar",
@@ -1834,15 +1838,8 @@ async function captureWindowPng(win, outFile) {
   canvas.height = height;
   const ctx = canvas.getContext("2d");
 
-  const { theme } = getAppearanceFromPrefs();
-  const clearColor =
-    theme === "morning-cuqui"
-      ? "rgb(250, 244, 236)"
-      : theme === "meadow-collar"
-        ? "rgb(237, 243, 237)"
-        : theme === "hearth-espresso"
-          ? "rgb(20, 13, 10)"
-          : "rgb(11, 17, 32)";
+  const clearColor = win.getComputedStyle(doc.documentElement)
+    .getPropertyValue("--cuqui-canvas").trim() || "#0b1120";
 
   const snapshot = await win.browsingContext.currentWindowGlobal.drawSnapshot(
     new win.DOMRect(0, 0, width, height),

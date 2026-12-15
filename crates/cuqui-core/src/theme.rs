@@ -1,12 +1,16 @@
 //! Theme, glass density, shader atmosphere, and chrome layout tokens aligned with THEME.md.
 
-/// Four icon-derived Cuqui Browser themes.
+/// Built-in Cuqui Browser themes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThemeId {
     MidnightAtlas,
     HearthEspresso,
     MorningCuqui,
     MeadowCollar,
+    VioletNight,
+    DeepTide,
+    PeachBloom,
+    BlueMist,
 }
 
 impl ThemeId {
@@ -17,6 +21,10 @@ impl ThemeId {
             Self::HearthEspresso => "hearth-espresso",
             Self::MorningCuqui => "morning-cuqui",
             Self::MeadowCollar => "meadow-collar",
+            Self::VioletNight => "violet-night",
+            Self::DeepTide => "deep-tide",
+            Self::PeachBloom => "peach-bloom",
+            Self::BlueMist => "blue-mist",
         }
     }
 
@@ -27,13 +35,20 @@ impl ThemeId {
             "hearth-espresso" => Some(Self::HearthEspresso),
             "morning-cuqui" => Some(Self::MorningCuqui),
             "meadow-collar" => Some(Self::MeadowCollar),
+            "violet-night" => Some(Self::VioletNight),
+            "deep-tide" => Some(Self::DeepTide),
+            "peach-bloom" => Some(Self::PeachBloom),
+            "blue-mist" => Some(Self::BlueMist),
             _ => None,
         }
     }
 
     /// Returns whether the theme uses light-mode surface polarity.
     pub fn is_light(self) -> bool {
-        matches!(self, Self::MorningCuqui | Self::MeadowCollar)
+        matches!(
+            self,
+            Self::MorningCuqui | Self::MeadowCollar | Self::PeachBloom | Self::BlueMist
+        )
     }
 }
 
@@ -66,12 +81,14 @@ impl GlassDensity {
     }
 }
 
-/// Paper Shaders ambient backdrop mode.
+/// Start-page ambient backdrop mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShaderMood {
     CalmMesh,
     TactileGrain,
     FluidWarp,
+    AuroraDrift,
+    RippleRings,
 }
 
 impl ShaderMood {
@@ -81,6 +98,8 @@ impl ShaderMood {
             Self::CalmMesh => "calm-mesh",
             Self::TactileGrain => "tactile-grain",
             Self::FluidWarp => "fluid-warp",
+            Self::AuroraDrift => "aurora-drift",
+            Self::RippleRings => "ripple-rings",
         }
     }
 
@@ -90,6 +109,8 @@ impl ShaderMood {
             "calm-mesh" => Some(Self::CalmMesh),
             "tactile-grain" => Some(Self::TactileGrain),
             "fluid-warp" => Some(Self::FluidWarp),
+            "aurora-drift" => Some(Self::AuroraDrift),
+            "ripple-rings" => Some(Self::RippleRings),
             _ => None,
         }
     }

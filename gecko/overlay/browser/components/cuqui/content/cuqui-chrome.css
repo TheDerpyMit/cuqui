@@ -150,7 +150,9 @@
   --cuqui-focus-ring: 0 0 0 2.5px rgba(180, 117, 76, 0.30);
 }
 
-:root[data-cuqui-theme="meadow-collar"] {
+:root[data-cuqui-theme="meadow-collar"],
+:root[data-cuqui-theme="peach-bloom"],
+:root[data-cuqui-theme="blue-mist"] {
   color-scheme: light;
 
   --cuqui-canvas: #edf3ed;
@@ -1253,4 +1255,72 @@ panel-list {
 
 @media (prefers-reduced-transparency: reduce) {
   #cuqui-search { background: var(--cuqui-elevated-bg); backdrop-filter: none; }
+}
+
+:root[data-cuqui-theme="violet-night"] {
+  --cuqui-canvas: #161126;
+  --cuqui-canvas-mid: #251B3B;
+  --cuqui-canvas-glow: #493267;
+  --cuqui-ink: #F8F0FF;
+  --cuqui-accent: #D3B0FF;
+  --cuqui-toolbox-bg: #2E2148;
+  --cuqui-toolbar-bg: #1C152E;
+  --cuqui-card-bg: #1C152E;
+  --cuqui-inset-bg: #251B3B;
+  --cuqui-elevated-bg: #1C152E;
+  --cuqui-hover-bg: #251B3B;
+  --cuqui-ink-secondary: #F8F0FFBF;
+  --cuqui-ink-muted: #F8F0FF99;
+  --cuqui-accent-soft: #D3B0FF26;
+}
+
+:root[data-cuqui-theme="deep-tide"] {
+  --cuqui-canvas: #091C20;
+  --cuqui-canvas-mid: #112E34;
+  --cuqui-canvas-glow: #24565A;
+  --cuqui-ink: #EAFBF7;
+  --cuqui-accent: #81DFC9;
+  --cuqui-toolbox-bg: #193C42;
+  --cuqui-toolbar-bg: #10262B;
+  --cuqui-card-bg: #10262B;
+  --cuqui-inset-bg: #112E34;
+  --cuqui-elevated-bg: #10262B;
+  --cuqui-hover-bg: #112E34;
+  --cuqui-ink-secondary: #EAFBF7BF;
+  --cuqui-ink-muted: #EAFBF799;
+  --cuqui-accent-soft: #81DFC926;
+}
+
+:root[data-cuqui-theme="peach-bloom"] {
+  --cuqui-canvas: #FFF3EC;
+  --cuqui-canvas-mid: #FADED1;
+  --cuqui-canvas-glow: #F6BEAA;
+  --cuqui-ink: #40251F;
+  --cuqui-accent: #9B4237;
+  --cuqui-toolbox-bg: #F9D9CC;
+  --cuqui-toolbar-bg: #FFFAF6;
+  --cuqui-card-bg: #FFFAF6;
+  --cuqui-inset-bg: #FADED1;
+  --cuqui-elevated-bg: #FFFAF6;
+  --cuqui-hover-bg: #FADED1;
+  --cuqui-ink-secondary: #40251FBF;
+  --cuqui-ink-muted: #40251F99;
+  --cuqui-accent-soft: #9B423726;
+}
+
+:root[data-cuqui-theme="blue-mist"] {
+  --cuqui-canvas: #EFF6FD;
+  --cuqui-canvas-mid: #DCE9F8;
+  --cuqui-canvas-glow: #BED4EF;
+  --cuqui-ink: #182B44;
+  --cuqui-accent: #315F9B;
+  --cuqui-toolbox-bg: #D5E5F6;
+  --cuqui-toolbar-bg: #FAFCFF;
+  --cuqui-card-bg: #FAFCFF;
+  --cuqui-inset-bg: #DCE9F8;
+  --cuqui-elevated-bg: #FAFCFF;
+  --cuqui-hover-bg: #DCE9F8;
+  --cuqui-ink-secondary: #182B44BF;
+  --cuqui-ink-muted: #182B4499;
+  --cuqui-accent-soft: #315F9B26;
 }

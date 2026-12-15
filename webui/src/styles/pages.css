@@ -411,3 +411,35 @@
   .preferences input[role=switch]::before { transition: transform 160ms ease-out; }
   .preferences-body > button:active { transform: scale(.99); }
 }
+
+
+.ambient-motion {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(150deg, var(--motion-base), var(--motion-middle));
+}
+.ambient-motion::before {
+  content: "";
+  position: absolute;
+  inset: -25%;
+}
+.aurora-drift::before {
+  background:
+    radial-gradient(ellipse at 35% 62%, var(--motion-glow), transparent 50%),
+    radial-gradient(ellipse at 68% 37%, color-mix(in srgb, var(--motion-accent) 40%, transparent), transparent 52%);
+  animation: aurora-drift 18s ease-in-out infinite alternate;
+}
+.ripple-rings::before {
+  background: repeating-radial-gradient(ellipse at 75% 62%,
+    transparent 0 6%, color-mix(in srgb, var(--motion-glow) 65%, transparent) 9%, transparent 13%);
+  animation: ripple-rings 12s ease-in-out infinite alternate;
+}
+@keyframes aurora-drift {
+  from { transform: translate(-8%, 6%) rotate(-12deg); }
+  to { transform: translate(9%, -6%) rotate(14deg); }
+}
+@keyframes ripple-rings {
+  from { transform: scale(.92); opacity: .48; }
+  to { transform: scale(1.19); opacity: .88; }
+}

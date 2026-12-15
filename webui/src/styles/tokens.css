@@ -175,7 +175,9 @@
   --setup-focus: #0071e3;
 }
 
-[data-theme="meadow-collar"] {
+[data-theme="meadow-collar"],
+[data-theme="peach-bloom"],
+[data-theme="blue-mist"] {
   color-scheme: light;
 
   --bg-canvas: #edf3ed;
@@ -247,4 +249,92 @@
   --blur-elevated: 46px;
   --sat-shell: 135%;
   --sat-elevated: 150%;
+}
+
+[data-theme="violet-night"] {
+  --bg-canvas: #161126;
+  --bg-canvas-mid: #251B3B;
+  --bg-canvas-glow: #493267;
+  --ink-primary: #F8F0FF;
+  --accent-primary: #D3B0FF;
+  --glass-shell: #2E2148;
+  --glass-card: #1C152E;
+  --bg-viewport: #1C152E;
+  --glass-inset: #251B3B;
+  --glass-elevated: #1C152E;
+  --glass-hover: #251B3B;
+  --ink-secondary: #F8F0FFBF;
+  --ink-muted: #F8F0FF99;
+  --accent-soft: #D3B0FF26;
+  --accent-primary-hover: color-mix(in srgb, #D3B0FF 90%, #F8F0FF);
+  --accent-primary-pressed: color-mix(in srgb, #D3B0FF 76%, #F8F0FF);
+  --ink-on-accent: #161126;
+  --glass-active: #D3B0FF26;
+  --collar-dot: #D3B0FF;
+}
+
+[data-theme="deep-tide"] {
+  --bg-canvas: #091C20;
+  --bg-canvas-mid: #112E34;
+  --bg-canvas-glow: #24565A;
+  --ink-primary: #EAFBF7;
+  --accent-primary: #81DFC9;
+  --glass-shell: #193C42;
+  --glass-card: #10262B;
+  --bg-viewport: #10262B;
+  --glass-inset: #112E34;
+  --glass-elevated: #10262B;
+  --glass-hover: #112E34;
+  --ink-secondary: #EAFBF7BF;
+  --ink-muted: #EAFBF799;
+  --accent-soft: #81DFC926;
+  --accent-primary-hover: color-mix(in srgb, #81DFC9 90%, #EAFBF7);
+  --accent-primary-pressed: color-mix(in srgb, #81DFC9 76%, #EAFBF7);
+  --ink-on-accent: #091C20;
+  --glass-active: #81DFC926;
+  --collar-dot: #81DFC9;
+}
+
+[data-theme="peach-bloom"] {
+  --bg-canvas: #FFF3EC;
+  --bg-canvas-mid: #FADED1;
+  --bg-canvas-glow: #F6BEAA;
+  --ink-primary: #40251F;
+  --accent-primary: #9B4237;
+  --glass-shell: #F9D9CC;
+  --glass-card: #FFFAF6;
+  --bg-viewport: #FFFAF6;
+  --glass-inset: #FADED1;
+  --glass-elevated: #FFFAF6;
+  --glass-hover: #FADED1;
+  --ink-secondary: #40251FBF;
+  --ink-muted: #40251F99;
+  --accent-soft: #9B423726;
+  --accent-primary-hover: color-mix(in srgb, #9B4237 90%, #40251F);
+  --accent-primary-pressed: color-mix(in srgb, #9B4237 76%, #40251F);
+  --ink-on-accent: #FFFAF6;
+  --glass-active: #9B423726;
+  --collar-dot: #9B4237;
+}
+
+[data-theme="blue-mist"] {
+  --bg-canvas: #EFF6FD;
+  --bg-canvas-mid: #DCE9F8;
+  --bg-canvas-glow: #BED4EF;
+  --ink-primary: #182B44;
+  --accent-primary: #315F9B;
+  --glass-shell: #D5E5F6;
+  --glass-card: #FAFCFF;
+  --bg-viewport: #FAFCFF;
+  --glass-inset: #DCE9F8;
+  --glass-elevated: #FAFCFF;
+  --glass-hover: #DCE9F8;
+  --ink-secondary: #182B44BF;
+  --ink-muted: #182B4499;
+  --accent-soft: #315F9B26;
+  --accent-primary-hover: color-mix(in srgb, #315F9B 90%, #182B44);
+  --accent-primary-pressed: color-mix(in srgb, #315F9B 76%, #182B44);
+  --ink-on-accent: #FAFCFF;
+  --glass-active: #315F9B26;
+  --collar-dot: #315F9B;
 }
