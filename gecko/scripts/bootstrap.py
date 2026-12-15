@@ -302,6 +302,23 @@ def wire_upstream_hooks(src_dir: Path) -> None:
             raise RuntimeError(f"Initial-page URL check missing in {browser}")
         browser.write_text(source.replace(anchor, blank_cuqui_pages + anchor), encoding="utf-8")
 
+    # Default bundled actions to the Extensions menu while Gecko preserves saved placements.
+    browser_action = src_dir / "browser/components/extensions/parent/ext-browserAction.js"
+    source = browser_action.read_text(encoding="utf-8")
+    anchor = "      defaultArea: browserAreas[this.action.getDefaultArea()],"
+    unpinned_default = """      defaultArea: CuquiAddons.defaultAddons.some(addon => addon.guid === extension.id)
+        ? CustomizableUI.AREA_ADDONS
+        : browserAreas[this.action.getDefaultArea()],"""
+    if unpinned_default not in source:
+        import_anchor = '  BrowserUsageTelemetry: "resource:///modules/BrowserUsageTelemetry.sys.mjs",'
+        if source.count(anchor) != 1 or source.count(import_anchor) != 1:
+            raise RuntimeError(f"Extension toolbar placement hooks missing in {browser_action}")
+        source = source.replace(
+            import_anchor,
+            import_anchor + '\n  CuquiAddons: "moz-src:///browser/components/cuqui/CuquiAddons.sys.mjs",',
+        )
+        browser_action.write_text(source.replace(anchor, unpinned_default), encoding="utf-8")
+
     # Pick a single Cuqui startup page before Gecko creates any tabs.
     handler = src_dir / "browser/components/BrowserContentHandler.sys.mjs"
     source = handler.read_text(encoding="utf-8")

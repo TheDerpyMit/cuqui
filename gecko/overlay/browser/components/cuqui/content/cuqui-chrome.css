@@ -744,8 +744,8 @@ findbar {
 }
 
 #cuqui-tabbar-logo {
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   flex: none;
   align-self: center;
   margin-inline-start: 2px;
