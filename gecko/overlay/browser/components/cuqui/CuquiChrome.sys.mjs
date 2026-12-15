@@ -287,6 +287,42 @@ function applyWindowBackdrop(win, { backdrop, windowTransparency, frostClarity, 
   root.toggleAttribute("cuqui-dwm", CuquiNative.applyBackdrop(win, mode));
 }
 
+const CUQUI_NATIVE_THEME_ID = "cuqui-appearance";
+let lastNativeTheme;
+
+function syncNativeTheme(win, theme, scheme, custom) {
+  const root = win.document.documentElement;
+  const signature = JSON.stringify([theme, custom?.accent]);
+  if (signature === lastNativeTheme &&
+      (root.getAttribute("theme-effective-id") === CUQUI_NATIVE_THEME_ID ||
+       win.matchMedia("(forced-colors: active)").matches)) {
+    return;
+  }
+
+  // Share the Cuqui palette through Gecko's theme consumer so native panels and
+  // color-scheme-aware pages receive the same appearance as browser chrome.
+  const style = win.getComputedStyle(root);
+  const color = name => style.getPropertyValue("--cuqui-" + name).trim();
+  const data = {
+    theme: {
+      id: CUQUI_NATIVE_THEME_ID,
+      color_scheme: scheme,
+      content_color_scheme: scheme,
+      popup: color("elevated-bg"),
+      popup_text: color("ink"),
+      popup_border: custom
+        ? `color-mix(in srgb, ${custom.accent} 35%, ${color("border")})`
+        : color("border"),
+      popup_highlight: color("hover-bg"),
+      popup_highlight_text: color("ink"),
+      ntp_background: color("canvas"),
+      ntp_text: color("ink"),
+    },
+  };
+  Services.obs.notifyObservers(data, "lightweight-theme-styling-update");
+  lastNativeTheme = signature;
+}
+
 function applyAppearanceToWindow(win) {
   if (!win || win.closed) return;
   const doc = win.document;
@@ -317,6 +353,7 @@ function applyAppearanceToWindow(win) {
     // Ignore if pref is locked in test harness.
   }
 
+  syncNativeTheme(win, theme, isLight ? "light" : "dark", custom);
   syncSpaceBarPlacement(win, layout);
   syncToolbarButtons(win);
 }
