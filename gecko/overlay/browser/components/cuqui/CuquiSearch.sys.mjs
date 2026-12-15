@@ -9,6 +9,16 @@ ChromeUtils.defineESModuleGetters(lazy, {
 });
 
 const TOP_SITES = "chrome://activity-stream/content/data/content/tippytop/top_sites.json";
+const SITE_SHORTCUTS = new Map([
+  ["discord", "discord.com"],
+  ["github", "github.com"],
+  ["youtube", "youtube.com"],
+  ["reddit", "reddit.com"],
+  ["wikipedia", "wikipedia.org"],
+  ["instagram", "instagram.com"],
+  ["pinterest", "pinterest.com"],
+  ["twitch", "twitch.tv"],
+]);
 let topSites;
 
 function websiteURL(input) {
@@ -26,10 +36,12 @@ async function popularSites(query) {
   if (query.length < 2 || !/^[a-z0-9.-]+$/.test(query)) return [];
   topSites ||= fetch(TOP_SITES, { credentials: "omit" })
     .then(response => response.json())
-    .then(sites => sites.flatMap(site => site.domains))
+    .then(sites => sites.flatMap(site => site.domains.map(host => ({
+      host, icon: site.favicon_url ? new URL(site.favicon_url, TOP_SITES).href : null,
+    }))))
     .catch(() => []);
-  const matches = (await topSites).filter(host => host.startsWith(query));
-  return matches.sort((a, b) => a.length - b.length || a.localeCompare(b)).slice(0, 4);
+  const matches = (await topSites).filter(({ host }) => host.replace(/^www\./, "").startsWith(query));
+  return matches.sort((a, b) => a.host.length - b.host.length || a.host.localeCompare(b.host)).slice(0, 4);
 }
 
 async function history(query) {
@@ -76,8 +88,8 @@ function createSearch(win, openSettings) {
   let results = [], index = 0, revision = 0, timer, closing = false, navigated = false;
   const suggestions = new lazy.SearchSuggestionController();
 
-  function websiteResult(label, url, hint) {
-    return { label, url, hint, run: () => win.openTrustedLinkIn(url, "tab") };
+  function websiteResult(label, url, hint, icon) {
+    return { label, url, hint, icon, run: () => win.openTrustedLinkIn(url, "tab") };
   }
 
   function googleResult(query, suggestion = false) {
@@ -147,6 +159,15 @@ function createSearch(win, openSettings) {
       const row = element("div", list);
       row.id = "cuqui-result-" + i;
       row.setAttribute("role", "option");
+      const icon = element("img", row);
+      icon.alt = "";
+      const fallback = `chrome://global/skin/icons/${item.completion ? "search-glass" : "defaultFavicon"}.svg`;
+      icon.onerror = () => {
+        icon.onerror = null;
+        icon.src = fallback;
+      };
+      icon.src = item.icon || (!item.completion && item.url && websiteURL(item.url) &&
+        !PrivateBrowsingUtils.isWindowPrivate(win) ? `page-icon:${item.url}` : fallback);
       element("span", row, item.label);
       element("small", row, item.hint);
       row.onmousedown = e => e.preventDefault();
@@ -162,9 +183,9 @@ function createSearch(win, openSettings) {
     suggestions.stop();
     const query = input.value.trim();
     const q = query.toLowerCase();
-    const direct = websiteURL(query);
+    const direct = websiteURL(SITE_SHORTCUTS.get(q) ?? query);
     const primary = query ? [
-      ...(direct ? [websiteResult(direct.hostname, direct.href, "Open website")] : []),
+      ...(direct ? [websiteResult(direct.hostname, direct.href, direct.hostname)] : []),
       googleResult(query),
     ] : [];
     const privateMode = PrivateBrowsingUtils.isWindowPrivate(win);
@@ -189,27 +210,40 @@ function createSearch(win, openSettings) {
     const local = q ? [...tabs, ...matches].slice(0, 6) : [...tabs.slice(0, 2), ...matches.slice(0, 3)];
     render([...primary, ...local]);
     timer = win.setTimeout(async () => {
-      const [visited, popular, suggested] = await Promise.allSettled([
+      const remote = (privateMode ? Promise.resolve([]) : googleSuggestions(query, ticket)).catch(() => []);
+      const [visited, popular] = await Promise.allSettled([
         privateMode ? [] : history(q),
         popularSites(q),
-        privateMode ? [] : googleSuggestions(query, ticket),
       ]);
       if (ticket !== revision || !dialog.open) return;
-      const known = new Set([...primary, ...tabs].map(item => item.url).filter(Boolean));
-      const links = [
-        ...(visited.value ?? []).map(site => websiteResult(site.label, site.url, site.host)),
-        ...(popular.value ?? []).map(host => websiteResult(host, `https://${host}/`, "Website")),
-        ...(suggested.value ?? []),
-      ].filter(item => {
+      const sites = popular.value ?? [];
+      const visitedSites = visited.value ?? [];
+      const exactHost = host => host.replace(/^www\./, "").split(".")[0] === q;
+      const catalogMatch = sites.find(site => exactHost(site.host));
+      const historyMatch = visitedSites.find(site => exactHost(site.host));
+      const destination = catalogMatch ?? historyMatch;
+      const first = primary.slice();
+      if (!direct && destination) {
+        first.unshift(websiteResult(destination.host, `https://${destination.host}/`, "Open website", destination.icon));
+      }
+
+      const known = new Set([...first, ...tabs].map(item => item.url).filter(Boolean));
+      const unique = items => items.filter(item => {
         if (known.has(item.url)) return false;
         known.add(item.url);
         return true;
       });
-      // Keep the default and local actions stable while adding website matches.
-      const ranked = q
-        ? [...primary, ...links.slice(0, 4), ...local, ...links.slice(4)]
-        : [...links.slice(0, 5), ...local];
+      const links = unique([
+        ...visitedSites.map(site => websiteResult(site.label, site.url, site.host)),
+        ...sites.map(({ host, icon }) => websiteResult(host, `https://${host}/`, "Website", icon)),
+      ]);
+      const ranked = q ? [...first, ...links.slice(0, 4), ...local, ...links.slice(4)] :
+        [...links.slice(0, 5), ...local];
       render(ranked.slice(0, 12));
+      const suggested = await remote;
+      if (ticket !== revision || !dialog.open || !suggested.length) return;
+      const extra = unique(suggested);
+      render([...ranked.slice(0, first.length), ...extra, ...ranked.slice(first.length)].slice(0, 12));
     }, q ? 170 : 0);
   }
   function close(run) {
