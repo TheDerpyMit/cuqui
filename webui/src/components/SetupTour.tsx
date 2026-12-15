@@ -5,7 +5,7 @@ const lessons = [
   ['Bangs', 'Search a site directly. Type !yt followed by your search, then press Enter.'],
   ['Snap to grid', 'Drag a tab from the top bar or sidebar to an edge. Drag the divider to resize.'],
   ['Frameless mode', 'Press Ctrl + Alt + F to remove the page border. Press it again to bring it back.'],
-  ['Quick search', 'Press Ctrl + K to find recent sites, switch tabs or run a browser command.'],
+  ['Quick search', 'Press Ctrl + K to Google a query, open a website, switch tabs or run a browser command.'],
   ['Choose your search engine', 'Use your preferred search engine on the start page and in the address bar.'],
 ];
 

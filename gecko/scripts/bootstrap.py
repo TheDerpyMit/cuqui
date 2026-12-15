@@ -237,6 +237,13 @@ def apply_illustration_overrides(src_dir: Path) -> None:
         f"chrome://global/skin/illustrations/{name}.svg": default_dog
         for name in ("kit-happy", "kit-concerned")
     }
+    overrides[Path("browser/components/preferences/config/browser-icon.mjs")] = {
+        f"chrome://global/skin/illustrations/{name}.svg": default_dog
+        for name in ("kit-holding-lock", "kit-confetti")
+    }
+    overrides[Path("browser/components/shell/CustomIconManager.sys.mjs")] = {
+        "chrome://branding/content/icon64.png": default_dog,
+    }
     overrides[Path("browser/components/privatebrowsing/content/aboutPrivateBrowsing.html")] = {
         "chrome://browser/skin/privatebrowsing/favicon.svg": "chrome://branding/content/icon64.png",
     }

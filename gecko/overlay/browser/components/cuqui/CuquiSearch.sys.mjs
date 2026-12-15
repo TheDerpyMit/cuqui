@@ -3,8 +3,34 @@ import { PrivateBrowsingUtils } from "resource://gre/modules/PrivateBrowsingUtil
 const dialogs = new WeakMap();
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
+  SearchService: "moz-src:///toolkit/components/search/SearchService.sys.mjs",
+  SearchSuggestionController: "moz-src:///toolkit/components/search/SearchSuggestionController.sys.mjs",
   PlacesUtils: "resource://gre/modules/PlacesUtils.sys.mjs",
 });
+
+const TOP_SITES = "chrome://activity-stream/content/data/content/tippytop/top_sites.json";
+let topSites;
+
+function websiteURL(input) {
+  if (!input || /\s/.test(input)) return null;
+  const explicit = /^https?:\/\//i.test(input);
+  // A bare domain must look like a host before we treat it as navigation.
+  if (!explicit && !/^(?:[^:/?#@.]+\.)+(?:[a-z]{2,}|xn--[a-z0-9-]+)(?=[:/?#]|$)/i.test(input)) {
+    return null;
+  }
+  const url = URL.parse(explicit ? input : `https://${input}`);
+  return url && !url.username && !url.password ? url : null;
+}
+
+async function popularSites(query) {
+  if (query.length < 2 || !/^[a-z0-9.-]+$/.test(query)) return [];
+  topSites ||= fetch(TOP_SITES, { credentials: "omit" })
+    .then(response => response.json())
+    .then(sites => sites.flatMap(site => site.domains))
+    .catch(() => []);
+  const matches = (await topSites).filter(host => host.startsWith(query));
+  return matches.sort((a, b) => a.length - b.length || a.localeCompare(b)).slice(0, 4);
+}
 
 async function history(query) {
   const db = await lazy.PlacesUtils.promiseDBConnection();
@@ -36,7 +62,7 @@ function createSearch(win, openSettings) {
   dialog.id = "cuqui-search";
   dialog.setAttribute("aria-label", "Cuqui quick search");
   const input = element("input", dialog);
-  input.placeholder = "Search history, tabs and browser actions";
+  input.placeholder = "Search Google, websites, tabs and actions";
   input.autocomplete = "off";
   input.setAttribute("aria-label", input.placeholder);
   input.setAttribute("role", "combobox");
@@ -48,6 +74,46 @@ function createSearch(win, openSettings) {
   input.setAttribute("aria-controls", list.id);
   element("footer", dialog, "↑ ↓  Navigate     Tab  Complete     Enter  Open     Esc  Close");
   let results = [], index = 0, revision = 0, timer, closing = false, navigated = false;
+  const suggestions = new lazy.SearchSuggestionController();
+
+  function websiteResult(label, url, hint) {
+    return { label, url, hint, run: () => win.openTrustedLinkIn(url, "tab") };
+  }
+
+  function googleResult(query, suggestion = false) {
+    const url = new URL("https://www.google.com/search");
+    url.searchParams.set("q", query);
+    return {
+      ...websiteResult(suggestion ? query : `Search Google for “${query}”`, url.href, "Google"),
+      completion: query,
+    };
+  }
+
+  async function googleSuggestions(query, ticket) {
+    if (query.length < 2 || query.length > 100 || websiteURL(query) ||
+        /[/:@]/.test(query) || !Services.prefs.getBoolPref("browser.urlbar.suggest.searches", true) ||
+        !Services.prefs.getBoolPref("browser.search.suggest.enabled", true)) return [];
+
+    await lazy.SearchService.init();
+    if (ticket !== revision || !dialog.open) return [];
+    const engine = lazy.SearchService.getEngineById("google");
+    if (!engine) return [];
+    const response = await suggestions.fetch({
+      searchString: query,
+      inPrivateBrowsing: false,
+      engine,
+      maxLocalResults: 0,
+      maxRemoteResults: 3,
+      userContextId: win.gBrowser.selectedBrowser.userContextId ?? 0,
+    });
+    return (response?.remote ?? [])
+      .map(item => item.value)
+      .filter(value => typeof value === "string" && value.toLowerCase() !== query.toLowerCase())
+      .map(value => {
+        const url = websiteURL(value);
+        return url ? websiteResult(url.hostname, url.href, "Website") : googleResult(value, true);
+      });
+  }
   const command = id => () => doc.getElementById(id)?.doCommand();
   const actions = [
     ["History", "recent websites", command("History:SearchHistory")],
@@ -93,7 +159,14 @@ function createSearch(win, openSettings) {
     navigated = false;
     const ticket = ++revision;
     win.clearTimeout(timer);
-    const q = input.value.trim().toLowerCase();
+    suggestions.stop();
+    const query = input.value.trim();
+    const q = query.toLowerCase();
+    const direct = websiteURL(query);
+    const primary = query ? [
+      ...(direct ? [websiteResult(direct.hostname, direct.href, "Open website")] : []),
+      googleResult(query),
+    ] : [];
     const privateMode = PrivateBrowsingUtils.isWindowPrivate(win);
     const matches = actions.filter(a => q.split(/\s+/).every(word =>
       (a.label + " " + a.keywords).toLowerCase().includes(word)));
@@ -113,26 +186,38 @@ function createSearch(win, openSettings) {
           } });
       }
     }
-    const local = q ? [...matches, ...tabs] : [...tabs.slice(0, 2), ...matches.slice(0, 3)];
-    render(local.slice(0, 12));
-    if (privateMode || local.length >= 12) return;
+    const local = q ? [...tabs, ...matches].slice(0, 6) : [...tabs.slice(0, 2), ...matches.slice(0, 3)];
+    render([...primary, ...local]);
     timer = win.setTimeout(async () => {
-      try {
-        const sites = await history(q);
-        if (ticket !== revision || !dialog.open) return;
-        const links = sites.filter(site => !tabs.some(tab => tab.url === site.url)).map(site => ({
-          label: site.label, hint: site.host, url: site.url,
-          run: () => win.openTrustedLinkIn(site.url, "tab"),
-        }));
-        render((q ? [...local, ...links] : [...links.slice(0, 5), ...local]).slice(0, 12));
-      } catch (err) { console.warn("Cuqui history search unavailable", err); }
-    }, q ? 85 : 0);
+      const [visited, popular, suggested] = await Promise.allSettled([
+        privateMode ? [] : history(q),
+        popularSites(q),
+        privateMode ? [] : googleSuggestions(query, ticket),
+      ]);
+      if (ticket !== revision || !dialog.open) return;
+      const known = new Set([...primary, ...tabs].map(item => item.url).filter(Boolean));
+      const links = [
+        ...(visited.value ?? []).map(site => websiteResult(site.label, site.url, site.host)),
+        ...(popular.value ?? []).map(host => websiteResult(host, `https://${host}/`, "Website")),
+        ...(suggested.value ?? []),
+      ].filter(item => {
+        if (known.has(item.url)) return false;
+        known.add(item.url);
+        return true;
+      });
+      // Keep the default and local actions stable while adding website matches.
+      const ranked = q
+        ? [...primary, ...links.slice(0, 4), ...local, ...links.slice(4)]
+        : [...links.slice(0, 5), ...local];
+      render(ranked.slice(0, 12));
+    }, q ? 170 : 0);
   }
   function close(run) {
     if (closing || !dialog.open) return;
     closing = true;
     ++revision;
     win.clearTimeout(timer);
+    suggestions.stop();
     const finish = () => {
       closing = false;
       dialog.close();
@@ -157,7 +242,7 @@ function createSearch(win, openSettings) {
     else if (e.key === "Enter" && results[index]) close(results[index].run);
     else if (e.key === "Tab" && results[index]) {
       const item = results[index];
-      input.value = item.url && /^https?:\/\//.test(item.url) ? item.url : item.label;
+      input.value = item.completion ?? (item.url && /^https?:\/\//.test(item.url) ? item.url : item.label);
       refresh();
     } else return;
     e.preventDefault();

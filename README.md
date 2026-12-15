@@ -31,7 +31,7 @@ Type `!yt jazz`, `!gh cuqui`, or `!w astronomy` in the address bar or start page
 | **Start page** | Pin your favorite sites, drag tiles into place, and choose what appears around the search bar. |
 | **Spaces** | Switch between sets of tabs and pick up where you left off in each one. |
 | **Split view** | Keep a reference open beside your notes without juggling windows. |
-| **Quick search** | Press Ctrl+K or Ctrl+Shift+Space (⌘+Shift+Space on Mac) to find history, tabs across windows, or browser actions. Use Tab to complete a suggestion and Enter to open it. |
+| **Quick search** | Press Ctrl+K or Ctrl+Shift+Space (⌘+Shift+Space on Mac) to find websites, history, open tabs and browser actions. Press Enter to open a typed address or Google a query. Use the arrow keys to choose another result. |
 | **Appearance** | Choose a tab layout and theme, or try frosted window frames on Windows. |
 | **Keyboard sounds** | Turn on optional typing sounds, choose a pack, and adjust the volume in Cuqui Settings. [Sound credits](./webui/public/keyboard-sounds/SOURCE.md) |
 | **Browser effects** | Add soft sounds to clicks, tab actions, and Space switches under Cuqui Settings → Sound effects. [Sound credits](./webui/public/browser-sounds/SOURCE.md) |

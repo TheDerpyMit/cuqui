@@ -1046,7 +1046,7 @@ function injectToolbarControls(win) {
   const quick = doc.createXULElement("toolbarbutton");
   quick.id = "cuqui-quick-search";
   quick.className = "cuqui-icon-btn";
-  quick.setAttribute("tooltiptext", "Quick search (Ctrl/⌘ + Shift + Space)");
+  quick.setAttribute("tooltiptext", "Quick search (Ctrl/⌘ + K)");
   quick.setAttribute("aria-label", "Quick search");
   quick.addEventListener("command", () => toggleQuickSearch(win, () => openOrFocusWebUIPage(win, "theme")));
   group.appendChild(quick);
