@@ -28,10 +28,10 @@ function tab(playing = false) {
     linkedPanel: 'panel', lastAccessed: 0, dataset: {},
     linkedBrowser: { isRemoteBrowser: true, browsingContext: context },
     hasAttribute: name => attrs.has(name), attrs,
-    ownerGlobal: { gBrowser: {
+    tabbrowser: {
       prepareDiscardBrowser: async () => {},
       discardBrowser: () => { ++discards; return true; },
-    }},
+    },
     get discards() { return discards; },
   };
 }
@@ -47,10 +47,10 @@ test('audible, PiP, sharing, and media controller tabs are protected', () => {
 });
 test('playing frame (even if muted) prevents sleeping; idle tab sleeps', async () => {
   const playing = tab(true);
-  assert.equal(await sleepTab(playing), false);
+  assert.equal(await sleepTab(playing, playing.tabbrowser), false);
   assert.equal(playing.discards, 0);
   const idle = tab();
-  assert.equal(await sleepTab(idle), true);
+  assert.equal(await sleepTab(idle, idle.tabbrowser), true);
   assert.equal(idle.discards, 1);
 });
 test('playing subframe, failed probe, and frame navigation prevent discard', async () => {
@@ -84,12 +84,12 @@ test('actor and session errors preserve the tab and report the rejection', async
   t.linkedBrowser.browsingContext.currentWindowGlobal.getActor = () => ({
     sendQuery: async () => { throw Error('actor unavailable'); },
   });
-  assert.equal(await sleepTab(t, 0, report), false);
+  assert.equal(await sleepTab(t, t.tabbrowser, 0, report), false);
   assert.equal(t.discards, 0);
   assert.match(reasons.at(-1).detail, /actor unavailable/);
   assert.equal(reasons.at(-1).reason, "media-probe-error");
-  t.ownerGlobal.gBrowser.prepareDiscardBrowser = async () => { throw Error('flush failed'); };
-  assert.equal(await sleepTab(t, 0, report), false);
+  t.tabbrowser.prepareDiscardBrowser = async () => { throw Error('flush failed'); };
+  assert.equal(await sleepTab(t, t.tabbrowser, 0, report), false);
   assert.equal(reasons.at(-1).reason, "session-flush-error");
   assert.equal(t.discards, 0);
 });
@@ -98,23 +98,38 @@ test('missing, stale, or invalid frame responses fail closed', async () => {
   const context = t.linkedBrowser.browsingContext;
   const global = context.currentWindowGlobal;
   context.currentWindowGlobal = null;
-  assert.equal(await sleepTab(t), false);
+  assert.equal(await sleepTab(t, t.tabbrowser), false);
   context.currentWindowGlobal = global;
   global.isCurrentGlobal = false;
-  assert.equal(await sleepTab(t), false);
+  assert.equal(await sleepTab(t, t.tabbrowser), false);
   global.isCurrentGlobal = true;
   global.getActor = () => ({ sendQuery: async () => undefined });
-  assert.equal(await sleepTab(t), false);
+  assert.equal(await sleepTab(t, t.tabbrowser), false);
   assert.equal(t.discards, 0);
 });
 test('Gecko may refuse unload; no force-discard is used', async () => {
   const t = tab();
   const reasons = [];
-  t.ownerGlobal.gBrowser.discardBrowser = (_tab, options) => {
+  t.tabbrowser.discardBrowser = (_tab, options) => {
     assert.notEqual(options.forceDiscard, true);
     return false;
   };
-  assert.equal(await sleepTab(t, 0, reason => reasons.push(reason)), false);
+  assert.equal(await sleepTab(t, t.tabbrowser, 0, reason => reasons.push(reason)), false);
   assert.equal(reasons.at(-1), "gecko-refused-discard");
   assert.equal(t.dataset.cuquiSleeping, undefined);
+});
+
+test('explicit tabbrowser works without ownerGlobal and rejects missing or non-remote browsers', async () => {
+  const t = tab();
+  const reasons = [];
+  const report = reason => reasons.push(reason);
+  assert.equal(t.ownerGlobal, undefined);
+  assert.equal(await sleepTab(t, null, 0, report), false);
+  assert.equal(reasons.at(-1), 'missing-tabbrowser');
+  t.linkedBrowser.isRemoteBrowser = false;
+  assert.equal(await sleepTab(t, t.tabbrowser, 0, report), false);
+  assert.equal(reasons.at(-1), 'non-remote-browser');
+  t.linkedBrowser.isRemoteBrowser = true;
+  assert.equal(await sleepTab(t, t.tabbrowser, 0, report), true);
+  assert.equal(t.discards, 1);
 });

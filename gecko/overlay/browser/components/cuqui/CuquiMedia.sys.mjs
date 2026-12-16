@@ -119,13 +119,11 @@ export function isIdleCandidate(tab, report) {
   return !hasProtectedMedia(tab, report);
 }
 
-export async function sleepTab(tab, minIdleMs = 0, report) {
+export async function sleepTab(tab, tabbrowser, minIdleMs = 0, report) {
   if (!isIdleCandidate(tab, report)) return false;
   if (Date.now() - tab.lastAccessed < minIdleMs) return reject(report, "idle-threshold");
-  const tabbrowser = tab.ownerGlobal?.gBrowser;
-  if (!tabbrowser || !tab.linkedBrowser?.isRemoteBrowser) {
-    return reject(report, "missing-tabbrowser-or-non-remote");
-  }
+  if (!tabbrowser) return reject(report, "missing-tabbrowser");
+  if (!tab.linkedBrowser?.isRemoteBrowser) return reject(report, "non-remote-browser");
   // Flush session state before the final playback probe. A busy content
   // process can take several seconds; a timeout still prevents discarding it.
   try {

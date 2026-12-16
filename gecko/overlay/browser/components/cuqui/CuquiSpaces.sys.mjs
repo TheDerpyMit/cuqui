@@ -317,12 +317,13 @@ export const CuquiSpaces = {
   },
 
   async sleepBackgroundTabsNow(win, minIdleMs = 0, report) {
-    if (!win?.gBrowser) return 0;
+    const tabbrowser = win?.gBrowser;
+    if (!tabbrowser) return 0;
     if (sleepInProgress.has(win)) return sleepInProgress.get(win);
     const task = (async () => {
       let count = 0;
-      for (const tab of Array.from(win.gBrowser.tabs)) {
-        if (await sleepTab(tab, minIdleMs, report && ((reason, detail) => report(tab, reason, detail)))) count++;
+      for (const tab of Array.from(tabbrowser.tabs)) {
+        if (await sleepTab(tab, tabbrowser, minIdleMs, report && ((reason, detail) => report(tab, reason, detail)))) count++;
       }
       return count;
     })();
