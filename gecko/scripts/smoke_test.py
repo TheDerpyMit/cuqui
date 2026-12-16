@@ -197,6 +197,11 @@ def main() -> int:
         )
         assert report.get("webuiLoaded") is True, "Cuqui WebUI failed to render #root[data-cuqui-ready=true]"
         assert report.get("webuiHasBridge") is True, "window.cuquiGecko bridge missing on WebUI page"
+        assert report.get("privacyPrefsDisabled") is True, "Telemetry or icon preferences are not locked off"
+        assert 0 < report.get("compactNavHeight", 0) < report.get("standardNavHeight", 0), (
+            f"Compact toolbar did not shrink: {report.get('standardNavHeight')} -> {report.get('compactNavHeight')}"
+        )
+        assert report.get("updateSettingsLinkWorks") is True, "Cuqui Updates settings anchor or tab reuse failed"
         assert report.get("testPageLoaded") is True, "Failed to load local HTTP test page"
         assert counts["ok_hits"] >= 1, f"Expected /ok.js to load, got {counts}"
         assert report.get("spacesSwitched") is True, "Space switching failed"

@@ -1,6 +1,8 @@
 import { ctypes } from "resource://gre/modules/ctypes.sys.mjs";
 import { setInterval, clearInterval } from "resource://gre/modules/Timer.sys.mjs";
 
+import { isIdleCandidate, sleepTab } from "moz-src:///browser/components/cuqui/CuquiMedia.sys.mjs";
+
 let job;
 let timer;
 let pending;
@@ -53,22 +55,17 @@ function setCpuRate(percent, children) {
   } finally { kernel.close(); }
 }
 
-function trimIdleTab(now) {
+async function trimIdleTab(now) {
   const candidates = [];
   for (const win of windows) {
     if (win.closed) continue;
     for (const tab of win.gBrowser.tabs) {
-      if (tab.selected || tab.pinned || tab.closing || tab.splitview || !tab.linkedPanel ||
-          tab.soundPlaying || tab.hasAttribute("sharing") || tab.hasAttribute("busy") ||
-          tab.hasAttribute("pending") || now - tab.lastAccessed < 60000) continue;
+      if (!isIdleCandidate(tab) || now - tab.lastAccessed < 60000) continue;
       candidates.push(tab);
     }
   }
   for (const tab of candidates.sort((a, b) => a.lastAccessed - b.lastAccessed)) {
-    if (tab.ownerGlobal.gBrowser.discardBrowser(tab)) {
-      tab.dataset.cuquiSleeping = "true";
-      break;
-    }
+    if (await sleepTab(tab, 60000)) break;
   }
 }
 
@@ -93,7 +90,7 @@ async function measure() {
   const settings = limits();
   if (settings.ramLimit && ram > settings.ramLimit && now - lastTrim > 10000) {
     lastTrim = now;
-    trimIdleTab(now);
+    await trimIdleTab(now);
   }
   return { ...settings, ram: Math.round(ram), cpu: Math.round(cpu), cpuStatus };
 }

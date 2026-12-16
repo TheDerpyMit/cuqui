@@ -361,7 +361,7 @@ export function App() {
                   setGeckoState((prev) => ({ ...prev, idleSleepMs: ms }));
                   window.cuquiGecko?.setIdleSleepMs(ms);
                 }}
-                onSleepBackgroundNow={() => window.cuquiGecko?.sleepBackgroundTabsNow() ?? 0}
+                onSleepBackgroundNow={async () => await window.cuquiGecko?.sleepBackgroundTabsNow() ?? 0}
                 onNavigate={handleGeckoNavigate}
               />
             )}

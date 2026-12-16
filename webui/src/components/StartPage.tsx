@@ -10,6 +10,7 @@ import {
 } from '../data/customize';
 
 import { WeatherTile } from './WeatherTile';
+import { ClockWidget, CalendarWidget, WidgetResizeHandle, WidgetMoveIcon, widgetSizes, type WidgetSize } from './HomeWidgets';
 import { WeatherCityPicker } from './WeatherCityPicker';
 import { formatWeatherCity, type WeatherCity } from '../data/weather';
 
@@ -19,13 +20,24 @@ const defaults = {
   wordmarkColors: {} as Partial<Record<ThemeId, string>>,
   hiddenSearchCharacters: {} as Partial<Record<ThemeId, boolean>>,
   slots: {} as Partial<Record<Widget, number>>,
+  sizes: {} as Partial<Record<Widget, WidgetSize>>,
+  widgetVersion: 2,
   city: '', weatherCity: null as WeatherCity | null, alerts: false, fahrenheit: false,
   logo: true, compact: false, tiles: true,
 };
 function loadOptions() {
   try {
     const json = window.cuquiGecko?.getStartOptions();
-    return { ...defaults, ...(json ? JSON.parse(json) : readStoredJson('cuqui.startOptions', {})) } as typeof defaults;
+    const saved = (json ? JSON.parse(json) : readStoredJson('cuqui.startOptions', {})) as Partial<typeof defaults>;
+    const next = { ...defaults, ...saved, slots: { ...saved.slots }, sizes: { ...saved.sizes } };
+    // Older versions displayed configured weather above the search field.
+    // Migrate it into a free widget position once, preserving the city.
+    if (next.city && saved.widgetVersion !== 2 && next.slots.Weather === undefined) {
+      const index = [3, 0, 4, 1, 5, 2].find(i => !Object.values(next.slots).includes(i));
+      if (index !== undefined) next.slots.Weather = index;
+    }
+    next.widgetVersion = 2;
+    return next;
   } catch {
     return defaults;
   }
@@ -188,10 +200,22 @@ export function StartPage({
   function place(widget: Widget, index: number) {
     const slots = { ...options.slots };
     if (index < 0) delete slots[widget];
-    else slots[widget] = index;
+    else {
+      const occupied = widgets.find(name => name !== widget && slots[name] === index);
+      if (occupied) {
+        if (slots[widget] === undefined) return;
+        slots[occupied] = slots[widget];
+      }
+      slots[widget] = index;
+    }
     change({ slots });
     setMoving(undefined);
   }
+  const widgetSize = (widget: Widget): WidgetSize => widgetSizes.includes(options.sizes?.[widget] as WidgetSize)
+    ? options.sizes[widget]! : 'medium';
+  const resizeWidget = (widget: Widget, size: WidgetSize) => change({
+    sizes: { ...options.sizes, [widget]: size },
+  });
   const weather = options.city && <WeatherTile key={options.weatherCity?.id ?? options.city}
     city={options.city} place={options.weatherCity}
     alerts={options.alerts} fahrenheit={options.fahrenheit} />;
@@ -288,36 +312,45 @@ export function StartPage({
       if (dragging || event.dataTransfer.types.includes('text/uri-list') ||
           event.dataTransfer.types.includes('text/plain')) event.preventDefault();
     }} onDrop={event => dropTile(event, shortcuts.length)}>
-      <div className="widget-grid">
+      <div className="widget-grid" data-editing={editing} data-placing={!!moving}>
         {Array.from({ length: 6 }, (_, index) => {
           const widget = widgets.find(name => options.slots[name] === index);
           if (!widget && !moving) return null;
+          const canPlace = !!moving && (!widget || options.slots[moving] !== undefined);
           return <div className={'widget-slot' + (widget ? ' occupied' : '')} key={index}
+            data-size={widget ? widgetSize(widget) : 'small'}
+            data-side={index < 3 ? 'left' : 'right'}
             style={{ gridArea: `${index % 3 + 1} / ${index < 3 ? 1 : 3}` }}
             draggable={editing && !!widget}
             onDragStart={e => {
               if (!widget) return;
               e.dataTransfer.setData('application/x-cuqui-widget', widget);
+              e.dataTransfer.effectAllowed = 'move';
               setMoving(widget);
             }}
             onDragEnd={() => setMoving(undefined)}
-            onDragOver={e => { if (moving && !widget) e.preventDefault(); }}
+            onDragOver={e => { if (canPlace) e.preventDefault(); }}
             onDrop={e => {
               if (!moving) return;
               e.preventDefault();
               e.stopPropagation();
-              if (!widget) place(moving, index);
+              if (canPlace) place(moving, index);
             }}>
-            {widget === 'Clock' && <strong>{now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</strong>}
-            {widget === 'Calendar' && <strong>{now.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</strong>}
-            {widget === 'Weather' && (weather || <button onClick={() => setEditing(true)}>Choose a city</button>)}
-            {editing && widget && <button aria-label={`Remove ${widget}`} onClick={() => place(widget, -1)}><X size={15} /></button>}
-            {!widget && moving && <button onClick={() => place(moving, index)}>Place {moving} here</button>}
+            {widget === 'Clock' && <ClockWidget now={now} />}
+            {widget === 'Calendar' && <CalendarWidget now={now} />}
+            {widget === 'Weather' && (weather || <div className="home-widget widget-weather weather-empty"><button onClick={() => setEditing(true)}>Choose a city</button></div>)}
+            {editing && widget && <div className="widget-edit-actions">
+              <button className="widget-drag-button" title={`Move ${widget}`} aria-label={`Move ${widget}`}
+                onClick={() => setMoving(moving === widget ? undefined : widget)}><WidgetMoveIcon /></button>
+              <button title={`Remove ${widget}`} aria-label={`Remove ${widget}`} onClick={() => place(widget, -1)}><X size={14} /></button>
+              <WidgetResizeHandle size={widgetSize(widget)} onSize={size => resizeWidget(widget, size)} />
+            </div>}
+            {!widget && moving && <button type="button" className="widget-place" onClick={() => place(moving, index)}>Place {moving} here</button>}
+            {widget && moving && moving !== widget && canPlace && <button type="button" className="widget-swap" onClick={() => place(moving, index)}>Swap with {widget}</button>}
           </div>;
         })}
       </div>
       <div className="start-content">
-        {options.slots.Weather === undefined && weather}
         {options.logo && <h1 style={{ color: wordmarkColor }}><img src={themeId === 'astolfo-blossom' ? './cuqui-astolfo.png' : './cuqui-icon.png'} alt="" />Cuqui</h1>}
         <form className="start-search" onSubmit={handleSubmit}>
           {searchCharacter && showSearchCharacter &&
@@ -431,18 +464,28 @@ export function StartPage({
                 onChange={e => change({ compact: e.target.checked })} />Compact tiles</label>
             </div>
             <strong>Widgets</strong>
-            <small>Drag a widget or select it and choose a free spot.</small>
+            <small>Choose a widget and a spot. Drag its corner or select a size to resize it.</small>
             <div className="widget-tray">
-              {widgets.map(name => <button key={name} draggable aria-pressed={moving === name}
-                onClick={() => setMoving(moving === name ? undefined : name)}
-                onDragStart={e => {
-                  e.dataTransfer.setData('application/x-cuqui-widget', name);
-                  setMoving(name);
-                }}
-                onDragEnd={() => setMoving(undefined)}>{name}</button>)}
+              {widgets.map(name => <div className="widget-tray-item" key={name}>
+                <button draggable aria-pressed={moving === name}
+                  onClick={() => setMoving(moving === name ? undefined : name)}
+                  onDragStart={e => {
+                    e.dataTransfer.setData('application/x-cuqui-widget', name);
+                    setMoving(name);
+                  }}
+                  onDragEnd={() => setMoving(undefined)}>{name}</button>
+                {options.slots[name] !== undefined && <select aria-label={`${name} size`} value={widgetSize(name)}
+                  onChange={e => resizeWidget(name, e.target.value as WidgetSize)}>
+                  {widgetSizes.map(size => <option value={size} key={size}>{size[0].toUpperCase() + size.slice(1)}</option>)}
+                </select>}
+              </div>)}
             </div>
             <WeatherCityPicker city={options.city}
-              onSelect={weatherCity => change({ city: formatWeatherCity(weatherCity), weatherCity })}
+              onSelect={weatherCity => {
+                const index = options.slots.Weather ?? [3, 0, 4, 1, 5, 2].find(i => !Object.values(options.slots).includes(i));
+                change({ city: formatWeatherCity(weatherCity), weatherCity,
+                  ...(index !== undefined ? { slots: { ...options.slots, Weather: index } } : {}) });
+              }}
               onRemove={() => change({ city: '', weatherCity: null, alerts: false })} />
             {options.city && <>
               <label><input type="checkbox" checked={options.fahrenheit}

@@ -4,25 +4,38 @@
 
 // Cuqui Browser — De-Mozilla'd Performance, Privacy & Theme Defaults
 
-// Telemetry, Pocket, Normandy, and Sponsored Content Removal
-pref("toolkit.telemetry.enabled", false);
-pref("toolkit.telemetry.unified", false);
-pref("toolkit.telemetry.archive.enabled", false);
-pref("toolkit.telemetry.newProfilePing.enabled", false);
-pref("toolkit.telemetry.shutdownPingSender.enabled", false);
-pref("toolkit.telemetry.updatePing.enabled", false);
-pref("toolkit.telemetry.bhrPing.enabled", false);
-pref("toolkit.telemetry.firstShutdownPing.enabled", false);
-pref("datareporting.healthreport.uploadEnabled", false);
-pref("datareporting.policy.dataSubmissionEnabled", false);
-pref("browser.ping-centre.telemetry", false);
-pref("app.normandy.enabled", false);
-pref("app.shield.optoutstudies.enabled", false);
+// Disable Mozilla telemetry and experiments at the preference layer, including
+// existing profiles. Keep security, extension, and Cuqui updater services intact.
+pref("toolkit.telemetry.enabled", false, locked);
+pref("toolkit.telemetry.unified", false, locked);
+pref("toolkit.telemetry.archive.enabled", false, locked);
+pref("toolkit.telemetry.newProfilePing.enabled", false, locked);
+pref("toolkit.telemetry.shutdownPingSender.enabled", false, locked);
+pref("toolkit.telemetry.updatePing.enabled", false, locked);
+pref("toolkit.telemetry.bhrPing.enabled", false, locked);
+pref("toolkit.telemetry.firstShutdownPing.enabled", false, locked);
+pref("datareporting.healthreport.uploadEnabled", false, locked);
+pref("datareporting.policy.dataSubmissionEnabled", false, locked);
+pref("browser.ping-centre.telemetry", false, locked);
+pref("app.normandy.enabled", false, locked);
+pref("app.shield.optoutstudies.enabled", false, locked);
 pref("extensions.pocket.enabled", false);
-pref("browser.newtabpage.activity-stream.feeds.telemetry", false);
-pref("browser.newtabpage.activity-stream.telemetry", false);
+pref("browser.newtabpage.activity-stream.feeds.telemetry", false, locked);
+pref("browser.newtabpage.activity-stream.telemetry", false, locked);
 pref("browser.newtabpage.activity-stream.showSponsored", false);
 pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
+
+pref("datareporting.usage.uploadEnabled", false, locked);
+pref("browser.discovery.enabled", false, locked);
+pref("nimbus.rollouts.enabled", false, locked);
+pref("browser.crashReports.unsubmittedCheck.enabled", false, locked);
+pref("browser.crashReports.unsubmittedCheck.autoSubmit2", false, locked);
+pref("browser.tabs.crashReporting.sendReport", false);
+pref("default-browser-agent.enabled", false, locked);
+
+// Cuqui ships its own icon. Gecko's icon manager reverts previous custom icons
+// when the feature is disabled.
+pref("browser.shell.customIcon.enabled", false, locked);
 
 // GPU WebRender, Glassmorphism, HTTP/3, Tab Groups & Split View
 // Leave graphics acceleration selection to Gecko and its driver checks.
@@ -33,6 +46,9 @@ pref("browser.tabs.groups.enabled", true);
 pref("browser.tabs.groups.hoverPreview.enabled", true);
 pref("browser.tabs.splitView.enabled", true);
 pref("browser.tabs.unloadOnLowMemory", true);
+// Do not suspend background video decoders or pause playback due to audio focus.
+pref("media.suspend-background-video.enabled", false);
+pref("media.audioFocus.management", false);
 pref("widget.windows.mica", true);
 pref("widget.macos.native-context-menus", true);
 pref("privacy.trackingprotection.enabled", true);

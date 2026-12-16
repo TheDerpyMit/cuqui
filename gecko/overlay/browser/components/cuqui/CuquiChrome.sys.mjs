@@ -999,7 +999,7 @@ function attachWebUIBridge(doc) {
     async installUpdate() {
       const win = getChromeWin();
       if (win?.gBrowser.selectedBrowser.contentWindow !== contentWin ||
-          contentWin.location.href !== pageUrl("theme") ||
+          ![pageUrl("theme"), pageUrl("theme") + "#updates"].includes(contentWin.location.href) ||
           !contentWin.windowUtils.isHandlingUserInput) {
         return Cu.cloneInto({ status: "error" }, contentWin);
       }
@@ -1012,7 +1012,7 @@ function attachWebUIBridge(doc) {
       broadcastState();
     },
 
-    sleepBackgroundTabsNow() {
+    async sleepBackgroundTabsNow() {
       const win = getChromeWin();
       return CuquiSpaces.sleepBackgroundTabsNow(win);
     },
@@ -1196,7 +1196,7 @@ function openOrFocusWebUIPage(win, page) {
     return null;
   }
   const existing = Array.from(gBrowser.tabs).find(
-    (tab) => tab.linkedBrowser?.currentURI?.spec === target
+    (tab) => tab.linkedBrowser?.currentURI?.specIgnoringRef === target
   );
   if (existing) {
     gBrowser.showTab(existing);
@@ -1643,11 +1643,19 @@ function hideRemovedSettings(doc) {
       --border-radius-medium: 10px;
       --border-radius-large: 12px;
     }
-    #categories {
+    :root #categories {
       font: 14px system-ui, sans-serif;
-      padding-block: 16px;
+      --page-nav-margin-inline-start: 0px;
+      box-sizing: border-box;
+      width: var(--size-sidebar);
+      margin-inline-start: 0;
+      padding: 0 12px 12px;
+      min-height: 0;
       background: color-mix(in srgb, currentColor 4%, transparent);
       border-inline-end: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+    }
+    @media (max-width: 950px) {
+      :root #categories { width: auto; padding-inline: 8px; }
     }
     #categories moz-page-nav-button { margin-block: 2px; }
     .main-content .pane-container {
@@ -1878,6 +1886,44 @@ async function runSmokeTest(win) {
         .width || 0) > 120
     );
 
+    // Verify the effective privacy defaults, including the independent daily ping.
+    const privatePrefs = [
+      "datareporting.healthreport.uploadEnabled",
+      "datareporting.policy.dataSubmissionEnabled",
+      "datareporting.usage.uploadEnabled",
+      "toolkit.telemetry.enabled",
+      "browser.discovery.enabled",
+      "app.shield.optoutstudies.enabled",
+      "nimbus.rollouts.enabled",
+      "browser.crashReports.unsubmittedCheck.autoSubmit2",
+      "browser.shell.customIcon.enabled",
+    ];
+    report.privacyPrefsDisabled = privatePrefs.every(pref =>
+      Services.prefs.prefIsLocked(pref) && !Services.prefs.getBoolPref(pref, true)
+    );
+
+    // Exercise the same density preference that the native Settings radios use.
+    const densityPref = "browser.uidensity";
+    const previousDensity = Services.prefs.prefHasUserValue(densityPref)
+      ? Services.prefs.getIntPref(densityPref)
+      : null;
+    const navBar = win.document.getElementById("nav-bar");
+    try {
+      Services.prefs.setIntPref(densityPref, win.gUIDensity.MODE_NORMAL);
+      await waitFrames(win, 150);
+      report.standardNavHeight = navBar.getBoundingClientRect().height;
+      Services.prefs.setIntPref(densityPref, win.gUIDensity.MODE_COMPACT);
+      await waitFrames(win, 150);
+      report.compactNavHeight = navBar.getBoundingClientRect().height;
+    } finally {
+      if (previousDensity === null) {
+        Services.prefs.clearUserPref(densityPref);
+      } else {
+        Services.prefs.setIntPref(densityPref, previousDensity);
+      }
+      await waitFrames(win, 150);
+    }
+
     // 1. Open Cuqui Start Page (Compact Top Bar + Midnight Atlas)
     if (win.BROWSER_NEW_TAB_URL !== pageUrl("start")) {
       throw new Error("Unexpected new tab route: " + win.BROWSER_NEW_TAB_URL);
@@ -1933,7 +1979,8 @@ async function runSmokeTest(win) {
     setLayout(win, "vertical-sidebar");
     await waitFrames(win, 250);
 
-    const themeTab = openOrFocusWebUIPage(win, "theme");
+    const themeTab = win.gBrowser.addTrustedTab(pageUrl("theme") + "#updates");
+    win.gBrowser.selectedTab = themeTab;
     await waitForTabReady(themeTab, (tab) => {
       const doc = tab.linkedBrowser?.contentDocument;
       return (
@@ -1941,9 +1988,13 @@ async function runSmokeTest(win) {
       );
     });
 
-    if (themeTab.linkedBrowser.currentURI?.spec !== pageUrl("theme") || win.gURLBar.value !== "") {
+    if (themeTab.linkedBrowser.currentURI?.spec !== pageUrl("theme") + "#updates" || win.gURLBar.value !== "") {
       throw new Error("Cuqui settings should have an empty address bar");
     }
+    report.updateSettingsLinkWorks = Boolean(
+      themeTab.linkedBrowser.contentDocument?.getElementById("updates") &&
+      openOrFocusWebUIPage(win, "theme") === themeTab
+    );
 
     const createdGroup = CuquiSpaces.createTabGroup(win, "Design", "orange");
     report.tabGroupCreated = Boolean(createdGroup && createdGroup.tabs?.length >= 1);
@@ -2022,7 +2073,7 @@ async function runSmokeTest(win) {
 
     // 6. Test Space switching & background remote tab discarding
     const studioActive = CuquiSpaces.switchSpace(win, "studio");
-    const discardedCount = CuquiSpaces.sleepBackgroundTabsNow(win);
+    const discardedCount = await CuquiSpaces.sleepBackgroundTabsNow(win);
     const personalActive = CuquiSpaces.switchSpace(win, "personal");
     report.spacesSwitched =
       studioActive === "studio" && personalActive === "personal";
@@ -2153,7 +2204,9 @@ export const CuquiChrome = {
 
     const timerId = setInterval(() => {
       const thresholdMs = Services.prefs.getIntPref("cuqui.idleSleepMs", 300000);
-      if (thresholdMs > 0 && win.gBrowser.tabs.length > 1) CuquiSpaces.sleepIdleTabs(win, thresholdMs);
+      if (thresholdMs > 0 && win.gBrowser.tabs.length > 1) {
+        void CuquiSpaces.sleepIdleTabs(win, thresholdMs).catch(console.error);
+      }
     }, 30000);
     windowTimers.set(win, timerId);
 

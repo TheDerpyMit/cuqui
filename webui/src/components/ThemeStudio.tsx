@@ -48,7 +48,7 @@ interface ThemeStudioProps extends SpaceProps {
   rustVersion?: string;
   idleSleepMs?: number;
   onSelectIdleSleepMs?: (ms: number) => void;
-  onSleepBackgroundNow?: () => number;
+  onSleepBackgroundNow?: () => Promise<number>;
   onNavigate?: (url: string) => void;
 }
 
@@ -83,10 +83,19 @@ export function ThemeStudio({
 }: ThemeStudioProps) {
   const [sleepFeedback, setSleepFeedback] = useState<string | null>(null);
 
-  const handleSleepNow = () => {
-    if (!onSleepBackgroundNow) return;
-    const count = onSleepBackgroundNow();
-    setSleepFeedback(count > 0 ? `Slept ${count} background tab${count === 1 ? '' : 's'}` : 'All background tabs already sleeping');
+  const [sleepWorking, setSleepWorking] = useState(false);
+  const handleSleepNow = async () => {
+    if (!onSleepBackgroundNow || sleepWorking) return;
+    setSleepWorking(true);
+    setSleepFeedback('Checking background tabs for playing media...');
+    try {
+      const count = await onSleepBackgroundNow();
+      setSleepFeedback(count > 0 ? `Slept ${count} idle tab${count === 1 ? '' : 's'}` : 'No eligible idle tabs. Playing media stays active.');
+    } catch {
+      setSleepFeedback('Could not check background tabs.');
+    } finally {
+      setSleepWorking(false);
+    }
   };
 
   return (
@@ -223,7 +232,7 @@ export function ThemeStudio({
               {SLEEP_OPTIONS.map(item => <option key={item.ms} value={item.ms}>{item.label}</option>)}
             </select>
           </label>
-          <button onClick={handleSleepNow}>Sleep background tabs now</button>
+          <button disabled={sleepWorking} onClick={() => void handleSleepNow()}>{sleepWorking ? "Checking tabs..." : "Sleep background tabs now"}</button>
           <small role="status">{sleepFeedback}</small>
         </>}
         <KeyboardSoundSettings />

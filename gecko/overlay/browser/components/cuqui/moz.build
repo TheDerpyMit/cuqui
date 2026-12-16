@@ -12,6 +12,8 @@ MOZ_SRC_FILES += [
     "CuquiChrome.sys.mjs",
     "CuquiKeyboard.sys.mjs",
     "CuquiKeyboardChild.sys.mjs",
+    "CuquiMedia.sys.mjs",
+    "CuquiMediaChild.sys.mjs",
     "CuquiNative.sys.mjs",
     "CuquiResources.sys.mjs",
     "CuquiSearch.sys.mjs",

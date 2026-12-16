@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CuquiUpdateResult } from '../bridge/gecko';
 
 export function UpdateSettings({ windows }: { windows: boolean }) {
@@ -9,6 +9,17 @@ export function UpdateSettings({ windows }: { windows: boolean }) {
   const [result, setResult] = useState<CuquiUpdateResult>();
   const [working, setWorking] = useState(false);
   const ready = result?.status === 'ready';
+
+  useEffect(() => {
+    const revealUpdates = () => {
+      if (window.location.hash === '#updates') {
+        document.getElementById('updates')?.scrollIntoView({ block: 'start' });
+      }
+    };
+    revealUpdates();
+    window.addEventListener('hashchange', revealUpdates);
+    return () => window.removeEventListener('hashchange', revealUpdates);
+  }, []);
 
   async function update() {
     const bridge = window.cuquiGecko;
@@ -35,7 +46,7 @@ export function UpdateSettings({ windows }: { windows: boolean }) {
     : `${result.tag} is ready. Restart Cuqui to install it.`;
 
   return <>
-    <h2>Updates</h2>
+    <h2 id="updates">Updates</h2>
     {info && <dl className="build-versions">
       <dt>Cuqui</dt><dd>{info.cuqui}</dd>
       <dt>Gecko</dt><dd>{info.gecko}</dd>

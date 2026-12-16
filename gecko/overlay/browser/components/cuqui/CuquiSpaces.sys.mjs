@@ -4,6 +4,10 @@
 
 import { CuquiBrowserEffects } from "moz-src:///browser/components/cuqui/CuquiBrowserEffects.sys.mjs";
 
+import { sleepTab } from "moz-src:///browser/components/cuqui/CuquiMedia.sys.mjs";
+
+const sleepInProgress = new WeakMap();
+
 export const CUQUI_SPACES = [
   { id: "personal", label: "1" },
   { id: "studio", label: "2" },
@@ -308,56 +312,25 @@ export const CuquiSpaces = {
   },
 
   sleepIdleTabs(win, thresholdMs) {
-    const gBrowser = win?.gBrowser;
-    if (!gBrowser || !thresholdMs || thresholdMs <= 0) {
-      return 0;
-    }
-
-    const now = Date.now();
-    let count = 0;
-    for (const tab of Array.from(gBrowser.tabs)) {
-      if (
-        tab.selected ||
-        tab.pinned ||
-        tab.closing ||
-        !tab.linkedPanel ||
-        tab.hasAttribute("discarded")
-      ) {
-        continue;
-      }
-      const lastAccessed = tab.lastAccessed || now;
-      if (now - lastAccessed >= thresholdMs) {
-        if (gBrowser.discardBrowser(tab, { forceDiscard: true })) {
-          tab.dataset.cuquiSleeping = "true";
-          count += 1;
-        }
-      }
-    }
-    return count;
+    if (!thresholdMs || thresholdMs <= 0) return Promise.resolve(0);
+    return this.sleepBackgroundTabsNow(win, thresholdMs);
   },
 
-  sleepBackgroundTabsNow(win) {
-    const gBrowser = win?.gBrowser;
-    if (!gBrowser) {
-      return 0;
-    }
-
-    let count = 0;
-    for (const tab of Array.from(gBrowser.tabs)) {
-      if (
-        tab.selected ||
-        tab.pinned ||
-        tab.closing ||
-        !tab.linkedPanel ||
-        tab.hasAttribute("discarded")
-      ) {
-        continue;
+  async sleepBackgroundTabsNow(win, minIdleMs = 0) {
+    if (!win?.gBrowser) return 0;
+    if (sleepInProgress.has(win)) return sleepInProgress.get(win);
+    const task = (async () => {
+      let count = 0;
+      for (const tab of Array.from(win.gBrowser.tabs)) {
+        if (await sleepTab(tab, minIdleMs)) count++;
       }
-      if (gBrowser.discardBrowser(tab, { forceDiscard: true })) {
-        tab.dataset.cuquiSleeping = "true";
-        count += 1;
-      }
+      return count;
+    })();
+    sleepInProgress.set(win, task);
+    try {
+      return await task;
+    } finally {
+      sleepInProgress.delete(win);
     }
-    return count;
   },
 };

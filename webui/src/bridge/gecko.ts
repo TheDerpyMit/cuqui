@@ -92,7 +92,7 @@ export interface CuquiGeckoBridge {
   setKeyboardSounds: (patch: KeyboardSoundsPatch) => CuquiKeyboardSettings;
   previewKeyboardSound: () => void;
   setIdleSleepMs: (ms: number) => void;
-  sleepBackgroundTabsNow: () => number;
+  sleepBackgroundTabsNow: () => Promise<number>;
   switchSpace: (space: SpaceKey) => void;
   setSpaces: (spaces: CuquiSpace[]) => void;
   getStartOptions: () => string;

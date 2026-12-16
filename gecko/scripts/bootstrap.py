@@ -233,6 +233,15 @@ def apply_illustration_overrides(src_dir: Path) -> None:
         extensions / name: {"chrome://mozapps/skin/extensions/kit-addons.svg": puzzle_dog}
         for name in ("addon-list.mjs", "recommended-extensions-footer.mjs", "recommended-footer.mjs")
     }
+    overrides[extensions / "recommended-themes-footer.mjs"] = {
+        "chrome://mozapps/skin/extensions/kit-themes.svg":
+            "chrome://branding/content/about-logo@2x.png",
+    }
+    overrides[Path("browser/components/asrouter/modules/OnboardingMessageProvider.sys.mjs")] = {
+        "chrome://browser/content/asrouter/assets/kit-checkmark.svg": default_dog,
+        "chrome://browser/content/asrouter/assets/kit-checkmark-flipped.svg": default_dog,
+        "imageVerticalBottomOffset: -12,": "imageVerticalBottomOffset: 0,",
+    }
     overrides[Path("browser/components/preferences/config/default-browser.mjs")] = {
         f"chrome://global/skin/illustrations/{name}.svg": default_dog
         for name in ("kit-happy", "kit-concerned")
@@ -274,6 +283,120 @@ def apply_illustration_overrides(src_dir: Path) -> None:
             path.write_text(updated, encoding="utf-8")
 
 
+def apply_native_settings_overrides(src_dir: Path) -> None:
+    """Keep native settings consistent with Cuqui's supported features."""
+    def replace_once(relative_path: str, old: str, new: str) -> None:
+        path = src_dir / relative_path
+        source = path.read_text(encoding="utf-8")
+        if new and new in source and old not in source:
+            return
+        if source.count(old) != 1:
+            raise RuntimeError(f"Settings patch anchor missing or ambiguous in {path}: {old!r}")
+        path.write_text(source.replace(old, new, 1), encoding="utf-8")
+
+    preferences = "browser/components/preferences/preferences.js"
+    # Omit these groups at registration time so they do not render or appear
+    # in settings search. The icon feature and data reporting prefs are also
+    # disabled in cuqui-prefs.js for profiles with older saved values.
+    replace_once(
+        preferences,
+        '      "browserTheme",\n      "browserIconEntry",\n      "windowDensity",',
+        '      "browserTheme",\n      "windowDensity",',
+    )
+    replace_once(
+        preferences,
+        'groupIds: ["notificationsEntry", "permissions", "dataCollection"],',
+        'groupIds: ["notificationsEntry", "permissions"],',
+    )
+
+    replace_once(
+        preferences,
+        'l10nId: "about-firefox-header",\n    iconSrc: "chrome://browser/skin/sidebar/firefox.svg",',
+        'l10nId: "about-firefox-header",\n    iconSrc: "chrome://branding/content/about-logo.png",',
+    )
+    replace_once(
+        "browser/components/preferences/preferences.xhtml",
+        'iconsrc="chrome://browser/skin/sidebar/firefox.svg"\n        data-l10n-id="pane-about-firefox-title"',
+        'iconsrc="chrome://branding/content/about-logo.png"\n        data-l10n-id="pane-about-firefox-title"',
+    )
+
+    about = src_dir / "browser/components/preferences/config/about-firefox.mjs"
+    source = about.read_text(encoding="utf-8")
+    url = "chrome://cuqui/content/webui/index.html?page=theme#updates"
+    marker = 'id: "cuquiOpenUpdates",'
+    if marker not in source:
+        group_start = source.index("  updates: {", source.index("SettingGroupManager.registerGroups({"))
+        group_end = source.index("  support: {", group_start)
+        group = f'''  updates: {{
+    l10nId: "update-application-heading",
+    iconSrc: "chrome://browser/skin/update-badge.svg",
+    subcategory: "update-state",
+    headingLevel: 2,
+    items: [
+      {{
+        id: "cuquiOpenUpdates",
+        control: "moz-box-link",
+        l10nId: "cuqui-open-updates",
+        controlAttrs: {{
+          href: "{url}",
+        }},
+      }},
+    ],
+  }},
+'''
+        setting = f'''Preferences.addSetting({{
+  id: "cuquiOpenUpdates",
+  onUserClick: event => {{
+    event.preventDefault();
+    window.browsingContext.topChromeWindow.switchToTabHavingURI(
+      "{url}",
+      true,
+      {{ ignoreFragment: "whenComparingAndReplace" }}
+    );
+  }},
+}});
+
+'''
+        source = source[:group_start] + group + source[group_end:]
+        source = source.replace("SettingGroupManager.registerGroups({", setting + "SettingGroupManager.registerGroups({", 1)
+        about.write_text(source, encoding="utf-8")
+
+    localization = src_dir / "browser/locales/en-US/browser/preferences/preferences.ftl"
+    source = localization.read_text(encoding="utf-8")
+    if "cuqui-open-updates =" not in source:
+        source = source.rstrip() + "\n\ncuqui-open-updates =\n    .label = Open Cuqui Settings for updates\n    .description = Check for the latest Cuqui release.\n"
+        localization.write_text(source, encoding="utf-8")
+
+def apply_media_protection(src_dir: Path) -> None:
+    """Protect playback from Gecko's low-memory unloader as well as Cuqui's sleeper."""
+    changes = {
+        "browser/components/tabbrowser/Tabbrowser.sys.mjs": (
+            'import { XPCOMUtils } from "resource://gre/modules/XPCOMUtils.sys.mjs";',
+            'import { hasProtectedMedia } from "moz-src:///browser/components/cuqui/CuquiMedia.sys.mjs";',
+            '    if (!this.#mayDiscardBrowser(aTab, forceDiscard)) {',
+            '    if (hasProtectedMedia(aTab) || !this.#mayDiscardBrowser(aTab, forceDiscard)) {',
+        ),
+        "browser/components/tabbrowser/TabUnloader.sys.mjs": (
+            'import { XPCOMUtils } from "resource://gre/modules/XPCOMUtils.sys.mjs";',
+            'import { canSafelyDiscard } from "moz-src:///browser/components/cuqui/CuquiMedia.sys.mjs";',
+            '      if (tabInfo.gBrowser.discardBrowser(tabInfo.tab)) {',
+            '      if (await canSafelyDiscard(tabInfo.tab) && tabInfo.gBrowser.discardBrowser(tabInfo.tab)) {',
+        ),
+    }
+    for filename, (anchor, import_line, old, new) in changes.items():
+        path = src_dir / filename
+        source = path.read_text(encoding="utf-8")
+        if import_line not in source:
+            if source.count(anchor) != 1:
+                raise RuntimeError(f"Media protection import anchor missing in {path}")
+            source = source.replace(anchor, anchor + "\n" + import_line, 1)
+        if new not in source:
+            if source.count(old) != 1:
+                raise RuntimeError(f"Media protection discard anchor missing in {path}")
+            source = source.replace(old, new, 1)
+        path.write_text(source, encoding="utf-8")
+
+
 def wire_upstream_hooks(src_dir: Path) -> None:
     # Resolve ordinary new tabs before delayed startup, including Ctrl+T.
     utility = src_dir / "browser/base/content/utilityOverlay.js"
@@ -296,9 +419,15 @@ def wire_upstream_hooks(src_dir: Path) -> None:
     browser = src_dir / "browser/base/content/browser.js"
     source = browser.read_text(encoding="utf-8")
     anchor = "  let nonQuery = url.prePath + url.filePath;"
+    # The settings Updates anchor is still the same trusted Cuqui settings page.
+    legacy_theme_check = 'url.spec === "chrome://cuqui/content/webui/index.html?page=theme"'
+    theme_check = 'url.specIgnoringRef === "chrome://cuqui/content/webui/index.html?page=theme"'
+    if legacy_theme_check in source:
+        source = source.replace(legacy_theme_check, theme_check, 1)
+        browser.write_text(source, encoding="utf-8")
     blank_cuqui_pages = """  if (
     url.spec === "chrome://cuqui/content/webui/index.html?page=start" ||
-    url.spec === "chrome://cuqui/content/webui/index.html?page=theme"
+    url.specIgnoringRef === "chrome://cuqui/content/webui/index.html?page=theme"
   ) {
     return true;
   }
@@ -438,6 +567,8 @@ def bootstrap(skip_fetch: bool = False, skip_webui: bool = False) -> Path:
         raise RuntimeError("Missing Cuqui build metadata marker")
     chrome.write_text(source.replace(marker, json.dumps(metadata)), encoding="utf-8")
     apply_illustration_overrides(src_dir)
+    apply_native_settings_overrides(src_dir)
+    apply_media_protection(src_dir)
     wire_upstream_hooks(src_dir)
     return src_dir
 
