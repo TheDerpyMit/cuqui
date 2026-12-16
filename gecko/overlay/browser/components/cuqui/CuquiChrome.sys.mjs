@@ -1952,6 +1952,46 @@ async function runSmokeTest(win) {
     report.webuiPageAttr =
       webuiDoc?.getElementById("root")?.getAttribute("data-cuqui-page") || "";
 
+    // A real upload should survive opening another native Cuqui new tab,
+    // and the logo must remain unbacked on the custom wallpaper.
+    const homeWindow = webuiDoc.defaultView;
+    webuiDoc.querySelector(".start-tools button").click();
+    if (!await waitForTabReady(webuiTab, tab =>
+      tab.linkedBrowser.contentDocument?.querySelector('input[type="file"]'))) {
+      throw new Error("Customize wallpaper input is missing");
+    }
+    const canvas = webuiDoc.createElement("canvas");
+    canvas.width = canvas.height = 16;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#895cb0";
+    context.fillRect(0, 0, 16, 16);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+    const input = webuiDoc.querySelector('input[type="file"]');
+    const transfer = new homeWindow.DataTransfer();
+    transfer.items.add(new homeWindow.File([blob], "smoke-wallpaper.png", { type: "image/png" }));
+    input.files = transfer.files;
+    input.dispatchEvent(new homeWindow.Event("change", { bubbles: true }));
+    if (!await waitForTabReady(webuiTab, tab =>
+      tab.linkedBrowser.contentDocument?.querySelector(".start-page[data-custom-wallpaper]"))) {
+      throw new Error("Custom wallpaper was not saved");
+    }
+    const nextHome = win.gBrowser.addTrustedTab(win.BROWSER_NEW_TAB_URL);
+    win.gBrowser.selectedTab = nextHome;
+    report.wallpaperPersists = Boolean(await waitForTabReady(nextHome, tab =>
+      tab.linkedBrowser.contentDocument?.querySelector(".start-page[data-custom-wallpaper]")));
+    const nextDoc = nextHome.linkedBrowser.contentDocument;
+    const wordmark = nextDoc?.querySelector(".start-content h1");
+    report.wallpaperWordmarkTransparent = !!wordmark &&
+      nextDoc.defaultView.getComputedStyle(wordmark).backgroundColor === "rgba(0, 0, 0, 0)";
+    win.gBrowser.removeTab(nextHome);
+    win.gBrowser.selectedTab = webuiTab;
+    const restore = Array.from(webuiDoc.querySelectorAll(".background-actions button"))
+      .find(button => button.textContent?.trim() === "Restore theme");
+    restore?.click();
+    await waitForTabReady(webuiTab, tab =>
+      !tab.linkedBrowser.contentDocument?.querySelector(".start-page[data-custom-wallpaper]"));
+    webuiDoc.querySelector(".start-tools button").click();
+
     if (shotsDir) {
       await waitFrames(win, 300);
       const p1 = PathUtils.join(shotsDir, "01-topbar-midnight-atlas.png");
