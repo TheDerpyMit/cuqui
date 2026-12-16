@@ -5,27 +5,48 @@
 import { setTimeout, clearTimeout } from "resource://gre/modules/Timer.sys.mjs";
 
 let registered = false;
+const PROBE_TIMEOUT_MS = 3000;
+const FLUSH_TIMEOUT_MS = 5000;
 
 export class CuquiMediaParent extends JSWindowActorParent {}
 
-export function hasProtectedMedia(tab) {
-  if (!tab) return true;
-  if (tab.soundPlaying || tab.pictureinpicture ||
-      ["soundplaying", "pictureinpicture", "sharing", "activemedia-blocked"]
-        .some(attribute => tab.hasAttribute(attribute))) return true;
+function reject(report, reason, error) {
+  report?.(reason, error === undefined ? undefined : String(error));
+  return false;
+}
+
+export function hasProtectedMedia(tab, report) {
+  if (!tab) {
+    report?.("missing-tab");
+    return true;
+  }
   try {
+    if (tab.soundPlaying || tab.pictureinpicture ||
+        ["soundplaying", "pictureinpicture", "sharing", "activemedia-blocked"]
+          .some(attribute => tab.hasAttribute(attribute))) {
+      report?.("active-media-attribute");
+      return true;
+    }
     const context = tab.linkedBrowser?.browsingContext;
     const controller = context?.mediaController;
-    return !!(controller?.isPlaying || controller?.isAudible ||
-      controller?.playbackState === "playing" ||
-      context?.currentWindowGlobal?.hasActivePeerConnections());
-  } catch {
+    if (controller?.isPlaying || controller?.isAudible ||
+        controller?.playbackState === "playing") {
+      report?.("active-media-controller");
+      return true;
+    }
+    if (context?.currentWindowGlobal?.hasActivePeerConnections()) {
+      report?.("active-peer-connection");
+      return true;
+    }
+    return false;
+  } catch (error) {
     // If the browser is transitioning, do not unload it.
+    report?.("media-state-error", String(error));
     return true;
   }
 }
 
-function ensureActor() {
+export function initMediaProtection() {
   if (registered) return;
   ChromeUtils.registerWindowActor("CuquiMedia", {
     parent: { esModuleURI: "moz-src:///browser/components/cuqui/CuquiMedia.sys.mjs" },
@@ -35,68 +56,94 @@ function ensureActor() {
   registered = true;
 }
 
-function deadline(promise, timeout = 1000) {
+function withDeadline(promise, timeout, label) {
   let timer;
   return Promise.race([
     promise,
-    new Promise(resolve => { timer = setTimeout(() => resolve(true), timeout); }),
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(label)), timeout);
+    }),
   ]).finally(() => clearTimeout(timer));
+}
+
+function collectFrames(context) {
+  const frames = [];
+  function collect(frame) {
+    frames.push([frame, frame.currentWindowGlobal]);
+    for (const child of frame.children) collect(child);
+  }
+  collect(context);
+  return frames;
 }
 
 // Check every current frame, including muted/silent videos that don't show a
 // speaker icon. Missing, navigating, or unresponsive frames are protected.
-export async function canSafelyDiscard(tab) {
-  if (hasProtectedMedia(tab)) return false;
-  const browser = tab.linkedBrowser;
-  const context = browser?.browsingContext;
-  if (!context || !browser.isRemoteBrowser) return false;
-  const globals = [];
-  function collect(frame) {
-    globals.push([frame, frame.currentWindowGlobal]);
-    for (const child of frame.children) collect(child);
-  }
+export async function canSafelyDiscard(tab, report) {
+  if (hasProtectedMedia(tab, report)) return false;
   try {
-    ensureActor();
-    collect(context);
-    const playing = await deadline(Promise.all(globals.map(([, global]) =>
-      global ? global.getActor("CuquiMedia").sendQuery("CuquiMedia:IsPlaying") : true
-    )).then(values => values.some(Boolean)));
-    const currentFrames = [];
-    function collectCurrent(frame) {
-      currentFrames.push(frame);
-      for (const child of frame.children) collectCurrent(child);
+    const browser = tab.linkedBrowser;
+    const context = browser?.browsingContext;
+    if (!context || !browser.isRemoteBrowser) return reject(report, "non-remote-browser");
+
+    initMediaProtection();
+    const frames = collectFrames(context);
+    if (frames.some(([, global]) => !global || global.isClosed || global.isCurrentGlobal === false)) {
+      return reject(report, "missing-or-stale-window-global");
     }
-    collectCurrent(context);
-    return !playing && !hasProtectedMedia(tab) &&
-      browser === tab.linkedBrowser && context === browser.browsingContext &&
-      currentFrames.length === globals.length &&
-      globals.every(([frame, global], i) =>
-        currentFrames[i] === frame && frame.currentWindowGlobal === global);
-  } catch {
-    return false;
+    const replies = await withDeadline(Promise.all(frames.map(([, global]) =>
+      global.getActor("CuquiMedia").sendQuery("CuquiMedia:IsPlaying")
+    )), PROBE_TIMEOUT_MS, "media actor response timed out");
+    if (replies.some(value => value !== false)) {
+      return reject(report, "media-probe-protected");
+    }
+    if (hasProtectedMedia(tab, report)) return false;
+    const currentFrames = collectFrames(context);
+    if (browser !== tab.linkedBrowser || context !== browser.browsingContext ||
+        currentFrames.length !== frames.length ||
+        !frames.every(([frame, global], i) =>
+          currentFrames[i][0] === frame && currentFrames[i][1] === global)) {
+      return reject(report, "frame-changed-during-probe");
+    }
+    return true;
+  } catch (error) {
+    return reject(report, "media-probe-error", error);
   }
 }
 
-export function isIdleCandidate(tab) {
-  return !!tab && !tab.selected && !tab.pinned && !tab.closing && !tab.splitview && !tab.undiscardable &&
-    !!tab.linkedPanel && !["discarded", "pending", "busy", "undiscardable"]
-      .some(attribute => tab.hasAttribute(attribute)) && !hasProtectedMedia(tab);
+export function isIdleCandidate(tab, report) {
+  if (!tab || tab.selected || tab.pinned || tab.closing || tab.splitview || tab.undiscardable ||
+      !tab.linkedPanel || ["discarded", "pending", "busy", "undiscardable"]
+        .some(attribute => tab.hasAttribute(attribute))) {
+    return reject(report, "tab-ineligible");
+  }
+  return !hasProtectedMedia(tab, report);
 }
 
-export async function sleepTab(tab, minIdleMs = 0) {
-  if (!isIdleCandidate(tab) || Date.now() - tab.lastAccessed < minIdleMs) return false;
-  const browser = tab.ownerGlobal?.gBrowser;
-  if (!browser) return false;
+export async function sleepTab(tab, minIdleMs = 0, report) {
+  if (!isIdleCandidate(tab, report)) return false;
+  if (Date.now() - tab.lastAccessed < minIdleMs) return reject(report, "idle-threshold");
+  const tabbrowser = tab.ownerGlobal?.gBrowser;
+  if (!tabbrowser || !tab.linkedBrowser?.isRemoteBrowser) {
+    return reject(report, "missing-tabbrowser-or-non-remote");
+  }
+  // Flush session state before the final playback probe. A busy content
+  // process can take several seconds; a timeout still prevents discarding it.
   try {
-    // Flush session state before the final playback probe. Do not force unload
-    // pages with unsaved changes or active dialogs.
-    if (await deadline(browser.prepareDiscardBrowser(tab).then(() => false))) return false;
-    if (!isIdleCandidate(tab) || !await canSafelyDiscard(tab) ||
-        !isIdleCandidate(tab) || Date.now() - tab.lastAccessed < minIdleMs) return false;
-    if (browser.discardBrowser(tab, { renderDiscarded: true, skipOnClose: true })) {
-      tab.dataset.cuquiSleeping = "true";
-      return true;
+    await withDeadline(tabbrowser.prepareDiscardBrowser(tab), FLUSH_TIMEOUT_MS,
+      "session state flush timed out");
+  } catch (error) {
+    return reject(report, "session-flush-error", error);
+  }
+  try {
+    if (!isIdleCandidate(tab, report) || !await canSafelyDiscard(tab, report) ||
+        !isIdleCandidate(tab, report)) return false;
+    if (Date.now() - tab.lastAccessed < minIdleMs) return reject(report, "idle-threshold");
+    if (!tabbrowser.discardBrowser(tab, { renderDiscarded: true, skipOnClose: true })) {
+      return reject(report, "gecko-refused-discard");
     }
-  } catch { /* A tab can close during the asynchronous check. */ }
-  return false;
+    tab.dataset.cuquiSleeping = "true";
+    return true;
+  } catch (error) {
+    return reject(report, "discard-error", error);
+  }
 }

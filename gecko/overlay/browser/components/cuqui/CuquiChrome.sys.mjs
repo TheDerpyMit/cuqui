@@ -16,6 +16,7 @@ import { CuquiKeyboard } from "moz-src:///browser/components/cuqui/CuquiKeyboard
 import { CuquiResources } from "moz-src:///browser/components/cuqui/CuquiResources.sys.mjs";
 import { toggleQuickSearch } from "moz-src:///browser/components/cuqui/CuquiSearch.sys.mjs";
 import { CuquiSpaces } from "moz-src:///browser/components/cuqui/CuquiSpaces.sys.mjs";
+import { initMediaProtection } from "moz-src:///browser/components/cuqui/CuquiMedia.sys.mjs";
 import { CuquiUpdates } from "moz-src:///browser/components/cuqui/CuquiUpdates.sys.mjs";
 
 const CUQUI_WEBUI_BASE = "chrome://cuqui/content/webui/index.html";
@@ -2132,17 +2133,38 @@ async function runSmokeTest(win) {
 
     const studioActive = CuquiSpaces.switchSpace(win, "studio");
     let discardedCount = 0;
+    const discardRejections = [];
     // The media protection probe intentionally fails closed while frames
     // navigate or are busy. Give the headless runner a bounded settling window
     // rather than disabling protection or treating a missed discard as success.
     const deadline = Date.now() + 15000;
     while (!discardTab.hasAttribute("discarded") && Date.now() < deadline) {
       await waitFrames(win, 350);
-      discardedCount += await CuquiSpaces.sleepBackgroundTabsNow(win);
+      discardedCount += await CuquiSpaces.sleepBackgroundTabsNow(win, 0, (tab, reason, detail) => {
+        if (tab === discardTab) {
+          const entry = { reason, detail };
+          const last = discardRejections.at(-1);
+          if (!last || last.reason !== reason || last.detail !== detail) {
+            discardRejections.push(entry);
+          }
+        }
+      });
     }
     report.tabDiscarded = discardTab.dataset.cuquiSleeping === "true" &&
       discardTab.hasAttribute("discarded") && !discardTab.linkedPanel;
     report.discardedCount = discardedCount;
+    report.discardRejections = discardRejections;
+    report.discardTarget = {
+      selected: discardTab.selected,
+      pinned: discardTab.pinned,
+      splitview: Boolean(discardTab.splitview),
+      undiscardable: discardTab.undiscardable,
+      linkedPanel: Boolean(discardTab.linkedPanel),
+      sleeping: discardTab.dataset.cuquiSleeping === "true",
+      discarded: discardTab.hasAttribute("discarded"),
+      busy: discardTab.hasAttribute("busy"),
+      pending: discardTab.hasAttribute("pending"),
+    };
     const personalActive = CuquiSpaces.switchSpace(win, "personal");
     report.spacesSwitched =
       studioActive === "studio" && personalActive === "personal";
@@ -2167,6 +2189,13 @@ export const CuquiChrome = {
     }
 
     ensureGlobalObservers();
+
+    // Register the media actor before a remote page is loaded or probed.
+    try {
+      initMediaProtection();
+    } catch (error) {
+      console.warn("Cuqui: could not register media protection actor", String(error));
+    }
     // The home page may have loaded before delayed startup installed the observer.
     for (const browser of win.gBrowser.browsers) {
       routeHome(browser);

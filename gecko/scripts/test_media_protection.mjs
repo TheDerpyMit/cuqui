@@ -76,3 +76,45 @@ test('media running in a closed shadow root is detected', () => {
   media.paused = true;
   assert.equal(child.receiveMessage({ name: 'CuquiMedia:IsPlaying' }), false);
 });
+
+test('actor and session errors preserve the tab and report the rejection', async () => {
+  const t = tab();
+  const reasons = [];
+  const report = (reason, detail) => reasons.push({ reason, detail });
+  t.linkedBrowser.browsingContext.currentWindowGlobal.getActor = () => ({
+    sendQuery: async () => { throw Error('actor unavailable'); },
+  });
+  assert.equal(await sleepTab(t, 0, report), false);
+  assert.equal(t.discards, 0);
+  assert.match(reasons.at(-1).detail, /actor unavailable/);
+  assert.equal(reasons.at(-1).reason, "media-probe-error");
+  t.ownerGlobal.gBrowser.prepareDiscardBrowser = async () => { throw Error('flush failed'); };
+  assert.equal(await sleepTab(t, 0, report), false);
+  assert.equal(reasons.at(-1).reason, "session-flush-error");
+  assert.equal(t.discards, 0);
+});
+test('missing, stale, or invalid frame responses fail closed', async () => {
+  const t = tab();
+  const context = t.linkedBrowser.browsingContext;
+  const global = context.currentWindowGlobal;
+  context.currentWindowGlobal = null;
+  assert.equal(await sleepTab(t), false);
+  context.currentWindowGlobal = global;
+  global.isCurrentGlobal = false;
+  assert.equal(await sleepTab(t), false);
+  global.isCurrentGlobal = true;
+  global.getActor = () => ({ sendQuery: async () => undefined });
+  assert.equal(await sleepTab(t), false);
+  assert.equal(t.discards, 0);
+});
+test('Gecko may refuse unload; no force-discard is used', async () => {
+  const t = tab();
+  const reasons = [];
+  t.ownerGlobal.gBrowser.discardBrowser = (_tab, options) => {
+    assert.notEqual(options.forceDiscard, true);
+    return false;
+  };
+  assert.equal(await sleepTab(t, 0, reason => reasons.push(reason)), false);
+  assert.equal(reasons.at(-1), "gecko-refused-discard");
+  assert.equal(t.dataset.cuquiSleeping, undefined);
+});
