@@ -4,14 +4,15 @@ import { test } from 'node:test';
 
 globalThis.JSWindowActorParent = class {};
 globalThis.JSWindowActorChild = class {};
-globalThis.ChromeUtils = { registerWindowActor() {} };
+const registrations = [];
+globalThis.ChromeUtils = { registerWindowActor(name, options) { registrations.push({ name, options }); } };
 const path = new URL('../overlay/browser/components/cuqui/', import.meta.url);
 async function load(file) {
   const source = (await readFile(new URL(file, path), 'utf8'))
     .replace('import { setTimeout, clearTimeout } from "resource://gre/modules/Timer.sys.mjs";', '');
   return import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 }
-const { hasProtectedMedia, canSafelyDiscard, sleepTab } = await load('CuquiMedia.sys.mjs');
+const { hasProtectedMedia, canSafelyDiscard, sleepTab, initMediaProtection, CuquiMediaParent } = await load('CuquiMedia.sys.mjs');
 const { CuquiMediaChild } = await load('CuquiMediaChild.sys.mjs');
 function tab(playing = false) {
   const attrs = new Set();
@@ -35,6 +36,15 @@ function tab(playing = false) {
     get discards() { return discards; },
   };
 }
+test('read-only media actor is registered for isolated web processes and every frame', () => {
+  initMediaProtection();
+  initMediaProtection();
+  assert.equal(registrations.length, 1);
+  assert.equal(registrations[0].name, 'CuquiMedia');
+  assert.equal(registrations[0].options.safeForUntrustedWebProcess, true);
+  assert.equal(registrations[0].options.allFrames, true);
+  assert.equal(typeof CuquiMediaParent.prototype.receiveMessage, 'undefined');
+});
 test('audible, PiP, sharing, and media controller tabs are protected', () => {
   const t = tab();
   for (const attr of ['soundplaying', 'pictureinpicture', 'sharing', 'activemedia-blocked']) {

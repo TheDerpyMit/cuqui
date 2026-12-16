@@ -8,6 +8,8 @@ let registered = false;
 const PROBE_TIMEOUT_MS = 3000;
 const FLUSH_TIMEOUT_MS = 5000;
 
+// Intentionally no receiveMessage handler: the web process cannot invoke
+// privileged parent operations. The parent only issues a read-only playback query.
 export class CuquiMediaParent extends JSWindowActorParent {}
 
 function reject(report, reason, error) {
@@ -52,6 +54,9 @@ export function initMediaProtection() {
     parent: { esModuleURI: "moz-src:///browser/components/cuqui/CuquiMedia.sys.mjs" },
     child: { esModuleURI: "moz-src:///browser/components/cuqui/CuquiMediaChild.sys.mjs" },
     allFrames: true,
+    // Required by Gecko for actors in untrusted web/file content processes.
+    // The child only inspects playback state and returns a boolean.
+    safeForUntrustedWebProcess: true,
   });
   registered = true;
 }
