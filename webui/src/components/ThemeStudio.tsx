@@ -5,8 +5,6 @@ import { UpdateSettings } from './UpdateSettings';
 import { KeyboardSoundSettings } from './KeyboardSoundSettings';
 import {
   ChromeLayout,
-  GLASS_DENSITIES,
-  GlassDensity,
   SHADER_MOODS,
   ShaderMood,
   THEMES,
@@ -22,11 +20,9 @@ interface ThemeStudioProps extends SpaceProps {
   autoHide?: boolean;
   themeId?: ThemeId;
   onSelectTheme?: (id: ThemeId) => void;
-  glass: GlassDensity;
   shader: ShaderMood;
   layout: ChromeLayout;
   shaderPaused: boolean;
-  onSelectGlass: (g: GlassDensity) => void;
   onSelectShader: (s: ShaderMood) => void;
   onSelectLayout: (l: ChromeLayout) => void;
   onToggleShaderPause: () => void;
@@ -62,11 +58,9 @@ const SLEEP_OPTIONS: { label: string; ms: number }[] = [
 export function ThemeStudio({
   themeId = 'midnight-atlas',
   onSelectTheme,
-  glass,
   shader,
   layout,
   shaderPaused,
-  onSelectGlass,
   onSelectShader,
   onSelectLayout,
   onToggleShaderPause,
@@ -204,11 +198,6 @@ export function ThemeStudio({
             </span>
           </label>
         )}
-        <label>Glass finish
-          <select value={glass} onChange={e => onSelectGlass(e.target.value as GlassDensity)}>
-            {GLASS_DENSITIES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-          </select>
-        </label>
         {showSpaces && <SpaceSettings {...{spaces, activeSpace, onSelectSpace, onChangeSpaces}} />}
         <h2>New tab</h2>
         <label>Background

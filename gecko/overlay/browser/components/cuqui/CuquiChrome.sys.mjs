@@ -35,7 +35,7 @@ const VALID_THEMES = new Set([
 ]);
 const LIGHT_THEMES = new Set(["morning-cuqui", "meadow-collar", "peach-bloom", "astolfo-blossom", "astolfo-white", "alya", "blue-mist"]);
 const VALID_GLASS = new Set(["soft", "crystal", "mist"]);
-const VALID_SHADERS = new Set(["calm-mesh", "tactile-grain", "fluid-warp", "aurora-drift", "ripple-rings"]);
+const VALID_SHADERS = new Set(["calm-mesh", "tactile-grain", "fluid-warp", "aurora-drift", "liquid-silk"]);
 const VALID_LAYOUTS = new Set([
   "compact-top-bar",
   "vertical-sidebar",
@@ -94,7 +94,8 @@ const lightweightDefault = detectLightweightMode();
 function getAppearanceFromPrefs() {
   const theme = Services.prefs.getStringPref("cuqui.theme", "midnight-atlas");
   const glass = Services.prefs.getStringPref("cuqui.glass", "crystal");
-  const shader = Services.prefs.getStringPref("cuqui.shader", "calm-mesh");
+  const savedShader = Services.prefs.getStringPref("cuqui.shader", "calm-mesh");
+  const shader = savedShader === "ripple-rings" ? "liquid-silk" : savedShader;
   const layout = Services.prefs.getStringPref("cuqui.layout", "compact-top-bar");
   const backdrop = Services.prefs.getStringPref("cuqui.backdrop",
     Services.prefs.getIntPref("widget.windows.mica.toplevel-backdrop", 0) === 2 ? "frost" : "solid");

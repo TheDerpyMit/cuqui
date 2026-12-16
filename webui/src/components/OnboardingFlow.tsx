@@ -2,12 +2,10 @@ import { KeyboardSoundSettings } from './KeyboardSoundSettings';
 import { SetupTour } from './SetupTour';
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, ArrowRight, Moon, Sun } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, TriangleAlert, Moon, Sun } from 'lucide-react';
 import {
   ChromeLayout,
   getThemeMeta,
-  GLASS_DENSITIES,
-  GlassDensity,
   SHADER_MOODS,
   ShaderMood,
   THEMES,
@@ -16,11 +14,9 @@ import {
 
 interface OnboardingFlowProps {
   themeId: ThemeId;
-  glass: GlassDensity;
   shader: ShaderMood;
   layout: ChromeLayout;
   onSelectTheme: (id: ThemeId) => void;
-  onSelectGlass: (g: GlassDensity) => void;
   onSelectShader: (s: ShaderMood) => void;
   onSelectLayout: (l: ChromeLayout) => void;
   onComplete: () => void;
@@ -32,11 +28,9 @@ const APPLE_EASE = [0.22, 1, 0.36, 1] as const;
 
 export function OnboardingFlow({
   themeId,
-  glass,
   shader,
   layout,
   onSelectTheme,
-  onSelectGlass,
   onSelectShader,
   onSelectLayout,
   onComplete,
@@ -46,6 +40,12 @@ export function OnboardingFlow({
   const [step, setStep] = useState(1);
   const [direction, setDirection] = useState(1);
 
+  const pageSize = 4;
+  const pageCount = Math.ceil(THEMES.length / pageSize);
+  const pageOf = (id: ThemeId) => Math.floor(THEMES.findIndex(theme => theme.id === id) / pageSize);
+  const [page, setPage] = useState(() => pageOf(themeId));
+  const turn = (delta: number) => setPage(current => (current + delta + pageCount) % pageCount);
+
   const isLight = getThemeMeta(themeId).mode === 'Light';
 
   const goTo = (next: number) => {
@@ -54,7 +54,9 @@ export function OnboardingFlow({
   };
 
   const togglePolarity = () => {
-    onSelectTheme(isLight ? 'midnight-atlas' : 'morning-cuqui');
+    const next = isLight ? 'midnight-atlas' : 'morning-cuqui';
+    setPage(pageOf(next));
+    onSelectTheme(next);
   };
 
   return (
@@ -222,165 +224,36 @@ export function OnboardingFlow({
                 >
                   Choose your atmosphere
                 </h2>
-                <p
-                  style={{
-                    fontFamily: 'var(--font-sans)',
-                    fontSize: '17px',
-                    fontWeight: 400,
-                    lineHeight: 1.47,
-                    letterSpacing: '-0.374px',
-                    color: 'var(--setup-ink-muted)',
-                  }}
-                >
-                  Light or dark, crafted in quiet frosted glass.
+                <p className="setup-alpha" role="note">
+                  <TriangleAlert size={16} aria-hidden="true" />
+                  Alpha development build. Bugs are expected.
                 </p>
               </div>
 
-              <div className="setup-theme-row" role="group" aria-label="Themes">
-                {THEMES.map((t) => {
-                  const active = themeId === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => onSelectTheme(t.id)}
-                      style={{
-                        padding: '20px 6px',
-                        borderRadius: 'var(--rounded-lg)',
-                        background: active ? 'var(--setup-tile-active)' : 'var(--setup-tile-bg)',
-                        border: active
-                          ? '2px solid var(--setup-ink)'
-                          : '1px solid var(--setup-hairline)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        gap: '12px',
-                        textAlign: 'center',
-                      }}
-                    >
-                      <span
-                        style={{
-                          width: '38px',
-                          height: '38px',
-                          borderRadius: 'var(--rounded-pill)',
-                          background: `linear-gradient(145deg, ${t.swatches[0]} 0%, ${t.swatches[1]} 52%, ${t.swatches[2]} 100%)`,
-                          border: '1px solid var(--setup-hairline)',
-                        }}
-                      />
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                        <span
-                          style={{
-                            fontFamily: 'var(--font-sans)',
-                            fontSize: '14px',
-                            fontWeight: 600,
-                            lineHeight: 1.29,
-                            letterSpacing: '-0.224px',
-                            color: 'var(--setup-ink)',
-                          }}
-                        >
-                          {t.name}
-                        </span>
-                        <span
-                          style={{
-                            fontFamily: 'var(--font-sans)',
-                            fontSize: '12px',
-                            fontWeight: 400,
-                            lineHeight: 1.0,
-                            letterSpacing: '-0.12px',
-                            color: 'var(--setup-ink-muted)',
-                          }}
-                        >
-                          {t.mode}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
+              <div className="setup-picker" role="group" aria-label="Themes">
+                <button type="button" className="setup-turn" aria-label="Previous themes" onClick={() => turn(-1)}>
+                  <ChevronLeft size={19} />
+                </button>
+                <div className="setup-cards" key={page} aria-live="polite">
+                  {THEMES.slice(page * pageSize, (page + 1) * pageSize).map(t =>
+                    <button type="button" key={t.id} aria-pressed={themeId === t.id}
+                      onClick={() => onSelectTheme(t.id)}>
+                      <span className="setup-swatch" style={{
+                        background: `radial-gradient(ellipse at 90% 110%, ${t.meshColors[3]}, transparent 58%),
+                          linear-gradient(125deg, ${t.meshColors.slice(0, 3).join(', ')})`,
+                      }} />
+                      <strong>{t.name}</strong>
+                      <small>{t.mode}</small>
+                    </button>)}
+                </div>
+                <button type="button" className="setup-turn" aria-label="Next themes" onClick={() => turn(1)}>
+                  <ChevronRight size={19} />
+                </button>
               </div>
-
-              <div
-                style={{
-                  width: '100%',
-                  paddingTop: '16px',
-                  borderTop: '1px solid var(--setup-hairline)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '16px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span
-                    style={{
-                      fontSize: '12px',
-                      fontWeight: 400,
-                      letterSpacing: '-0.12px',
-                      color: 'var(--setup-ink-muted)',
-                    }}
-                  >
-                    Glass
-                  </span>
-                  {GLASS_DENSITIES.map((d) => {
-                    const active = glass === d.id;
-                    return (
-                      <button
-                        key={d.id}
-                        type="button"
-                        onClick={() => onSelectGlass(d.id)}
-                        style={{
-                          padding: '6px 12px',
-                          borderRadius: 'var(--rounded-pill)',
-                          fontSize: '14px',
-                          fontWeight: active ? 600 : 400,
-                          lineHeight: 1.29,
-                          letterSpacing: '-0.224px',
-                          color: active ? 'var(--setup-ink)' : 'var(--setup-ink-muted)',
-                          background: active ? 'var(--setup-tile-active)' : 'transparent',
-                          border: active ? '1px solid var(--setup-hairline)' : '1px solid transparent',
-                        }}
-                      >
-                        {d.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span
-                    style={{
-                      fontSize: '12px',
-                      fontWeight: 400,
-                      letterSpacing: '-0.12px',
-                      color: 'var(--setup-ink-muted)',
-                    }}
-                  >
-                    Backdrop
-                  </span>
-                  {SHADER_MOODS.map((m) => {
-                    const active = shader === m.id;
-                    const shortLabel = m.label.split(' ')[1];
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => onSelectShader(m.id)}
-                        style={{
-                          padding: '6px 12px',
-                          borderRadius: 'var(--rounded-pill)',
-                          fontSize: '14px',
-                          fontWeight: active ? 600 : 400,
-                          lineHeight: 1.29,
-                          letterSpacing: '-0.224px',
-                          color: active ? 'var(--setup-ink)' : 'var(--setup-ink-muted)',
-                          background: active ? 'var(--setup-tile-active)' : 'transparent',
-                          border: active ? '1px solid var(--setup-hairline)' : '1px solid transparent',
-                        }}
-                      >
-                        {shortLabel}
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="setup-effects" role="group" aria-label="Animated backdrop">
+                {SHADER_MOODS.map(m =>
+                  <button type="button" key={m.id} aria-pressed={shader === m.id}
+                    onClick={() => onSelectShader(m.id)}>{m.label.split(' ').at(-1)}</button>)}
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>

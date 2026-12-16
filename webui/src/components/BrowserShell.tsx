@@ -21,7 +21,6 @@ import {
 import {
   ChromeLayout,
   getThemeMeta,
-  GlassDensity,
   ShaderMood,
   ThemeId,
 } from '../data/themes';
@@ -33,7 +32,6 @@ import { getActiveTourTarget, TourPopups } from './TourPopups';
 
 interface BrowserShellProps {
   themeId: ThemeId;
-  glass: GlassDensity;
   shader: ShaderMood;
   layout: ChromeLayout;
   shaderPaused: boolean;
@@ -43,7 +41,6 @@ interface BrowserShellProps {
   onChangeShortcuts: (next: QuickShortcut[]) => void;
   onSelectTheme: (id: ThemeId) => void;
   onCycleTheme: () => void;
-  onSelectGlass: (g: GlassDensity) => void;
   onSelectShader: (s: ShaderMood) => void;
   onCycleShader: () => void;
   onToggleLayout: () => void;
@@ -63,7 +60,6 @@ const TABS = [
 
 export function BrowserShell({
   themeId,
-  glass,
   shader,
   layout,
   shaderPaused,
@@ -73,7 +69,6 @@ export function BrowserShell({
   onChangeShortcuts,
   onSelectTheme,
   onCycleTheme,
-  onSelectGlass,
   onSelectShader,
   onCycleShader,
   onToggleLayout,
@@ -97,12 +92,10 @@ export function BrowserShell({
       return (
         <ThemeStudio
           themeId={themeId}
-          glass={glass}
           shader={shader}
           layout={layout}
           shaderPaused={shaderPaused}
           onSelectTheme={onSelectTheme}
-          onSelectGlass={onSelectGlass}
           onSelectShader={onSelectShader}
           onSelectLayout={onSelectLayout}
           onToggleShaderPause={onToggleShaderPause}

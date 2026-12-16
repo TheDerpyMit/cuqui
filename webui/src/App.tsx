@@ -159,14 +159,6 @@ export function App() {
     [pushAppearance],
   );
 
-  const handleSelectGlass = useCallback(
-    (next: GlassDensity) => {
-      setGlass(next);
-      pushAppearance({ glass: next });
-    },
-    [pushAppearance],
-  );
-
   const handleSelectShader = useCallback(
     (next: ShaderMood) => {
       setShader(next);
@@ -303,13 +295,11 @@ export function App() {
             {geckoPage === 'welcome' && (
               <OnboardingFlow
                 themeId={themeId}
-                glass={glass}
                 shader={shader}
                 layout={layout}
                 isDefaultBrowser={geckoState.isDefaultBrowser}
                 onSetDefaultBrowser={() => window.cuquiGecko?.setDefaultBrowser()}
                 onSelectTheme={handleSelectTheme}
-                onSelectGlass={handleSelectGlass}
                 onSelectShader={handleSelectShader}
                 onSelectLayout={handleSelectLayout}
                 onComplete={() => {
@@ -343,12 +333,10 @@ export function App() {
                 preferCuquiTheme={geckoState.preferCuquiTheme}
                 onAppearance={pushAppearance}
                 themeId={themeId}
-                glass={glass}
                 shader={shader}
                 layout={layout}
                 shaderPaused={shaderPaused}
                 onSelectTheme={handleSelectTheme}
-                onSelectGlass={handleSelectGlass}
                 onSelectShader={handleSelectShader}
                 onSelectLayout={handleSelectLayout}
                 onToggleShaderPause={handleToggleShaderPause}
@@ -396,12 +384,10 @@ export function App() {
         {showOnboarding ? (
           <OnboardingFlow
             themeId={themeId}
-            glass={glass}
             shader={shader}
             layout={layout}
             isDefaultBrowser={false}
             onSelectTheme={handleSelectTheme}
-            onSelectGlass={handleSelectGlass}
             onSelectShader={handleSelectShader}
             onSelectLayout={handleSelectLayout}
             onComplete={() => setShowOnboarding(false)}
@@ -409,7 +395,6 @@ export function App() {
         ) : (
           <BrowserShell
             themeId={themeId}
-            glass={glass}
             shader={shader}
             layout={layout}
             shaderPaused={shaderPaused}
@@ -419,7 +404,6 @@ export function App() {
             onChangeShortcuts={handleChangeShortcuts}
             onSelectTheme={handleSelectTheme}
             onCycleTheme={cycleTheme}
-            onSelectGlass={handleSelectGlass}
             onSelectShader={handleSelectShader}
             onCycleShader={cycleShader}
             onToggleLayout={toggleLayout}

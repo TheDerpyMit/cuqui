@@ -91,7 +91,7 @@ pub enum ShaderMood {
     TactileGrain,
     FluidWarp,
     AuroraDrift,
-    RippleRings,
+    LiquidSilk,
 }
 
 impl ShaderMood {
@@ -102,7 +102,7 @@ impl ShaderMood {
             Self::TactileGrain => "tactile-grain",
             Self::FluidWarp => "fluid-warp",
             Self::AuroraDrift => "aurora-drift",
-            Self::RippleRings => "ripple-rings",
+            Self::LiquidSilk => "liquid-silk",
         }
     }
 
@@ -113,7 +113,7 @@ impl ShaderMood {
             "tactile-grain" => Some(Self::TactileGrain),
             "fluid-warp" => Some(Self::FluidWarp),
             "aurora-drift" => Some(Self::AuroraDrift),
-            "ripple-rings" => Some(Self::RippleRings),
+            "liquid-silk" | "ripple-rings" => Some(Self::LiquidSilk),
             _ => None,
         }
     }

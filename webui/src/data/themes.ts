@@ -1,6 +1,6 @@
 export type ThemeId = 'midnight-atlas' | 'hearth-espresso' | 'subaru-ember' | 'morning-cuqui' | 'meadow-collar' | 'violet-night' | 'deep-tide' | 'astolfo-blossom' | 'astolfo-white' | 'alya' | 'peach-bloom' | 'blue-mist';
 export type GlassDensity = 'soft' | 'crystal' | 'mist';
-export type ShaderMood = 'calm-mesh' | 'tactile-grain' | 'fluid-warp' | 'aurora-drift' | 'ripple-rings';
+export type ShaderMood = 'calm-mesh' | 'tactile-grain' | 'fluid-warp' | 'aurora-drift' | 'liquid-silk';
 export type ChromeLayout = 'compact-top-bar' | 'vertical-sidebar' | 'collapsed-sidebar';
 
 export interface ThemeMeta {
@@ -260,13 +260,7 @@ export const SHADER_MOODS: { id: ShaderMood; label: string }[] = [
   { id: 'tactile-grain', label: 'Tactile Grain' },
   { id: 'fluid-warp', label: 'Fluid Warp' },
   { id: 'aurora-drift', label: 'Aurora Drift' },
-  { id: 'ripple-rings', label: 'Ripple Rings' },
-];
-
-export const GLASS_DENSITIES: { id: GlassDensity; label: string }[] = [
-  { id: 'soft', label: 'Soft' },
-  { id: 'crystal', label: 'Crystal' },
-  { id: 'mist', label: 'Mist' },
+  { id: 'liquid-silk', label: 'Liquid Silk' },
 ];
 
 export function getThemeMeta(id: ThemeId): ThemeMeta {
