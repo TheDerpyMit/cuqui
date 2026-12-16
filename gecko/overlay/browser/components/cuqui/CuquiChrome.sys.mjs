@@ -98,11 +98,8 @@ function getAppearanceFromPrefs() {
   const savedShader = Services.prefs.getStringPref("cuqui.shader", "calm-mesh");
   const shader = savedShader === "ripple-rings" ? "liquid-silk" : savedShader;
   const layout = Services.prefs.getStringPref("cuqui.layout", "compact-top-bar");
-  const backdrop = Services.prefs.getStringPref("cuqui.backdrop",
-    Services.prefs.getIntPref("widget.windows.mica.toplevel-backdrop", 0) === 2 ? "frost" : "solid");
-  // Migrate frosted profiles. Clear and solid profiles default to opaque.
-  const liveGlass = Services.prefs.getBoolPref("cuqui.liveGlass",
-    backdrop === "frost" && !Services.prefs.getBoolPref("cuqui.frostClarity", false));
+  // Live Glass is opt-in. Old backdrop preferences must not enable it implicitly.
+  const liveGlass = Services.prefs.getBoolPref("cuqui.liveGlass", false);
   return {
     theme: VALID_THEMES.has(theme) ? theme : "midnight-atlas",
     glass: VALID_GLASS.has(glass) ? glass : "crystal",

@@ -50,6 +50,7 @@ pref("browser.tabs.unloadOnLowMemory", true);
 pref("media.suspend-background-video.enabled", false);
 pref("media.audioFocus.management", false);
 pref("widget.windows.mica", true);
+pref("widget.windows.mica.toplevel-backdrop", 0);
 pref("widget.macos.native-context-menus", true);
 pref("privacy.trackingprotection.enabled", true);
 pref("privacy.trackingprotection.socialtracking.enabled", true);
@@ -68,6 +69,7 @@ pref("reader.line_height", 5);
 // Cuqui Appearance, Spaces & Rust Adblock Defaults
 pref("cuqui.theme", "midnight-atlas");
 pref("cuqui.glass", "crystal");
+pref("cuqui.liveGlass", false);
 pref("cuqui.shader", "calm-mesh");
 pref("cuqui.layout", "compact-top-bar");
 pref("cuqui.shaderPaused", false);

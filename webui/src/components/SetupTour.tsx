@@ -73,7 +73,7 @@ function Demo({ lesson }: { lesson: number }) {
   </div>;
 }
 
-export function SetupTour({ lesson, goTo }: { lesson: number; goTo: (step: number) => void }) {
+export function SetupTour({ lesson, onBack, onNext }: { lesson: number; onBack: () => void; onNext: () => void }) {
   const [title, description] = lessons[lesson];
   return <motion.section className="setup-tour" initial={{ opacity: 0, y: 10 }}
     animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .2 }}>
@@ -83,8 +83,8 @@ export function SetupTour({ lesson, goTo }: { lesson: number; goTo: (step: numbe
     </div>
     <p>{description}</p>
     <div className="tour-nav">
-      <button onClick={() => goTo(lesson + 3)}>Back</button>
-      <button onClick={() => goTo(lesson + 5)}>Continue →</button>
+      <button onClick={onBack}>Back</button>
+      <button onClick={onNext}>Continue →</button>
     </div>
   </motion.section>;
 }

@@ -20,8 +20,6 @@ interface OnboardingFlowProps {
   onSelectShader: (s: ShaderMood) => void;
   onSelectLayout: (l: ChromeLayout) => void;
   onComplete: () => void;
-  isDefaultBrowser?: boolean;
-  onSetDefaultBrowser?: () => void;
 }
 
 const APPLE_EASE = [0.22, 1, 0.36, 1] as const;
@@ -34,10 +32,9 @@ export function OnboardingFlow({
   onSelectShader,
   onSelectLayout,
   onComplete,
-  isDefaultBrowser = false,
-  onSetDefaultBrowser,
 }: OnboardingFlowProps) {
   const [step, setStep] = useState(1);
+  const [alphaAcknowledged, setAlphaAcknowledged] = useState(false);
   const [direction, setDirection] = useState(1);
 
   const pageSize = 4;
@@ -49,8 +46,13 @@ export function OnboardingFlow({
   const isLight = getThemeMeta(themeId).mode === 'Light';
 
   const goTo = (next: number) => {
+    if (next > 2 && !alphaAcknowledged) return;
     setDirection(next > step ? 1 : -1);
     setStep(next);
+  };
+
+  const finishSetup = () => {
+    if (alphaAcknowledged && step > 2) onComplete();
   };
 
   const togglePolarity = () => {
@@ -90,8 +92,8 @@ export function OnboardingFlow({
           overflow: 'auto',
         }}
       >
-        {/* Quiet top-right Light/Dark & Skip controls */}
-        <div
+        {/* Optional controls unlock only after the alpha agreement. */}
+        {step > 2 && alphaAcknowledged && <div
           style={{
             position: 'absolute',
             top: '20px',
@@ -122,7 +124,7 @@ export function OnboardingFlow({
           </button>
           <button
             type="button"
-            onClick={onComplete}
+            onClick={finishSetup}
             style={{
               fontFamily: 'var(--font-sans)',
               fontSize: '12px',
@@ -135,7 +137,7 @@ export function OnboardingFlow({
           >
             Skip
           </button>
-        </div>
+        </div>}
 
         <div style={{ height: '16px' }} />
 
@@ -195,8 +197,54 @@ export function OnboardingFlow({
           )}
 
           {step === 2 && (
+            <motion.section
+              key="setup-alpha-agreement"
+              custom={direction}
+              initial={{ opacity: 0, x: direction * 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: direction * -20 }}
+              transition={{ duration: 0.34, ease: APPLE_EASE }}
+              className="setup-agreement"
+              aria-labelledby="setup-agreement-title"
+            >
+              <div className="setup-agreement-icon">
+                <TriangleAlert size={26} strokeWidth={1.6} aria-hidden="true" />
+              </div>
+              <h2 id="setup-agreement-title">Before you begin</h2>
+              <p className="setup-agreement-intro">
+                Cuqui is currently in alpha development.
+              </p>
+              <div className="setup-agreement-card">
+                <p>This is an early development build. Bugs, crashes, and unfinished features are expected.
+                  Please keep your regular browser for daily use and avoid relying on Cuqui for important work.</p>
+                <label className="setup-acknowledgment">
+                  <input
+                    type="checkbox"
+                    checked={alphaAcknowledged}
+                    onChange={event => setAlphaAcknowledged(event.target.checked)}
+                  />
+                  <span>I acknowledge that this build is not intended to be my primary browser and is provided solely for testing and feedback.</span>
+                </label>
+              </div>
+              <div className="setup-agreement-actions">
+                <button type="button" className="setup-agreement-back" aria-label="Back" onClick={() => goTo(1)}>
+                  <ArrowLeft size={15} strokeWidth={1.6} />
+                </button>
+                <button
+                  type="button"
+                  className="setup-agreement-continue"
+                  disabled={!alphaAcknowledged}
+                  onClick={() => goTo(3)}
+                >
+                  Continue <ArrowRight size={15} strokeWidth={1.6} />
+                </button>
+              </div>
+            </motion.section>
+          )}
+
+          {step === 3 && (
             <motion.div
-              key="zen-step-2"
+              key="setup-theme"
               custom={direction}
               initial={{ opacity: 0, x: direction * 20 }}
               animate={{ opacity: 1, x: 0 }}
@@ -224,10 +272,6 @@ export function OnboardingFlow({
                 >
                   Choose your atmosphere
                 </h2>
-                <p className="setup-alpha" role="note">
-                  <TriangleAlert size={16} aria-hidden="true" />
-                  Alpha development build. Bugs are expected.
-                </p>
               </div>
 
               <div className="setup-picker" role="group" aria-label="Themes">
@@ -260,7 +304,7 @@ export function OnboardingFlow({
                 <button
                   type="button"
                   aria-label="Back"
-                  onClick={() => goTo(1)}
+                  onClick={() => goTo(2)}
                   style={{
                     width: '38px',
                     height: '38px',
@@ -278,7 +322,7 @@ export function OnboardingFlow({
                 <button
                   type="button"
                   aria-label="Next step"
-                  onClick={() => goTo(3)}
+                  onClick={() => goTo(4)}
                   style={{
                     width: '84px',
                     height: '38px',
@@ -296,9 +340,9 @@ export function OnboardingFlow({
             </motion.div>
           )}
 
-          {step === 3 && (
+          {step === 4 && (
             <motion.div
-              key="zen-step-3"
+              key="setup-layout"
               custom={direction}
               initial={{ opacity: 0, x: direction * 20 }}
               animate={{ opacity: 1, x: 0 }}
@@ -560,7 +604,7 @@ export function OnboardingFlow({
                 <button
                   type="button"
                   aria-label="Back"
-                  onClick={() => goTo(2)}
+                  onClick={() => goTo(3)}
                   style={{
                     width: '38px',
                     height: '38px',
@@ -577,7 +621,7 @@ export function OnboardingFlow({
                 </button>
                 <button
                   type="button"
-                  onClick={() => goTo(4)}
+                  onClick={() => goTo(5)}
                   style={{
                     height: '38px',
                     padding: '0 22px',
@@ -597,10 +641,10 @@ export function OnboardingFlow({
               </div>
             </motion.div>
           )}
-          {step >= 4 && step <= 7 && <SetupTour key={step} lesson={step - 4} goTo={goTo} />}
-          {step === 8 && (
+          {step >= 5 && step <= 8 && <SetupTour key={step} lesson={step - 5} onBack={() => goTo(step - 1)} onNext={() => goTo(step + 1)} />}
+          {step === 9 && (
             <motion.div
-              key="zen-step-4"
+              key="setup-finish"
               custom={direction}
               initial={{ opacity: 0, x: direction * 20 }}
               animate={{ opacity: 1, x: 0 }}
@@ -625,7 +669,7 @@ export function OnboardingFlow({
                     color: 'var(--setup-ink)',
                   }}
                 >
-                  Make Cuqui your default
+                  You're ready to test Cuqui
                 </h2>
                 <p
                   style={{
@@ -637,26 +681,9 @@ export function OnboardingFlow({
                     color: 'var(--setup-ink-muted)',
                   }}
                 >
-                  Links from other apps open in Cuqui, with your Spaces and glass theme.
+                  Explore the browser, try its features, and share feedback about anything that needs improvement.
                 </p>
               </div>
-
-              <button
-                type="button"
-                onClick={() => onSetDefaultBrowser?.()}
-                style={{
-                  height: '46px',
-                  padding: '0 28px',
-                  borderRadius: 'var(--rounded-pill)',
-                  background: isDefaultBrowser ? 'var(--setup-tile-active)' : 'var(--setup-cta-bg)',
-                  color: isDefaultBrowser ? 'var(--setup-ink)' : 'var(--setup-cta-ink)',
-                  border: isDefaultBrowser ? '1px solid var(--setup-hairline)' : '1px solid transparent',
-                  fontSize: '15px',
-                  fontWeight: 500,
-                }}
-              >
-                {isDefaultBrowser ? 'Cuqui is your default browser' : 'Set Cuqui as default browser'}
-              </button>
 
               {window.cuquiGecko && (
                 <section className="setup-sound-options" aria-label="Sound preferences">
@@ -668,7 +695,7 @@ export function OnboardingFlow({
                 <button
                   type="button"
                   aria-label="Back"
-                  onClick={() => goTo(7)}
+                  onClick={() => goTo(8)}
                   style={{
                     width: '38px',
                     height: '38px',
@@ -685,7 +712,7 @@ export function OnboardingFlow({
                 </button>
                 <button
                   type="button"
-                  onClick={onComplete}
+                  onClick={finishSetup}
                   style={{
                     height: '38px',
                     padding: '0 22px',
@@ -708,11 +735,13 @@ export function OnboardingFlow({
 
         {/* Quiet progress dots */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {([1, 2, 3, 4, 5, 6, 7, 8] as const).map((idx) => (
+          {([1, 2, 3, 4, 5, 6, 7, 8, 9] as const).map((idx) => (
             <button
               key={idx}
               type="button"
               aria-label={`Step ${idx}`}
+              aria-current={step === idx ? 'step' : undefined}
+              disabled={idx > 2 && !alphaAcknowledged}
               onClick={() => goTo(idx)}
               style={{
                 width: '5px',

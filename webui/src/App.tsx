@@ -257,7 +257,7 @@ export function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (geckoPage) return;
+      if (geckoPage || showOnboarding) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setPaletteOpen((prev) => !prev);
@@ -267,7 +267,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [geckoPage]);
+  }, [geckoPage, showOnboarding]);
 
   if (geckoPage !== null) {
     return (
@@ -298,8 +298,6 @@ export function App() {
                 themeId={themeId}
                 shader={shader}
                 layout={layout}
-                isDefaultBrowser={geckoState.isDefaultBrowser}
-                onSetDefaultBrowser={() => window.cuquiGecko?.setDefaultBrowser()}
                 onSelectTheme={handleSelectTheme}
                 onSelectShader={handleSelectShader}
                 onSelectLayout={handleSelectLayout}
@@ -387,7 +385,6 @@ export function App() {
             themeId={themeId}
             shader={shader}
             layout={layout}
-            isDefaultBrowser={false}
             onSelectTheme={handleSelectTheme}
             onSelectShader={handleSelectShader}
             onSelectLayout={handleSelectLayout}
@@ -418,10 +415,10 @@ export function App() {
         )}
 
         <CommandPalette
-          open={paletteOpen}
+          open={!showOnboarding && paletteOpen}
           onClose={() => setPaletteOpen(false)}
           onSelectUrl={(url) => {
-            setShowOnboarding(false);
+            if (showOnboarding) return;
             setActiveUrl(url);
           }}
           onSelectTheme={handleSelectTheme}
