@@ -470,11 +470,21 @@ def wire_upstream_hooks(src_dir: Path) -> None:
       }
       if (!willRestoreSession && !prefb.getBoolPref("cuqui.onboardingCompleted", false) &&
           !Services.env.exists("CUQUI_SMOKE_TEST_OUT")) {
+        // Cuqui owns the first-run flow. Ignore any inherited Mozilla welcome tabs.
+        overridePage = "";
         startPage = cuquiWelcome;
       }
     }
 """
-    if startup not in source:
+    # Update the previous injected startup hook in existing Gecko checkouts.
+    legacy_startup = startup.replace(
+        '        // Cuqui owns the first-run flow. Ignore any inherited Mozilla welcome tabs.\n'
+        '        overridePage = "";\n',
+        "",
+    )
+    if legacy_startup in source:
+        handler.write_text(source.replace(legacy_startup, startup, 1), encoding="utf-8")
+    elif startup not in source:
         if source.count(anchor) != 1:
             raise RuntimeError(f"Startup route missing in {handler}")
         handler.write_text(source.replace(anchor, anchor + startup), encoding="utf-8")

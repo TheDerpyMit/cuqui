@@ -670,12 +670,14 @@ function readFrostColor() {
   return isHexColor(color) ? color : "#8796ab";
 }
 
-function applyWindowBackdrop(win, { liveGlass, glassFollowTheme, glassRadius, frostColor, frostTint }) {
+function applyPageCornerRadius(win, radius) {
+  win.document.documentElement.style.setProperty("--cuqui-frame-radius", radius + "px");
+}
+
+function applyWindowBackdrop(win, { liveGlass, glassFollowTheme, frostColor, frostTint }) {
   const root = win.document.documentElement;
   root.style.setProperty("--cuqui-window-tint", frostTint + "%");
   root.style.setProperty("--cuqui-window-color", glassFollowTheme ? "var(--cuqui-canvas)" : frostColor);
-  if (liveGlass) root.style.setProperty("--cuqui-frame-radius", glassRadius + "px");
-  else root.style.removeProperty("--cuqui-frame-radius");
   const mode = liveGlass ? "frost" : "solid";
   if (root.dataset.cuquiBackdrop === mode) return;
   if (liveGlass && Services.prefs.getIntPref("widget.windows.mica.toplevel-backdrop", 0) === 2) {
@@ -696,6 +698,7 @@ function applyAppearanceToWindow(win) {
   const { theme, glass, layout, showSpaces, windows } = appearance;
   const isLight = LIGHT_THEMES.has(theme);
 
+  applyPageCornerRadius(win, appearance.glassRadius);
   if (windows) {
     applyWindowBackdrop(win, appearance);
   }
@@ -901,6 +904,9 @@ function attachWebUIBridge(doc) {
       for (const key of ["frameless", "autoHide"]) {
         if (typeof patch[key] === "boolean") Services.prefs.setBoolPref("cuqui." + key, patch[key]);
       }
+      if (Number.isInteger(patch.glassRadius) && patch.glassRadius >= 0 && patch.glassRadius <= 24) {
+        Services.prefs.setIntPref("cuqui.glassRadius", patch.glassRadius);
+      }
       if (Services.appinfo.OS === "WINNT") {
         if (typeof patch.liveGlass === "boolean") {
           Services.prefs.setBoolPref("cuqui.liveGlass", patch.liveGlass);
@@ -908,9 +914,6 @@ function attachWebUIBridge(doc) {
         }
         if (typeof patch.glassFollowTheme === "boolean") {
           Services.prefs.setBoolPref("cuqui.glassFollowTheme", patch.glassFollowTheme);
-        }
-        if (Number.isInteger(patch.glassRadius) && patch.glassRadius >= 0 && patch.glassRadius <= 24) {
-          Services.prefs.setIntPref("cuqui.glassRadius", patch.glassRadius);
         }
         if (isHexColor(patch.frostColor)) {
           Services.prefs.setStringPref("cuqui.frostColor", patch.frostColor);
@@ -923,7 +926,9 @@ function attachWebUIBridge(doc) {
           ("glassRadius" in patch || "frostTint" in patch || "frostColor" in patch)) {
         const appearance = getAppearanceFromPrefs();
         for (const win of Services.wm.getEnumerator("navigator:browser")) {
-          if (!win.closed && appearance.windows) applyWindowBackdrop(win, appearance);
+          if (win.closed) continue;
+          if ("glassRadius" in patch) applyPageCornerRadius(win, appearance.glassRadius);
+          else if (appearance.windows) applyWindowBackdrop(win, appearance);
         }
         // Keep sliders responsive without refreshing each Cuqui page on every input.
         clearTimeout(transparencyStateTimer);
@@ -1230,7 +1235,7 @@ function appendSpaceButtons(win, spaceBar) {
     const btn = doc.createXULElement("toolbarbutton");
     btn.className = "cuqui-space-btn";
     btn.dataset.space = space.id;
-    btn.setAttribute("tooltiptext", space.label + " (Ctrl+" + (spaceBar.childElementCount + 1) + ")");
+    btn.setAttribute("tooltiptext", space.label + " (Ctrl+Alt+" + (spaceBar.childElementCount + 1) + ")");
     btn.setAttribute("crop", "end");
     btn.setAttribute("label", space.label);
     if (space.id === CuquiSpaces.getActiveSpace(win)) {
@@ -1715,20 +1720,23 @@ function attachShortcuts(win) {
     if (!mod) {
       return;
     }
-    if (ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.shiftKey &&
+    // Firefox reports AltGraph for ordinary Ctrl+Alt on Windows. Match only
+    // actual arrow/digit key values so AltGr-produced symbols remain untouched.
+    if (ev.ctrlKey && ev.altKey && !ev.metaKey && !ev.shiftKey &&
         Services.prefs.getBoolPref("cuqui.showSpaces", true) &&
         /^(ArrowLeft|ArrowRight|[1-6])$/.test(ev.key)) {
       const arrow = ev.key.startsWith("Arrow");
-      if (arrow && win.windowUtils.IMEStatus !== 0) return;
       const spaces = CuquiSpaces.getSpaces();
       const index = spaces.findIndex(s => s.id === CuquiSpaces.getActiveSpace(win));
       const target = arrow ? index + (ev.key === "ArrowRight" ? 1 : -1) : Number(ev.key) - 1;
-      if (spaces[target]) {
-        ev.preventDefault();
-        ev.stopImmediatePropagation();
-        if (!ev.repeat && target !== index) CuquiSpaces.switchSpace(win, spaces[target].id);
-        return;
+      // Reserve the shortcut even at the first/last Space, without stealing
+      // ordinary Ctrl+Arrow text movement or Ctrl+number tab selection.
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      if (!ev.repeat && spaces[target] && target !== index) {
+        CuquiSpaces.switchSpace(win, spaces[target].id);
       }
+      return;
     }
     const key = ev.key?.toLowerCase();
     if (!ev.altKey && ((ev.shiftKey && ev.code === "Space") || (!ev.shiftKey && key === "k"))) {

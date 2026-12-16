@@ -152,9 +152,16 @@ export function ThemeStudio({
           <input type="checkbox" role="switch" checked={smoothScroll}
             onChange={e => onAppearance({ smoothScroll: e.target.checked })} />
         </label>}
-        {onAppearance && <label><span>Show Spaces in the toolbar<small>Ctrl + ← / → switches Spaces. Ctrl + 1–6 selects a Space instead of a tab.</small></span>
+        {onAppearance && <label><span>Show Spaces in the toolbar<small>Ctrl + Alt + Left/Right switches Spaces. Ctrl + Alt + 1–6 selects a Space.</small></span>
           <input type="checkbox" role="switch" checked={showSpaces}
             onChange={e => onAppearance({ showSpaces: e.target.checked })} />
+        </label>}
+        {onAppearance && <label>Page corner radius
+          <span className="window-transparency-control">
+            <input type="range" min={0} max={24} value={glassRadius} aria-label="Page corner radius"
+              aria-valuetext={glassRadius + ' pixels'} onChange={e => onAppearance({ glassRadius: e.target.valueAsNumber })} />
+            <span aria-hidden="true">{glassRadius}px</span>
+          </span>
         </label>}
         {windows && onAppearance && <label>
           <span>Live Glass<small>Blur the desktop behind the frame. Enable Transparency effects in Windows.</small></span>
@@ -174,13 +181,6 @@ export function ThemeStudio({
               <input type="range" min={0} max={100} value={frostTint} aria-label="Tint intensity"
                 aria-valuetext={frostTint + '%'} onChange={e => onAppearance({ frostTint: e.target.valueAsNumber })} />
               <span aria-hidden="true">{frostTint}%</span>
-            </span>
-          </label>
-          <label>Page corner radius
-            <span className="window-transparency-control">
-              <input type="range" min={0} max={24} value={glassRadius} aria-label="Page corner radius"
-                aria-valuetext={glassRadius + ' pixels'} onChange={e => onAppearance({ glassRadius: e.target.valueAsNumber })} />
-              <span aria-hidden="true">{glassRadius}px</span>
             </span>
           </label>
         </>}

@@ -86,6 +86,9 @@ pref("browser.preferences.moreFromMozilla.enabled", false);
 // Cuqui Internal Start & Welcome Routes
 pref("browser.startup.page", 1);
 pref("browser.startup.firstrunSkipsHomepage", false);
+// Cuqui has its own welcome flow; do not open Mozilla first-run pages.
+pref("startup.homepage_welcome_url", "");
+pref("startup.homepage_welcome_url.additional", "");
 pref("browser.startup.homepage", "chrome://cuqui/content/webui/index.html?page=start");
 pref("browser.newtabpage.enabled", true);
 pref("cuqui.showSpaces", true);
