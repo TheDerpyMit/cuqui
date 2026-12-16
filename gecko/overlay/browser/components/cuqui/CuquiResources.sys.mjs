@@ -61,11 +61,11 @@ async function trimIdleTab(now) {
     if (win.closed) continue;
     for (const tab of win.gBrowser.tabs) {
       if (!isIdleCandidate(tab) || now - tab.lastAccessed < 60000) continue;
-      candidates.push(tab);
+      candidates.push({ tab, tabbrowser: win.gBrowser });
     }
   }
-  for (const tab of candidates.sort((a, b) => a.lastAccessed - b.lastAccessed)) {
-    if (await sleepTab(tab, 60000)) break;
+  for (const { tab, tabbrowser } of candidates.sort((a, b) => a.tab.lastAccessed - b.tab.lastAccessed)) {
+    if (await sleepTab(tab, tabbrowser, 60000)) break;
   }
 }
 
