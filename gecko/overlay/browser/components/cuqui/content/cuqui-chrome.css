@@ -887,8 +887,8 @@ findbar {
 }
 
 /* Keep the document opaque. Only the surrounding chrome exposes the DWM surface. */
-@media (-moz-platform: windows) and (forced-colors: none) {
-  #main-window[cuqui-dwm]:not([cuqui-native-theme], [inFullscreen], [inDOMFullscreen]) {
+@media (-moz-platform: windows) and (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
+  #main-window[cuqui-dwm]:not([inFullscreen], [inDOMFullscreen]) {
     appearance: none !important;
     --lwt-accent-color: transparent !important;
     --toolbox-background-image: none !important;
@@ -912,15 +912,15 @@ findbar {
 }
 
 :root:not([inDOMFullscreen], [inFullscreen]) #tabbrowser-tabpanels .browserContainer {
-  border-radius: 14px !important;
+  border-radius: var(--cuqui-frame-radius, 14px) !important;
   overflow: clip !important;
-  clip-path: inset(0 round 14px);
+  clip-path: inset(0 round var(--cuqui-frame-radius, 14px));
 }
 
 :root:not([inDOMFullscreen], [inFullscreen]) #tabbrowser-tabpanels .browserStack {
-  border-radius: 13px !important;
+  border-radius: max(0px, calc(var(--cuqui-frame-radius, 14px) - 1px)) !important;
   overflow: clip !important;
-  background-color: var(--cuqui-canvas);
+  background-color: var(--cuqui-canvas, Canvas);
 }
 
 :root[cuqui-stacked]:not([inDOMFullscreen]) #tabbrowser-tabpanels[splitview] {

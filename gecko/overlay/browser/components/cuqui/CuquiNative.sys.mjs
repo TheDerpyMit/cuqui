@@ -82,27 +82,25 @@ class CuquiNativeBridge {
       const enableBlurBehind = library.declare("DwmEnableBlurBehindWindow", ctypes.winapi_abi,
         ctypes.int32_t, ctypes.uintptr_t, BlurBehind.ptr);
 
-      // On modern Windows blur-behind enables per-pixel alpha without adding blur.
-      // Acrylic is a separate DWM backdrop and must be disabled for clear mode.
-      if (mode === "frost") {
-        const none = ctypes.int32_t(1);
-        setAttribute(handle, 38, none.address(), ctypes.int32_t.size);
-        const transparent = new BlurBehind(1, 1, null, 0);
-        enableBlurBehind(handle, transparent.address());
-        if (setAccentBlur(handle, true)) {
-          win.__cuquiAccentBlur = true;
-          return true;
-        }
-      }
+      // Prefer Desktop Acrylic (DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_TRANSIENTWINDOW).
+      // Older Windows builds can use the existing accent blur path.
       if (win.__cuquiAccentBlur) {
         setAccentBlur(handle, false);
         delete win.__cuquiAccentBlur;
       }
-      const alpha = new BlurBehind(1, Number(mode === "clear"), null, 0);
-      const alphaStatus = enableBlurBehind(handle, alpha.address());
-      const material = ctypes.int32_t(mode === "frost" ? 3 : mode === "clear" ? 1 : 0);
-      const materialStatus = setAttribute(handle, 38, material.address(), ctypes.int32_t.size);
-      return mode === "clear" ? alphaStatus === 0 : mode === "frost" && materialStatus === 0;
+      const reset = new BlurBehind(1, 0, null, 0);
+      enableBlurBehind(handle, reset.address());
+      const material = ctypes.int32_t(mode === "frost" ? 3 : 1);
+      const status = setAttribute(handle, 38, material.address(), ctypes.int32_t.size);
+      if (mode !== "frost") return false;
+      if (status === 0) return true;
+      const transparent = new BlurBehind(1, 1, null, 0);
+      if (enableBlurBehind(handle, transparent.address()) === 0 && setAccentBlur(handle, true)) {
+        win.__cuquiAccentBlur = true;
+        return true;
+      }
+      enableBlurBehind(handle, reset.address());
+      return false;
     } catch (err) {
       console.warn("Cuqui window backdrop unavailable", err);
       return false;

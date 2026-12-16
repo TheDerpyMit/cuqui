@@ -139,13 +139,14 @@ export function App() {
 
   const pushAppearance = useCallback((patch: AppearancePatch) => {
     if (window.cuquiGecko) {
-      const { windowTransparency, frostTint, frostColor, frostClarity } = patch;
+      const { liveGlass, glassRadius, frostTint, frostColor, glassFollowTheme } = patch;
       setGeckoState(state => ({
         ...state,
-        windowTransparency: windowTransparency ?? state.windowTransparency,
+        liveGlass: liveGlass ?? state.liveGlass,
+        glassRadius: glassRadius ?? state.glassRadius,
         frostTint: frostTint ?? state.frostTint,
         frostColor: frostColor ?? state.frostColor,
-        frostClarity: frostClarity ?? state.frostClarity,
+        glassFollowTheme: glassFollowTheme ?? state.glassFollowTheme,
       }));
       window.cuquiGecko.setAppearance(patch);
     }
@@ -322,9 +323,9 @@ export function App() {
                 onChangeSpaces={handleChangeSpaces}
                 activeSpace={geckoState.activeSpace}
                 onSelectSpace={handleSelectSpace}
-                backdrop={geckoState.backdrop}
-                windowTransparency={geckoState.windowTransparency}
-                frostClarity={geckoState.frostClarity}
+                liveGlass={geckoState.liveGlass}
+                glassRadius={geckoState.glassRadius}
+                glassFollowTheme={geckoState.glassFollowTheme}
                 frostColor={geckoState.frostColor}
                 frostTint={geckoState.frostTint}
                 windows={geckoState.windows}

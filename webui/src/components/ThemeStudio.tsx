@@ -30,9 +30,9 @@ interface ThemeStudioProps extends SpaceProps {
   geckoMode?: boolean;
   smoothScroll?: boolean;
   showSpaces?: boolean;
-  backdrop?: AppearancePatch['backdrop'];
-  windowTransparency?: number;
-  frostClarity?: boolean;
+  liveGlass?: AppearancePatch['liveGlass'];
+  glassRadius?: number;
+  glassFollowTheme?: boolean;
   frostColor?: string;
   frostTint?: number;
   windows?: boolean;
@@ -66,7 +66,7 @@ export function ThemeStudio({
   onToggleShaderPause,
   onReplayOnboarding,
   spaces, activeSpace, onSelectSpace, onChangeSpaces, frameless, autoHide,
-  lightweight = false, smoothScroll = true, showSpaces, backdrop, windowTransparency = 84, frostClarity = false, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
+  lightweight = false, smoothScroll = true, showSpaces, liveGlass, glassRadius = 14, glassFollowTheme = true, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
   firefoxTheme, preferCuquiTheme = true,
   nativeRustLoaded = false,
   rustVersion = 'cuqui-core 0.1.0',
@@ -157,47 +157,33 @@ export function ThemeStudio({
             onChange={e => onAppearance({ showSpaces: e.target.checked })} />
         </label>}
         {windows && onAppearance && <label>
-          <span>Window theme<small>Requires Windows transparency effects.</small></span>
-          <select value={backdrop} onChange={e => onAppearance({
-            backdrop: e.target.value as AppearancePatch['backdrop'],
-          })}>
-            <option value="solid">Solid</option>
-            <option value="frost">Frosted glass</option>
-            <option value="clear">Pure transparency</option>
-          </select>
+          <span>Live Glass<small>Blur the desktop behind the frame. Enable Transparency effects in Windows.</small></span>
+          <input type="checkbox" role="switch" checked={!!liveGlass}
+            onChange={e => onAppearance({ liveGlass: e.target.checked })} />
         </label>}
-        {windows && onAppearance && backdrop === 'frost' && <>
-          <label>
-            <span>Frost clarity<small>Switch between Windows Acrylic blur and clear glass.</small></span>
-            <span className="window-transparency-control">
-              <input type="range" min={0} max={1} value={Number(frostClarity)}
-                aria-label="Frost clarity" aria-valuetext={frostClarity ? 'Clear' : 'Frosted'}
-                onChange={e => onAppearance({ frostClarity: e.target.valueAsNumber === 1 })} />
-              <span aria-hidden="true">{frostClarity ? 'Clear' : 'Frosted'}</span>
-            </span>
+        {windows && onAppearance && liveGlass && <>
+          <label>Follow browser theme
+            <input type="checkbox" role="switch" checked={glassFollowTheme}
+              onChange={e => onAppearance({ glassFollowTheme: e.target.checked })} />
           </label>
-          <label>Frost tint color
+          {!glassFollowTheme && <label>Tint color
             <input type="color" value={frostColor} onChange={e => onAppearance({ frostColor: e.target.value })} />
-          </label>
-          <label>Frost tint strength
+          </label>}
+          <label>Tint intensity
             <span className="window-transparency-control">
-              <input type="range" min={0} max={100} value={frostTint} aria-label="Frost tint strength"
-                onChange={e => onAppearance({ frostTint: e.target.valueAsNumber })} />
+              <input type="range" min={0} max={100} value={frostTint} aria-label="Tint intensity"
+                aria-valuetext={frostTint + '%'} onChange={e => onAppearance({ frostTint: e.target.valueAsNumber })} />
               <span aria-hidden="true">{frostTint}%</span>
             </span>
           </label>
-        </>}
-        {windows && onAppearance && backdrop === 'clear' && (
-          <label>
-            <span>Window transparency<small>Adjust how much shows through the frame.</small></span>
+          <label>Page corner radius
             <span className="window-transparency-control">
-              <input type="range" min={0} max={100} value={windowTransparency}
-                aria-label="Window transparency" aria-valuetext={`${windowTransparency}%`}
-                onChange={e => onAppearance({ windowTransparency: e.target.valueAsNumber })} />
-              <span aria-hidden="true">{windowTransparency}%</span>
+              <input type="range" min={0} max={24} value={glassRadius} aria-label="Page corner radius"
+                aria-valuetext={glassRadius + ' pixels'} onChange={e => onAppearance({ glassRadius: e.target.valueAsNumber })} />
+              <span aria-hidden="true">{glassRadius}px</span>
             </span>
           </label>
-        )}
+        </>}
         {showSpaces && <SpaceSettings {...{spaces, activeSpace, onSelectSpace, onChangeSpaces}} />}
         <h2>New tab</h2>
         <label>Background

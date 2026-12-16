@@ -100,9 +100,9 @@ function getAppearanceFromPrefs() {
   const layout = Services.prefs.getStringPref("cuqui.layout", "compact-top-bar");
   const backdrop = Services.prefs.getStringPref("cuqui.backdrop",
     Services.prefs.getIntPref("widget.windows.mica.toplevel-backdrop", 0) === 2 ? "frost" : "solid");
-  const windowTransparency = Services.prefs.getIntPref(
-    `cuqui.windowTransparency.${backdrop}`, backdrop === "solid" ? 0 :
-      Services.prefs.getIntPref("cuqui.windowTransparency", backdrop === "clear" ? 100 : 84));
+  // Migrate frosted profiles. Clear and solid profiles default to opaque.
+  const liveGlass = Services.prefs.getBoolPref("cuqui.liveGlass",
+    backdrop === "frost" && !Services.prefs.getBoolPref("cuqui.frostClarity", false));
   return {
     theme: VALID_THEMES.has(theme) ? theme : "midnight-atlas",
     glass: VALID_GLASS.has(glass) ? glass : "crystal",
@@ -113,11 +113,11 @@ function getAppearanceFromPrefs() {
     frameless: Services.prefs.getBoolPref("cuqui.frameless", false),
     autoHide: Services.prefs.getBoolPref("cuqui.autoHide", false),
     startOptions: Services.prefs.getStringPref("cuqui.startOptions", "{}"),
-    backdrop,
-    frostClarity: Services.prefs.getBoolPref("cuqui.frostClarity", false),
+    liveGlass,
+    glassFollowTheme: Services.prefs.getBoolPref("cuqui.glassFollowTheme", !Services.prefs.prefHasUserValue("cuqui.frostColor")),
+    glassRadius: Math.max(0, Math.min(24, Services.prefs.getIntPref("cuqui.glassRadius", 14))),
     frostColor: readFrostColor(),
     frostTint: Math.max(0, Math.min(100, Services.prefs.getIntPref("cuqui.frostTint", 16))),
-    windowTransparency: Math.max(0, Math.min(100, windowTransparency)),
     windows: Services.appinfo.OS === "WINNT",
     preferCuquiTheme: Services.prefs.getBoolPref("cuqui.preferCuquiTheme", true),
     lightweight: Services.prefs.getBoolPref("cuqui.lightweight", lightweightDefault),
@@ -673,22 +673,22 @@ function readFrostColor() {
   return isHexColor(color) ? color : "#8796ab";
 }
 
-function applyWindowBackdrop(win, { backdrop, windowTransparency, frostClarity, frostColor, frostTint }) {
+function applyWindowBackdrop(win, { liveGlass, glassFollowTheme, glassRadius, frostColor, frostTint }) {
   const root = win.document.documentElement;
-  const mode = backdrop === "frost" ? (frostClarity ? "clear" : "frost") :
-    windowTransparency === 0 ? "solid" : "clear";
-  root.style.setProperty("--cuqui-window-tint", `${backdrop === "frost" ? frostTint : 100 - windowTransparency}%`);
-  if (backdrop === "frost") root.style.setProperty("--cuqui-window-color", frostColor);
-  else root.style.removeProperty("--cuqui-window-color");
+  root.style.setProperty("--cuqui-window-tint", frostTint + "%");
+  root.style.setProperty("--cuqui-window-color", glassFollowTheme ? "var(--cuqui-canvas)" : frostColor);
+  if (liveGlass) root.style.setProperty("--cuqui-frame-radius", glassRadius + "px");
+  else root.style.removeProperty("--cuqui-frame-radius");
+  const mode = liveGlass ? "frost" : "solid";
   if (root.dataset.cuquiBackdrop === mode) return;
-  if (mode === "frost" && Services.prefs.getIntPref("widget.windows.mica.toplevel-backdrop", 0) === 2) {
-    Services.prefs.setStringPref("cuqui.backdrop", backdrop);
+  if (liveGlass && Services.prefs.getIntPref("widget.windows.mica.toplevel-backdrop", 0) === 2) {
+    Services.prefs.setBoolPref("cuqui.liveGlass", true);
     Services.prefs.setIntPref("widget.windows.mica.toplevel-backdrop", 0);
   }
-
-  root.dataset.cuquiBackdrop = mode;
   root.removeAttribute("windowsmica");
-  root.toggleAttribute("cuqui-dwm", CuquiNative.applyBackdrop(win, mode));
+  const active = CuquiNative.applyBackdrop(win, mode);
+  root.toggleAttribute("cuqui-dwm", liveGlass && active);
+  root.dataset.cuquiBackdrop = liveGlass && !active ? "unavailable" : mode;
 }
 
 function applyAppearanceToWindow(win) {
@@ -904,13 +904,16 @@ function attachWebUIBridge(doc) {
       for (const key of ["frameless", "autoHide"]) {
         if (typeof patch[key] === "boolean") Services.prefs.setBoolPref("cuqui." + key, patch[key]);
       }
-      if (["solid", "frost", "clear"].includes(patch.backdrop) && Services.appinfo.OS === "WINNT") {
-        Services.prefs.setStringPref("cuqui.backdrop", patch.backdrop);
-        Services.prefs.setIntPref("widget.windows.mica.toplevel-backdrop", 0);
-      }
       if (Services.appinfo.OS === "WINNT") {
-        if (typeof patch.frostClarity === "boolean") {
-          Services.prefs.setBoolPref("cuqui.frostClarity", patch.frostClarity);
+        if (typeof patch.liveGlass === "boolean") {
+          Services.prefs.setBoolPref("cuqui.liveGlass", patch.liveGlass);
+          Services.prefs.setIntPref("widget.windows.mica.toplevel-backdrop", 0);
+        }
+        if (typeof patch.glassFollowTheme === "boolean") {
+          Services.prefs.setBoolPref("cuqui.glassFollowTheme", patch.glassFollowTheme);
+        }
+        if (Number.isInteger(patch.glassRadius) && patch.glassRadius >= 0 && patch.glassRadius <= 24) {
+          Services.prefs.setIntPref("cuqui.glassRadius", patch.glassRadius);
         }
         if (isHexColor(patch.frostColor)) {
           Services.prefs.setStringPref("cuqui.frostColor", patch.frostColor);
@@ -919,13 +922,8 @@ function attachWebUIBridge(doc) {
           Services.prefs.setIntPref("cuqui.frostTint", patch.frostTint);
         }
       }
-      if (Services.appinfo.OS === "WINNT" && Number.isInteger(patch.windowTransparency) &&
-          patch.windowTransparency >= 0 && patch.windowTransparency <= 100) {
-        const { backdrop } = getAppearanceFromPrefs();
-        Services.prefs.setIntPref(`cuqui.windowTransparency.${backdrop}`, patch.windowTransparency);
-      }
       if (Object.keys(patch).length === 1 &&
-          ("windowTransparency" in patch || "frostTint" in patch || "frostColor" in patch)) {
+          ("glassRadius" in patch || "frostTint" in patch || "frostColor" in patch)) {
         const appearance = getAppearanceFromPrefs();
         for (const win of Services.wm.getEnumerator("navigator:browser")) {
           if (!win.closed && appearance.windows) applyWindowBackdrop(win, appearance);

@@ -37,9 +37,9 @@ export interface CuquiGeckoState {
   frameless: boolean;
   autoHide: boolean;
   startOptions: string;
-  backdrop: 'solid' | 'frost' | 'clear';
-  windowTransparency: number;
-  frostClarity: boolean;
+  liveGlass: boolean;
+  glassRadius: number;
+  glassFollowTheme: boolean;
   frostColor: string;
   frostTint: number;
   windows: boolean;
@@ -65,9 +65,9 @@ export interface AppearancePatch {
   showSpaces?: boolean;
   frameless?: boolean;
   autoHide?: boolean;
-  backdrop?: CuquiGeckoState['backdrop'];
-  windowTransparency?: number;
-  frostClarity?: boolean;
+  liveGlass?: CuquiGeckoState['liveGlass'];
+  glassRadius?: number;
+  glassFollowTheme?: boolean;
   frostColor?: string;
   frostTint?: number;
   lightweight?: boolean;
@@ -132,9 +132,9 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   frameless: false,
   autoHide: false,
   startOptions: '{}',
-  backdrop: 'solid',
-  windowTransparency: 0,
-  frostClarity: false,
+  liveGlass: false,
+  glassRadius: 14,
+  glassFollowTheme: true,
   frostColor: "#8796ab",
   frostTint: 16,
   windows: false,
