@@ -48,17 +48,23 @@ jobs:
           $env:PATH = "C:\mozilla-build\msys2\usr\bin;C:\mozilla-build\bin;$env:USERPROFILE\.cargo\bin;" + $env:PATH
           python gecko/scripts/build.py --mode artifact --package
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Collect zip
+      - name: Collect portable ZIP and extract browser files
         shell: pwsh
         run: |
           Get-ChildItem gecko/obj-artifact/dist -Recurse -Depth 1 | Select-Object FullName, Length
           $zip = Get-ChildItem gecko/obj-artifact/dist/*.win64.zip | Where-Object { $_.Name -notmatch "xpt|framework|libmegazord|crashreporter|tests|symbols" } | Sort-Object Length -Descending | Select-Object -First 1
           if (-not $zip -or $zip.Length -lt 50MB) { throw "main browser zip not found" }
           Copy-Item $zip.FullName Cuqui-Browser-win64.zip
-      - uses: actions/upload-artifact@v4
+          $payload = Join-Path $env:RUNNER_TEMP cuqui-setup
+          Expand-Archive -LiteralPath Cuqui-Browser-win64.zip -DestinationPath $payload
+          if (-not (Test-Path (Join-Path $payload 'cuqui/cuqui.exe'))) { throw 'Cuqui launcher missing from browser package' }
+      - name: Upload Windows Browser Files
+        uses: actions/upload-artifact@v4
         with:
           name: cuqui-browser-win64
-          path: Cuqui-Browser-win64.zip
+          path: ${{ runner.temp }}/cuqui-setup/
+          include-hidden-files: true
+          if-no-files-found: error
       - name: Build per-user Windows installer
         shell: pwsh
         run: |
@@ -66,7 +72,6 @@ jobs:
           $version = $versionLine -replace '^FIREFOX_VERSION=', ''
           if ($version -notmatch '^\d+(\.\d+){1,3}$') { throw "Invalid Gecko release version: $version" }
           $payload = Join-Path $env:RUNNER_TEMP cuqui-setup
-          Expand-Archive -LiteralPath Cuqui-Browser-win64.zip -DestinationPath $payload
           $package = Join-Path $payload cuqui
           if (-not (Test-Path (Join-Path $package cuqui.exe))) { throw "Cuqui launcher missing" }
           @{

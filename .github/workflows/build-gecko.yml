@@ -108,7 +108,10 @@ jobs:
             Where-Object { $_.Name -notmatch 'xpt|framework|libmegazord|crashreporter|tests|symbols' } |
             Sort-Object Length -Descending | Select-Object -First 1
           if (-not $zip -or $zip.Length -lt 50MB) { throw 'Main Windows browser ZIP not found' }
-          Copy-Item $zip.FullName Cuqui-Browser-win64.zip
+          # Actions creates its own ZIP, so upload the unpacked browser payload.
+          $payload = Join-Path $env:RUNNER_TEMP cuqui-win64-artifact
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath $payload
+          if (-not (Test-Path (Join-Path $payload 'cuqui/cuqui.exe'))) { throw 'Cuqui launcher missing from browser package' }
       - name: Run Live Gecko Smoke Test (Linux)
         if: runner.os == 'Linux'
         run: python gecko/scripts/smoke_test.py
@@ -125,10 +128,11 @@ jobs:
             gecko/obj-artifact/dist/*.exe
             gecko/obj-artifact/dist/install/sea/*.exe
           if-no-files-found: warn
-      - name: Upload Windows Browser ZIP
+      - name: Upload Windows Browser Files
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact_name }}
-          path: Cuqui-Browser-win64.zip
+          path: ${{ runner.temp }}/cuqui-win64-artifact/
+          include-hidden-files: true
           if-no-files-found: error
