@@ -2112,14 +2112,40 @@ async function runSmokeTest(win) {
       report.screenshots.push(p4);
     }
 
-    // 6. Test Space switching & background remote tab discarding
+    // 6. Test space switching and safe unloading of a dedicated remote tab.
+    // Do not reuse a tab involved in the preceding group/split-view exercise.
+    if (!testUrl || !httpTab) {
+      throw new Error("The tab discard smoke test requires a local HTTP test page");
+    }
+    const discardTab = win.gBrowser.addTrustedTab(testUrl);
+    CuquiSpaces.ensureTabTagged(win, discardTab);
+    win.gBrowser.selectedTab = discardTab;
+    const discardReady = await waitForTabReady(discardTab, tab =>
+      tab.linkedBrowser?.isRemoteBrowser &&
+      tab.linkedBrowser.currentURI?.spec === testUrl &&
+      tab.linkedBrowser.browsingContext?.currentWindowGlobal &&
+      !tab.hasAttribute("busy")
+    );
+    if (!discardReady) {
+      throw new Error("Dedicated discard test tab did not finish loading");
+    }
+
     const studioActive = CuquiSpaces.switchSpace(win, "studio");
-    const discardedCount = await CuquiSpaces.sleepBackgroundTabsNow(win);
+    let discardedCount = 0;
+    // The media protection probe intentionally fails closed while frames
+    // navigate or are busy. Give the headless runner a bounded settling window
+    // rather than disabling protection or treating a missed discard as success.
+    const deadline = Date.now() + 15000;
+    while (!discardTab.hasAttribute("discarded") && Date.now() < deadline) {
+      await waitFrames(win, 350);
+      discardedCount += await CuquiSpaces.sleepBackgroundTabsNow(win);
+    }
+    report.tabDiscarded = discardTab.dataset.cuquiSleeping === "true" &&
+      discardTab.hasAttribute("discarded") && !discardTab.linkedPanel;
+    report.discardedCount = discardedCount;
     const personalActive = CuquiSpaces.switchSpace(win, "personal");
     report.spacesSwitched =
       studioActive === "studio" && personalActive === "personal";
-    report.discardedCount = discardedCount;
-    report.tabDiscarded = discardedCount >= 1 || !httpTab;
   } catch (err) {
     report.error = String(err);
   } finally {

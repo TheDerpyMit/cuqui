@@ -21,3 +21,45 @@ gecko/overlay/browser/branding/cuqui/content/*.png
 *.log
 .DS_Store
 Thumbs.db
+
+# Generated Python files / local environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# Release packages and local build tools (publish binaries as release assets)
+/*.zip
+/*.7z
+/*.tar.gz
+/*.tar.xz
+/*.tar.bz2
+/*.exe
+/*.msi
+/*.dmg
+/*.AppImage
+/artifacts/
+/out/
+/.cache/
+/.idea/
+/.vs/
+
+# Marketing & video production belong outside the browser repository
+/trailer/
+/Cuqui-Trailer*.mp4
+
+# Temporary browser profiles/crash reports (may contain private data)
+*.dmp
+cookies.sqlite*
+places.sqlite*
+permissions.sqlite*
+key4.db
+logins.json
+sessionstore.jsonlz4
+sessionstore-backups/
+minidumps/
+crashes/

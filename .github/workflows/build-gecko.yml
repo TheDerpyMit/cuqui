@@ -7,6 +7,13 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   rust-and-webui:
     runs-on: ubuntu-latest
@@ -14,6 +21,16 @@ jobs:
       release: ${{ steps.firefox.outputs.release }}
     steps:
       - uses: actions/checkout@v4
+      - name: Reject tracked generated files
+        shell: bash
+        run: |
+          set -euo pipefail
+          ignored="$(git ls-files --cached --ignored --exclude-standard)"
+          if [[ -n "$ignored" ]]; then
+            printf '%s\n' "$ignored"
+            echo "::error::Generated or ignored paths are tracked. Untrack them and review before committing."
+            exit 1
+          fi
       - uses: dtolnay/rust-toolchain@stable
       - uses: actions/setup-node@v4
         with:
@@ -25,6 +42,8 @@ jobs:
         run: python3 gecko/scripts/firefox_release.py
       - name: Run Rust workspace tests
         run: cargo test --workspace
+      - name: Test media protection and tab discarding
+        run: node --test gecko/scripts/test_media_protection.mjs
       - name: Build Cuqui WebUI
         run: |
           npm --prefix webui ci
