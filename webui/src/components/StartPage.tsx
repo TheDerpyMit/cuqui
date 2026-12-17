@@ -2,6 +2,7 @@ import {
   bucketOf,
   cols,
   commitPositions,
+  commitFree,
   fonts,
   fromLegacy,
   hex,
@@ -97,6 +98,7 @@ const sectionLabel = {
   color: 'var(--ink-muted)',
 } as const;
 
+const FreeCanvas = lazy(() => import('../home/FreeCanvas'));
 const EditGrid = lazy(() => import('../home/EditGrid'));
 const Editor = lazy(() => import('../home/Editor'));
 const Widget = lazy(() => import('../home/Widgets'));
@@ -246,7 +248,7 @@ export function StartPage({
     setEditing(!editing);
   }
   const boxes = shownPositions(layout.items, bucket);
-  const flow = layout.flow && !editing;
+  const flow = layout.flow && !layout.freePlacement && !editing;
   function dropTile(event: DragEvent, index: number) {
     event.preventDefault();
     event.stopPropagation();
@@ -506,12 +508,25 @@ export function StartPage({
           data-flow={flow}
           data-edit={editing}
           style={
-            !flow && !editing
+            !flow && !editing && !layout.freePlacement
               ? { gridTemplateColumns: 'repeat(' + cols(bucket) + ',minmax(0,1fr))' }
               : undefined
           }
         >
-          {editing ? (
+          {layout.freePlacement ? (
+            <Suspense fallback={null}>
+              <FreeCanvas
+                key={layout.id + bucket}
+                layout={layout}
+                bucket={bucket}
+                editing={editing}
+                selected={selected}
+                select={select}
+                render={render}
+                commit={(id, box) => change((l) => commitFree(l, bucket, id, box))}
+              />
+            </Suspense>
+          ) : editing ? (
             <Suspense fallback={<span>Opening editor…</span>}>
               <EditGrid
                 layout={layout}

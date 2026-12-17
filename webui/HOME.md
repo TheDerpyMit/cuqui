@@ -38,3 +38,9 @@ node --test webui/tests/home.mjs gecko/scripts/test_media_protection.mjs
 ```
 
 Run the existing Gecko smoke suite on a built browser. Its wallpaper check waits for the real editor and resize handles, uploads a file, opens a second tab and checks the wordmark and theme restoration. Also check actual Places folder navigation, history ordering, closed-tab restoration, a private window, simultaneous changes in two windows, restored profiles and GPU behavior with animated themes. The Node bridge tests use fixtures.
+
+## Free placement
+
+Turn on **Free placement** in Customize to move and resize widgets without snapping. Drag the top handle to move a widget or its lower-right corner to resize. Focus either handle and press an arrow key for a one-pixel adjustment, or Shift and an arrow key for ten pixels. Moving a widget brings it to the front. **Find a widget** selects an obscured widget for editing.
+
+The toggle is saved per layout. Grid and free placement keep separate geometry for the same widgets. Turning the switch off restores grid placement. Turning it on again restores the free positions. Horizontal coordinates scale with the available width. Narrow windows start with a stacked layout and remember their own edits.

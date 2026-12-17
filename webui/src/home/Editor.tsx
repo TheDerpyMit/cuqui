@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Copy, Trash2, X, Plus } from 'lucide-react';
 import {
   choices,
@@ -32,6 +32,44 @@ const titles: Record<string, string> = {
   family: 'Installed font',
 };
 const title = (k: string) => titles[k] || k[0].toUpperCase() + k.slice(1);
+function Slider({
+  name,
+  min = 0,
+  max,
+  step = 1,
+  value,
+  onChange,
+}: {
+  name: string;
+  min?: number;
+  max: number;
+  step?: number;
+  value: number;
+  onChange: (n: number) => void;
+}) {
+  const label = title(name);
+  const unit = ['alpha', 'opacity', 'dim'].includes(name) ? '%' : name === 'weight' ? '' : 'px';
+  return (
+    <label className="home-slider">
+      <span>{label}</span>
+      <output>
+        {value}
+        {unit}
+      </output>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        aria-label={label}
+        aria-valuetext={value + unit}
+        style={{ '--fill': ((value - min) / (max - min)) * 100 + '%' } as CSSProperties}
+        onChange={(e) => onChange(e.target.valueAsNumber)}
+      />
+    </label>
+  );
+}
 function StyleEditor({ item, patch }: { item: Item; patch: (v: Look) => void }) {
   const look = item.look;
   return (
@@ -77,18 +115,15 @@ function StyleEditor({ item, patch }: { item: Item; patch: (v: Look) => void }) 
       {(Object.keys(ranges) as (keyof typeof ranges)[]).map((k) => {
         const [min, max, def] = ranges[k];
         return (
-          <label key={k}>
-            {title(k)}
-            <input
-              type="range"
-              min={min}
-              max={max}
-              step={k === 'weight' ? 100 : 1}
-              value={look[k] ?? def}
-              onChange={(e) => patch({ ...look, [k]: +e.target.value })}
-            />
-            <output>{look[k] ?? '–'}</output>
-          </label>
+          <Slider
+            key={k}
+            name={k}
+            min={min}
+            max={max}
+            step={k === 'weight' ? 100 : 1}
+            value={look[k] ?? def}
+            onChange={(v) => patch({ ...look, [k]: v })}
+          />
         );
       })}
       <button onClick={() => patch({})}>Use theme defaults</button>
@@ -223,11 +258,36 @@ export default function Editor({
           <X size={17} />
         </button>
       </header>
+      <label className="home-mode">
+        <span>
+          Free placement<small>Move and resize without snapping. Widgets can overlap.</small>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          aria-label="Free placement"
+          checked={!!layout.freePlacement}
+          onChange={() => change((l) => ({ ...l, freePlacement: !l.freePlacement }))}
+        />
+      </label>
+      {layout.freePlacement && !item && layout.items.length > 0 && (
+        <details>
+          <summary>Find a widget</summary>
+          {layout.items.map((i, n) => (
+            <button key={i.id} onClick={() => select(i.id)}>
+              {n + 1}. {Widgets[i.type][0]}
+            </button>
+          ))}
+        </details>
+      )}
       {error && <small role="alert">{error}</small>}
       {item ? (
         <>
           <div className="home-row">
-            <button disabled={full} onClick={() => add({ ...item, id: uid(), positions: {} })}>
+            <button
+              disabled={full}
+              onClick={() => add({ ...item, id: uid(), positions: {}, free: undefined })}
+            >
               <Copy size={14} />
               Duplicate
             </button>
@@ -439,17 +499,13 @@ export default function Editor({
                 </label>
               ))}
             {(['blur', 'dim'] as const).map((k) => (
-              <label key={k}>
-                {title(k)}
-                <input
-                  type="range"
-                  min="0"
-                  max={k === 'blur' ? 40 : 90}
-                  value={bg[k]}
-                  onChange={(e) => background({ [k]: +e.target.value })}
-                />
-                <output>{bg[k]}</output>
-              </label>
+              <Slider
+                key={k}
+                name={k}
+                max={k === 'blur' ? 40 : 90}
+                value={bg[k]}
+                onChange={(v) => background({ [k]: v })}
+              />
             ))}
           </details>
           <strong>Add widget</strong>

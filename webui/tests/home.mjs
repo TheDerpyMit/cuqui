@@ -14,6 +14,9 @@ import {
   kinds,
   shownPositions,
   commitPositions,
+  freePositions,
+  moveFree,
+  commitFree,
 } from '../src/home/model.ts';
 
 test('fresh and legacy profile migration', () => {
@@ -165,4 +168,36 @@ test('filter privileged URLs, reject unknown actions and recheck session identit
   assert.equal(restored(), undefined);
   api.restoreHomeTab(0);
   assert.equal(restored(), 0);
+});
+
+test('free edits keep subcell precision, overlap, stacking and separate grid positions', () => {
+  const layout = { ...factory(), freePlacement: true };
+  const original = shownPositions(layout.items, 'md');
+  const free = freePositions(layout.items, 'md');
+  const moved = moveFree(free.logo, 1234, 17, 125, false);
+  const resized = moveFree(moved, 1234, 13, 7, true);
+  assert.ok(Math.abs((resized.x - free.logo.x) * 1234 - 17) < 1e-8);
+  assert.ok(Math.abs((resized.w - free.logo.w) * 1234 - 13) < 1e-8);
+  assert.equal(resized.y, 125);
+  assert.equal(resized.h, free.logo.h + 7);
+  const saved = cleanLayout(JSON.parse(JSON.stringify(commitFree(layout, 'md', 'logo', resized))), true);
+  assert.equal(saved.freePlacement, true);
+  const next = freePositions(saved.items, 'md');
+  assert.equal(next.logo.y, 125);
+  assert.ok(next.logo.layer > next.search.layer);
+  assert.equal(next.search.y, free.search.y);
+  assert.deepEqual(shownPositions(saved.items, 'md'), original);
+  assert.deepEqual(freePositions(saved.items, 'sm'), freePositions(layout.items, 'sm'));
+  assert.equal(cleanLayout({ ...saved, freePlacement: false }).items[0].free.md.y, 125);
+});
+test('free geometry is bounded and malformed imports cannot turn on the switch', () => {
+  const l = factory();
+  l.freePlacement = 'true';
+  l.items[0].free = { md: { x: 5, y: -9, w: 4, h: -1, layer: 999 } };
+  const safe = cleanLayout(l, true);
+  assert.equal(safe.freePlacement, false);
+  const box = freePositions(safe.items, 'md').logo;
+  assert.deepEqual(box, { x: 0, y: 0, w: 1, h: 62, layer: 47 });
+  assert.equal(moveFree(box, 800, 100, 0, false).x, 0);
+  assert.equal(moveFree(box, 800, -2000, 0, true).w, 84 / 800);
 });

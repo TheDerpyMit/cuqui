@@ -80,6 +80,7 @@ export type Item = {
   type: Kind;
   data: Data;
   look: Look;
+  free?: Partial<Record<Bucket, FreeBox>>;
   positions: Partial<Record<Bucket, Box>>;
 };
 export type Background = {
@@ -97,6 +98,7 @@ export type Layout = {
   items: Item[];
   bg: Background;
   flow: boolean;
+  freePlacement?: boolean;
 };
 export type Profile = {
   version: 1;
@@ -149,6 +151,51 @@ export function commitPositions(layout: Layout, bucket: Bucket, boxes: Record<st
     items: layout.items.map((i) =>
       !boxes[i.id] ? i : { ...i, positions: { ...i.positions, [bucket]: geom(boxes[i.id]) } },
     ),
+  };
+}
+// Horizontal values are fractions of the canvas. Vertical values are CSS pixels
+// so moving the bottom widget cannot rescale everything above it.
+export type FreeBox = Box & { layer: number };
+export function freePositions(items: Item[], bucket: Bucket) {
+  const grid = shownPositions(items, bucket);
+  const result: Record<string, FreeBox> = Object.create(null);
+  for (const [index, item] of items.entries()) {
+    const p = grid[item.id];
+    const saved =
+      item.free?.[bucket] ?? (bucket === 'sm' ? undefined : item.free?.[bucket === 'md' ? 'lg' : 'md']);
+    result[item.id] = saved ?? {
+      x: p.x / cols(bucket),
+      y: p.y * 36,
+      w: p.w / cols(bucket),
+      h: p.h * 36,
+      layer: index,
+    };
+  }
+  return result;
+}
+const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max));
+export function moveFree(start: FreeBox, width: number, dx: number, dy: number, resize: boolean): FreeBox {
+  const minWidth = Math.min(1, 84 / width);
+  if (resize)
+    return {
+      ...start,
+      w: clamp(start.w + dx / width, Math.min(minWidth, 1 - start.x), 1 - start.x),
+      h: clamp(start.h + dy, 62, 2400),
+    };
+  return { ...start, x: clamp(start.x + dx / width, 0, 1 - start.w), y: clamp(start.y + dy, 0, 54000) };
+}
+export function commitFree(layout: Layout, bucket: Bucket, id: string, box: FreeBox): Layout {
+  const positions = freePositions(layout.items, bucket);
+  const order = Object.keys(positions)
+    .filter((k) => k !== id)
+    .sort((a, b) => positions[a].layer - positions[b].layer);
+  order.push(id);
+  return {
+    ...layout,
+    items: layout.items.map((i) => ({
+      ...i,
+      free: { ...i.free, [bucket]: { ...(i.id === id ? box : positions[i.id]), layer: order.indexOf(i.id) } },
+    })),
   };
 }
 const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -221,6 +268,7 @@ export function cleanLayout(raw: unknown, imported = false): Layout {
   if (!obj(raw) || !validId(raw.id) || !Array.isArray(raw.items) || raw.items.length > 48)
     throw Error('Invalid layout');
   const layout = factory(imported ? uid() : raw.id, str(raw.name, 40) || 'Untitled');
+  layout.freePlacement = raw.freePlacement === true;
   layout.legacy = !imported && raw.legacy === true;
   const seen = new Set<string>();
   layout.items = raw.items.map((v) => {
@@ -230,6 +278,21 @@ export function cleanLayout(raw: unknown, imported = false): Layout {
     const i = create(v.type as Kind, v.id);
     i.look = fillDefaults(v.look);
     i.data = cleanData(v.data, imported);
+    if (obj(v.free))
+      for (const b of ['sm', 'md', 'lg'] as const) {
+        const p = v.free[b];
+        if (!obj(p)) continue;
+        const fraction = (n: unknown, fallback: number) =>
+          typeof n === 'number' && Number.isFinite(n) ? n : fallback;
+        const w = clamp(fraction(p.w, 0.3), 0.015, 1);
+        (i.free ??= {})[b] = {
+          w,
+          x: clamp(fraction(p.x, 0), 0, 1 - w),
+          y: clamp(fraction(p.y, 0), 0, 54000),
+          h: clamp(fraction(p.h, 144), 62, 2400),
+          layer: num(p.layer, 0, 47, 0),
+        };
+      }
     if (obj(v.positions))
       for (const b of ['sm', 'md', 'lg'] as const) {
         const p = v.positions[b];
