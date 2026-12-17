@@ -1,9 +1,32 @@
-import { readWallpaper, writeWallpaper } from '../data/startWallpaper';
-import { getThemeMeta, searchBarCharacters, type ThemeId } from '../data/themes';
-import { useEffect, useState, type DragEvent, type FormEvent } from 'react';
-import { ImagePlus, Pipette, ArrowRight, Settings, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import {
-  readStoredJson, writeStoredJson, CuquiSpace,
+  bucketOf,
+  cols,
+  commitPositions,
+  fonts,
+  fromLegacy,
+  hex,
+  shownPositions,
+  type Item,
+  type Look,
+} from '../home/model';
+import { usePhoto, useProfile } from '../home/profile';
+import type { Change } from '../home/Editor';
+import '../home/home.css';
+import { searchBarCharacters, type ThemeId } from '../data/themes';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type DragEvent,
+  type FormEvent,
+} from 'react';
+import { ArrowRight, Settings, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import {
+  readStoredJson,
+  CuquiSpace,
   MAX_SHORTCUTS,
   normalizeShortcutUrl,
   QuickShortcut,
@@ -12,7 +35,9 @@ import {
 const defaults = {
   wordmarkColors: {} as Partial<Record<ThemeId, string>>,
   hiddenSearchCharacters: {} as Partial<Record<ThemeId, boolean>>,
-  logo: true, compact: false, tiles: true,
+  logo: true,
+  compact: false,
+  tiles: true,
 };
 function loadOptions() {
   try {
@@ -26,6 +51,7 @@ function loadOptions() {
 
 interface StartPageProps {
   themeId: ThemeId;
+  onCover?: (value: boolean) => void;
   startOptions?: string;
   activeSpace: string;
   spaces: CuquiSpace[];
@@ -71,101 +97,161 @@ const sectionLabel = {
   color: 'var(--ink-muted)',
 } as const;
 
+const EditGrid = lazy(() => import('../home/EditGrid'));
+const Editor = lazy(() => import('../home/Editor'));
+const Widget = lazy(() => import('../home/Widgets'));
+
+function SearchBox({
+  onOpenCommandPalette,
+  onNavigate,
+  themeId,
+  showSearchCharacter,
+}: Pick<StartPageProps, 'onOpenCommandPalette' | 'onNavigate' | 'themeId'> & {
+  showSearchCharacter: boolean;
+}) {
+  const searchCharacter = searchBarCharacters[themeId];
+  const [query, setQuery] = useState('');
+  const bang = window.cuquiGecko?.bangHint?.(query);
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = query.trim();
+    if (!trimmed) {
+      onOpenCommandPalette?.();
+      return;
+    }
+    onNavigate(trimmed);
+  };
+
+  return (
+    <form className="start-search" onSubmit={handleSubmit}>
+      {searchCharacter && showSearchCharacter && (
+        <img className="start-search-character" src={searchCharacter} alt="" draggable={false} />
+      )}
+      <Search size={20} />
+      <input
+        type="text"
+        value={query}
+        onKeyDown={(e) => {
+          if (
+            bang &&
+            e.key === 'Tab' &&
+            !e.shiftKey &&
+            !e.nativeEvent.isComposing &&
+            (!bang.target || !query.includes(' '))
+          ) {
+            e.preventDefault();
+            setQuery(bang.completion);
+          }
+        }}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search the web or enter an address"
+        aria-label="Search the web or enter an address"
+      />
+      {bang && (
+        <span className="bang-hint" role="status" title={bang.host}>
+          {bang.target ? bang.name : `Tab → !${bang.tag} · ${bang.name}`}
+        </span>
+      )}
+      <button type="submit" aria-label="Go" disabled={!query.trim() && !onOpenCommandPalette}>
+        <ArrowRight size={19} />
+      </button>
+    </form>
+  );
+}
+
+function appearance(l: Look, flat: boolean): CSSProperties {
+  const glass = l.surface === 'glass';
+  const clear = l.surface === 'transparent';
+  const fill = l.background || 'var(--bg-canvas-mid)';
+  const alpha = l.alpha ?? (glass ? 45 : 85);
+  const surface = clear
+    ? 'transparent'
+    : flat && !l.background && l.alpha === undefined && (!l.surface || l.surface === 'inherit')
+      ? undefined
+      : 'color-mix(in srgb, ' + fill + ' ' + alpha + '%, transparent)';
+  return {
+    fontFamily: l.family ? '"' + l.family + '", system-ui' : fonts[l.font as keyof typeof fonts],
+    fontSize: l.size,
+    fontWeight: l.weight,
+    textAlign: l.align as CSSProperties['textAlign'],
+    alignItems: l.align === 'left' ? 'flex-start' : l.align === 'right' ? 'flex-end' : undefined,
+    color: l.color,
+    background: surface,
+    opacity: (l.opacity ?? 100) / 100,
+    backdropFilter: l.blur || glass ? 'blur(' + (l.blur ?? 16) + 'px)' : undefined,
+    border: l.border ? l.border + 'px solid ' + (l.stroke || 'var(--border-glass)') : undefined,
+    borderRadius: l.radius,
+    padding: l.padding,
+    gap: l.gap,
+    boxShadow:
+      l.shadow === 'soft'
+        ? '0 6px 20px #0002'
+        : l.shadow === 'deep'
+          ? '0 12px 36px #0005'
+          : l.shadow === 'none'
+            ? 'none'
+            : undefined,
+  };
+}
+
 export function StartPage({
   themeId,
-  startOptions,
   shortcuts,
   onChangeShortcuts,
   onOpenCommandPalette,
   onNavigate,
-
+  activeSpace,
+  onCover,
 }: StartPageProps) {
-  const [query, setQuery] = useState('');
-  const bang = window.cuquiGecko?.bangHint?.(query);
+  const isolated = window.cuquiGecko?.homePrivate?.() ?? false;
+  const [legacy] = useState(() => (isolated ? defaults : loadOptions()));
+  const [initial] = useState(() => fromLegacy(legacy));
+  const { profile, update, ready, issue, mediaRevision } = useProfile(initial, isolated);
+  const active = profile.spaces[activeSpace] || profile.active;
+  const layout = profile.layouts.find((l) => l.id === active) || profile.layouts[0];
   const [editing, setEditing] = useState(false);
-
-  const [options, setOptions] = useState(loadOptions);
-  const searchCharacter = searchBarCharacters[themeId];
-  const savedWordmarkColor = options.wordmarkColors?.[themeId];
-  const wordmarkColor = savedWordmarkColor && /^#[0-9a-f]{6}$/i.test(savedWordmarkColor)
-    ? savedWordmarkColor : undefined;
-  const defaultWordmarkColor = themeId === 'astolfo-blossom' ? '#A32C60'
-    : themeId === 'astolfo-white' ? '#40251F' : getThemeMeta(themeId).previewInk;
-  const currentColor = (wordmarkColor ?? defaultWordmarkColor).toLowerCase();
-  const setTextColor = (color: string) => change({
-    wordmarkColors: { ...options.wordmarkColors, [themeId]: color },
-  });
-  const showSearchCharacter = !options.hiddenSearchCharacters?.[themeId];
-  useEffect(() => {
-    if (startOptions !== undefined) setOptions(loadOptions());
-  }, [startOptions]);
+  const [panel, show] = useState(false);
+  const [selected, setSelected] = useState('');
   const [notice, setNotice] = useState('');
-  const [wallpaper, setWallpaper] = useState<{ theme: ThemeId; url: string }>();
-  const [wallpaperRevision, refreshWallpaper] = useState(0);
-  const [savingWallpaper, setSavingWallpaper] = useState(false);
-  const wallpaperUrl = wallpaper?.theme === themeId ? wallpaper.url : undefined;
-
-  useEffect(() => {
-    let active = true;
-    let url: string | undefined;
-    void readWallpaper(themeId).then(image => {
-      if (!active) return;
-      url = image && URL.createObjectURL(image);
-      setWallpaper(url ? { theme: themeId, url } : undefined);
-    }).catch(() => {
-      if (active) setWallpaper(undefined);
-    });
-    return () => {
-      active = false;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [themeId, wallpaperRevision]);
-
-  useEffect(() => {
-    const channel = new BroadcastChannel('cuqui.start-wallpapers');
-    channel.onmessage = () => refreshWallpaper(revision => revision + 1);
-    return () => channel.close();
-  }, []);
-
-  async function changeWallpaper(file?: File) {
-    setSavingWallpaper(true);
-    setNotice('');
-    try {
-      if (file) {
-        const url = URL.createObjectURL(file);
-        try {
-          const image = new Image();
-          image.src = url;
-          await image.decode();
-        } finally {
-          URL.revokeObjectURL(url);
-        }
-      }
-      await writeWallpaper(themeId, file);
-      refreshWallpaper(revision => revision + 1);
-      const channel = new BroadcastChannel('cuqui.start-wallpapers');
-      channel.postMessage(themeId);
-      channel.close();
-    } catch {
-      setNotice(file ? 'Could not use this image as a wallpaper.' : 'Could not reset the wallpaper.');
-    } finally {
-      setSavingWallpaper(false);
-    }
-  }
-
   const [dragging, setDragging] = useState('');
-  function change(patch: Partial<typeof defaults>) {
-    const next = { ...(window.cuquiGecko ? loadOptions() : options), ...patch };
-    setOptions(next);
-    if (window.cuquiGecko) window.cuquiGecko.setStartOptions(JSON.stringify(next));
-    else writeStoredJson('cuqui.startOptions', next);
+  const canvas = useRef<HTMLDivElement>(null);
+  const [bucket, setBucket] = useState<ReturnType<typeof bucketOf>>(() => bucketOf(window.innerWidth - 40));
+  useEffect(() => {
+    const ro = new ResizeObserver(([entry]) => setBucket(bucketOf(entry.contentRect.width)));
+    ro.observe(canvas.current!);
+    return () => ro.disconnect();
+  }, []);
+  const bg = layout.bg;
+  const wallpaper = usePhoto(bg.media, !isolated && bg.mode === 'theme' ? themeId : undefined, mediaRevision);
+  const image =
+    bg.mode === 'gradient'
+      ? 'linear-gradient(135deg,' + bg.a + ',' + bg.b + ')'
+      : wallpaper
+        ? 'url("' + wallpaper + '")'
+        : undefined;
+  useEffect(() => {
+    onCover?.(!!image);
+    return () => onCover?.(false);
+  }, [!!image, onCover]);
+  const change: Change = (fn, files) =>
+    update((p) => ({ ...p, layouts: p.layouts.map((l) => (l.id === layout.id ? fn(l) : l)) }), files);
+  const select = (id: string) => {
+    setSelected(id);
+    show(true);
+    setEditing(true);
+  };
+  function toggle() {
+    setSelected('');
+    show(!editing);
+    setEditing(!editing);
   }
-
+  const boxes = shownPositions(layout.items, bucket);
+  const flow = layout.flow && !editing;
   function dropTile(event: DragEvent, index: number) {
     event.preventDefault();
     event.stopPropagation();
     if (dragging) {
-      const from = shortcuts.findIndex(item => item.id === dragging);
+      const from = shortcuts.findIndex((item) => item.id === dragging);
       if (from < 0) return;
       const next = [...shortcuts];
       const [tile] = next.splice(from, 1);
@@ -180,27 +266,22 @@ export function StartPage({
     }
     const raw = event.dataTransfer.getData('text/uri-list') || event.dataTransfer.getData('text/plain');
     try {
-      const link = new URL(raw.split('\n').find(line => !line.startsWith('#'))?.trim() || '');
+      const link = new URL(
+        raw
+          .split('\n')
+          .find((line) => !line.startsWith('#'))
+          ?.trim() || '',
+      );
       if (!['http:', 'https:'].includes(link.protocol)) throw new Error();
       const next = [...shortcuts];
       next.splice(index, 0, { id: crypto.randomUUID(), label: link.hostname, url: link.href });
       onChangeShortcuts(next);
-      change({ tiles: true });
+
       setNotice('');
     } catch {
       setNotice('Drop a website link here.');
     }
   }
-
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    const trimmed = query.trim();
-    if (!trimmed) {
-      onOpenCommandPalette?.();
-      return;
-    }
-    onNavigate(trimmed);
-  };
 
   const updateShortcut = (id: string, patch: Partial<QuickShortcut>) => {
     onChangeShortcuts(
@@ -217,7 +298,7 @@ export function StartPage({
       n += 1;
       id = `shortcut-${n}`;
     }
-    if (!options.tiles) change({ tiles: true });
+
     onChangeShortcuts([...shortcuts, { id, label: 'New shortcut', url: 'https://' }]);
   };
 
@@ -225,201 +306,291 @@ export function StartPage({
     onChangeShortcuts(shortcuts.filter((shortcut) => shortcut.id !== id));
   };
 
-  return (
-    <div className="start-page" data-custom-wallpaper={wallpaperUrl ? 'true' : undefined}
-      style={wallpaperUrl ? { backgroundImage: 'url("' + wallpaperUrl + '")' } : undefined}
-      onDragOver={event => {
-      if (dragging || event.dataTransfer.types.includes('text/uri-list') ||
-          event.dataTransfer.types.includes('text/plain')) event.preventDefault();
-    }} onDrop={event => dropTile(event, shortcuts.length)}>
-      <div className="start-content">
-        {options.logo && <h1 style={{ color: wordmarkColor }}><img src={themeId === 'astolfo-blossom' ? './cuqui-astolfo.png' : './cuqui-icon.png'} alt="" />Cuqui</h1>}
-        <form className="start-search" onSubmit={handleSubmit}>
-          {searchCharacter && showSearchCharacter &&
-            <img className="start-search-character" src={searchCharacter} alt="" draggable={false} />}
-          <Search size={20} />
+  const shortcutEditor = (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span style={sectionLabel}>Shortcuts</span>
+        <button
+          type="button"
+          onClick={addShortcut}
+          disabled={shortcuts.length >= MAX_SHORTCUTS}
+          style={{
+            ...smallIconButton,
+            width: 'auto',
+            padding: '0 8px',
+            gap: '4px',
+            fontFamily: 'var(--font-sans)',
+            fontSize: '10px',
+            opacity: shortcuts.length >= MAX_SHORTCUTS ? 0.45 : 1,
+          }}
+          className="cuqui-inset"
+        >
+          <Plus size={11} /> Add
+        </button>
+      </div>
+      {shortcuts.length === 0 && (
+        <span style={{ fontSize: '11px', color: 'var(--ink-muted)' }}>
+          No shortcuts yet. Add one to show it on this page.
+        </span>
+      )}
+      <small>Drag tiles to reorder, or drop a website link on this page to add it.</small>
+      {shortcuts.map((shortcut) => (
+        <div className="shortcut-edit" key={shortcut.id} style={rowStyle}>
+          <input
+            className="cuqui-inset"
+            placeholder="+"
+            maxLength={12}
+            aria-label={`Icon or emoji for ${shortcut.label}`}
+            style={{ width: 38, padding: 6, textAlign: 'center' }}
+            value={shortcut.icon || ''}
+            onChange={(e) => updateShortcut(shortcut.id, { icon: e.target.value })}
+          />
           <input
             type="text"
-            value={query}
-            onKeyDown={e => {
-              if (bang && e.key === 'Tab' && !e.shiftKey && !e.nativeEvent.isComposing &&
-                  (!bang.target || !query.includes(' '))) {
-                e.preventDefault();
-                setQuery(bang.completion);
-              }
-            }}
-            onChange={e => setQuery(e.target.value)}
-            placeholder="Search the web or enter an address"
-            aria-label="Search the web or enter an address"
+            defaultValue={shortcut.label}
+            maxLength={28}
+            aria-label={`Shortcut name for ${shortcut.label}`}
+            onChange={(e) => updateShortcut(shortcut.id, { label: e.target.value })}
+            className="cuqui-inset"
+            style={{ ...inputStyle, flex: '0 1 160px' }}
           />
-          {bang && <span className="bang-hint" role="status" title={bang.host}>
-            {bang.target ? bang.name : `Tab → !${bang.tag} · ${bang.name}`}
-          </span>}
-          <button type="submit" aria-label="Go" disabled={!query.trim() && !onOpenCommandPalette}>
-            <ArrowRight size={19} />
+          <input
+            type="text"
+            defaultValue={shortcut.url}
+            aria-label={`Shortcut address for ${shortcut.label}`}
+            onChange={(e) => {
+              if (e.target.value.trim())
+                updateShortcut(shortcut.id, { url: normalizeShortcutUrl(e.target.value) });
+            }}
+            className="cuqui-inset"
+            style={{ ...inputStyle, fontFamily: 'var(--font-sans)', fontSize: '11px' }}
+          />
+          <button
+            type="button"
+            title={`Remove ${shortcut.label}`}
+            onClick={() => removeShortcut(shortcut.id)}
+            style={smallIconButton}
+          >
+            <Trash2 size={12} />
           </button>
-        </form>
-        {options.tiles && shortcuts.length > 0 && (
-          <div className="start-links" data-compact={options.compact}>
-            {shortcuts.map((item, index) => (
-              <button key={item.id} title={item.url} draggable
-                onDragStart={event => {
-                  setDragging(item.id);
-                  event.dataTransfer.setData('text/uri-list', item.url);
-                  event.dataTransfer.effectAllowed = 'copyMove';
-                }}
-                onDragEnd={() => setDragging('')}
-                onDrop={event => dropTile(event, index)}
-                onClick={() => onNavigate(item.url)}>
-                <span aria-hidden="true">{item.icon || item.label.slice(0, 1).toUpperCase()}</span>
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      {notice && <div role="status">{notice}</div>}
-      {editing && (
-        <div
-          className="cuqui-card customize-card"
+        </div>
+      ))}
+    </div>
+  );
+  function render(item: Item) {
+    const type = item.type;
+    const flat = ['logo', 'search', 'links', 'clock', 'analog', 'pic', 'text'].includes(type);
+    const color = legacy.wordmarkColors?.[themeId];
+    const original = layout.legacy;
+    const content =
+      type === 'logo' ? (
+        <h1
           style={{
-            width: '100%',
-            maxWidth: '540px',
-            padding: '16px',
-            borderRadius: 'var(--radius-card)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '16px',
+            color: item.look.color || (original && hex(color) ? color : undefined),
+            fontSize: item.look.size,
+            fontWeight: item.look.weight,
+            fontFamily: appearance(item.look, true).fontFamily,
           }}
         >
-          <div className="home-options">
-            <strong>Appearance</strong>
-            <div className="custom-row">
-              <span>Cuqui text color</span>
-              <div className="color-choices" role="group" aria-label="Cuqui text color">
-                {['#fafafa', '#292633', '#ffac62', '#ff91bb', '#b39aff', '#74beff', '#63d5b1'].map(color =>
-                  <button type="button" key={color} style={{ backgroundColor: color }}
-                    aria-label={color} title={color} aria-pressed={currentColor === color}
-                    onClick={() => setTextColor(color)} />)}
-                <label className="picker-button">
-                  <Pipette size={14} />{currentColor.toUpperCase()}
-                  <input type="color" aria-label="Custom Cuqui text color" value={currentColor}
-                    onChange={event => setTextColor(event.target.value)} />
-                </label>
-                {wordmarkColor && <button type="button" aria-label="Reset text color" title="Reset text color"
-                  onClick={() => {
-                    const wordmarkColors = { ...options.wordmarkColors };
-                    delete wordmarkColors[themeId];
-                    change({ wordmarkColors });
-                  }}>Reset</button>}
-              </div>
-            </div>
-            <div className="custom-row">
-              <span>Background</span>
-              <div className="background-actions">
-                {wallpaperUrl && <button type="button" disabled={savingWallpaper}
-                  onClick={() => void changeWallpaper()}>Restore theme</button>}
-                <label className="picker-button">
-                  <ImagePlus size={15} />
-                  {savingWallpaper ? 'Saving…' : wallpaperUrl ? 'Change image' : 'Choose image'}
-                  <input type="file" accept="image/*" aria-label="Choose wallpaper image" disabled={savingWallpaper}
-                    onChange={event => {
-                      const file = event.currentTarget.files?.[0];
-                      event.currentTarget.value = '';
-                      if (file) void changeWallpaper(file);
-                    }} />
-                </label>
-              </div>
-            </div>
-            <strong>Layout</strong>
-            <div className="layout-options">
-              {searchCharacter && <label>
-                <input type="checkbox" checked={showSearchCharacter} onChange={event => change({
-                  hiddenSearchCharacters: { ...options.hiddenSearchCharacters, [themeId]: !event.target.checked },
-                })} />
-                Show search bar character
-              </label>}
-              <label><input type="checkbox" checked={options.logo}
-                onChange={e => change({ logo: e.target.checked })} />Logo</label>
-              <label><input type="checkbox" checked={options.tiles}
-                onChange={e => change({ tiles: e.target.checked })} />Tiles</label>
-              <label><input type="checkbox" disabled={!options.tiles} checked={options.compact}
-                onChange={e => change({ compact: e.target.checked })} />Compact tiles</label>
-            </div>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={sectionLabel}>Shortcuts</span>
-              <button
-                type="button"
-                onClick={addShortcut}
-                disabled={shortcuts.length >= MAX_SHORTCUTS}
-                style={{
-                  ...smallIconButton,
-                  width: 'auto',
-                  padding: '0 8px',
-                  gap: '4px',
-                  fontFamily: 'var(--font-sans)',
-                  fontSize: '10px',
-                  opacity: shortcuts.length >= MAX_SHORTCUTS ? 0.45 : 1,
-                }}
-                className="cuqui-inset"
-              >
-                <Plus size={11} /> Add
-              </button>
-            </div>
-            {shortcuts.length === 0 && (
-              <span style={{ fontSize: '11px', color: 'var(--ink-muted)' }}>
-                No shortcuts yet. Add one to show it on this page.
-              </span>
-            )}
-            <small>Drag tiles to reorder, or drop a website link on this page to add it.</small>
-            {shortcuts.map((shortcut) => (
-              <div className="shortcut-edit" key={shortcut.id} style={rowStyle}>
-                <input className="cuqui-inset" placeholder="+" maxLength={12}
-                  aria-label={`Icon or emoji for ${shortcut.label}`}
-                  style={{ width: 38, padding: 6, textAlign: 'center' }}
-                  value={shortcut.icon || ''}
-                  onChange={e => updateShortcut(shortcut.id, { icon: e.target.value })} />
-                <input
-                  type="text"
-                  defaultValue={shortcut.label}
-                  maxLength={28}
-                  aria-label={`Shortcut name for ${shortcut.label}`}
-                  onChange={e => updateShortcut(shortcut.id, { label: e.target.value })}
-                  className="cuqui-inset"
-                  style={{ ...inputStyle, flex: '0 1 160px' }}
-                />
-                <input
-                  type="text"
-                  defaultValue={shortcut.url}
-                  aria-label={`Shortcut address for ${shortcut.label}`}
-                  onChange={e => {
-                    if (e.target.value.trim()) updateShortcut(shortcut.id, { url: normalizeShortcutUrl(e.target.value) });
-                  }}
-                  className="cuqui-inset"
-                  style={{ ...inputStyle, fontFamily: 'var(--font-sans)', fontSize: '11px' }}
-                />
-                <button
-                  type="button"
-                  title={`Remove ${shortcut.label}`}
-                  onClick={() => removeShortcut(shortcut.id)}
-                  style={smallIconButton}
+          <img src={themeId === 'astolfo-blossom' ? './cuqui-astolfo.png' : './cuqui-icon.png'} alt="" />
+          Cuqui
+        </h1>
+      ) : type === 'search' ? (
+        <SearchBox
+          themeId={themeId}
+          onNavigate={onNavigate}
+          onOpenCommandPalette={onOpenCommandPalette}
+          showSearchCharacter={
+            !(item.data.hideCharacter ?? (original && legacy.hiddenSearchCharacters?.[themeId]))
+          }
+        />
+      ) : type === 'links' ? (
+        <div
+          className="start-links"
+          data-compact={!!item.data.compact}
+          style={{
+            justifyContent:
+              item.look.align === 'left'
+                ? 'flex-start'
+                : item.look.align === 'right'
+                  ? 'flex-end'
+                  : undefined,
+          }}
+        >
+          {shortcuts.map((item, index) => (
+            <button
+              key={item.id}
+              title={item.url}
+              draggable={editing}
+              onDragStart={(event) => {
+                setDragging(item.id);
+                event.dataTransfer.setData('text/uri-list', item.url);
+                event.dataTransfer.effectAllowed = 'copyMove';
+              }}
+              onDragEnd={() => setDragging('')}
+              onDrop={(event) => {
+                if (editing) dropTile(event, index);
+              }}
+              onClick={() => {
+                if (!editing) onNavigate(item.url);
+              }}
+            >
+              <span aria-hidden="true">{item.icon || item.label.slice(0, 1).toUpperCase()}</span>
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <Suspense fallback={null}>
+          <Widget
+            item={item}
+            navigate={onNavigate}
+            revision={mediaRevision}
+            patch={(data) =>
+              change((l) => ({
+                ...l,
+                items: l.items.map((i) => (i.id === item.id ? { ...i, data: { ...i.data, ...data } } : i)),
+              }))
+            }
+          />
+        </Suspense>
+      );
+    return (
+      <section
+        className="home-item"
+        data-type={type}
+        data-flat={flat}
+        data-surface={item.look.surface}
+        data-custom={Object.keys(item.look).length > 0}
+        style={appearance(item.look, flat)}
+        onContextMenu={(e) => {
+          if (!ready || (e.target as Element).closest('input,textarea')) return;
+          e.preventDefault();
+          select(item.id);
+        }}
+      >
+        {content}
+      </section>
+    );
+  }
+  return (
+    <div
+      className="start-page"
+      data-custom-wallpaper={image ? 'true' : undefined}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && editing) {
+          if (panel) show(false);
+          else toggle();
+        }
+      }}
+      onDragOver={(event) => {
+        if (editing && (dragging || event.dataTransfer.types.includes('text/uri-list')))
+          event.preventDefault();
+      }}
+      onDrop={(event) => {
+        if (editing) dropTile(event, shortcuts.length);
+      }}
+    >
+      <div
+        className="home-back"
+        style={{
+          backgroundImage: image,
+          backdropFilter: bg.blur ? 'blur(' + bg.blur + 'px)' : undefined,
+          filter: image && bg.blur ? 'blur(' + bg.blur + 'px)' : undefined,
+        }}
+      />
+      <div className="home-back" style={{ background: 'rgba(0,0,0,' + bg.dim / 100 + ')' }} />
+      <div className="home-canvas" ref={canvas}>
+        <div
+          className="start-content"
+          data-flow={flow}
+          data-edit={editing}
+          style={
+            !flow && !editing
+              ? { gridTemplateColumns: 'repeat(' + cols(bucket) + ',minmax(0,1fr))' }
+              : undefined
+          }
+        >
+          {editing ? (
+            <Suspense fallback={<span>Opening editor…</span>}>
+              <EditGrid
+                layout={layout}
+                bucket={bucket}
+                render={render}
+                select={select}
+                selected={selected}
+                commit={(next) => change((l) => commitPositions(l, bucket, next))}
+              />
+            </Suspense>
+          ) : (
+            layout.items.map((i) => {
+              if (flow && i.type === 'links' && !shortcuts.length) return null;
+              const p = boxes[i.id];
+              return (
+                <div
+                  className="home-slot"
+                  key={layout.id + i.id}
+                  style={
+                    flow
+                      ? undefined
+                      : {
+                          gridColumn: p.x + 1 + ' / span ' + p.w,
+                          gridRow: p.y + 1 + ' / span ' + p.h,
+                        }
+                  }
                 >
-                  <Trash2 size={12} />
-                </button>
-              </div>
-            ))}
-          </div>
+                  {render(i)}
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+      {editing && panel && (
+        <Suspense fallback={null}>
+          <Editor
+            key={layout.id + selected}
+            profile={profile}
+            layout={layout}
+            space={activeSpace}
+            hideCharacter={!!layout.legacy && !!legacy.hiddenSearchCharacters?.[themeId]}
+            selected={selected}
+            select={select}
+            update={update}
+            change={change}
+            shortcuts={shortcutEditor}
+            close={() => show(false)}
+          />
+        </Suspense>
+      )}
+      {(issue || notice) && (
+        <div className="home-notice" role="alert">
+          {issue || notice}
+          {issue && !ready && (
+            <button
+              onClick={() => {
+                if (window.confirm('Replace unreadable layouts with the Cuqui preset?'))
+                  update(() => fromLegacy({}), new Map(), true);
+              }}
+            >
+              Reset profile layouts
+            </button>
+          )}
         </div>
       )}
-
-      </div>
       <div className="start-tools">
-        <button onClick={() => setEditing(!editing)} aria-expanded={editing}>
-          {editing ? <X size={16} /> : <SlidersHorizontal size={16} />}
-          {editing ? 'Done' : 'Customize'}
-        </button>
-        <button onClick={() => onNavigate('cuqui://theme')} aria-label="Cuqui settings" title="Cuqui settings">
+        {editing && !panel && <button onClick={() => select('')}>Widgets</button>}
+        {!isolated && (
+          <button disabled={!ready} onClick={() => toggle()} aria-expanded={editing}>
+            {editing ? <X size={16} /> : <SlidersHorizontal size={16} />}
+            {editing ? 'Done' : 'Customize'}
+          </button>
+        )}
+        <button
+          onClick={() => onNavigate('cuqui://theme')}
+          aria-label="Cuqui settings"
+          title="Cuqui settings"
+        >
           <Settings size={18} />
         </button>
       </div>

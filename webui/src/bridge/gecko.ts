@@ -95,6 +95,9 @@ export interface CuquiGeckoBridge {
   sleepBackgroundTabsNow: () => Promise<number>;
   switchSpace: (space: SpaceKey) => void;
   setSpaces: (spaces: CuquiSpace[]) => void;
+  homePrivate: () => boolean;
+  homeLinks: (kind:string, folder?:string) => Promise<{ title:string; url?:string; folder?:string; closedId?:number }[]>;
+  restoreHomeTab: (id:number) => void;
   getStartOptions: () => string;
   setStartOptions: (json: string) => void;
   setShortcuts: (shortcuts: QuickShortcut[]) => void;

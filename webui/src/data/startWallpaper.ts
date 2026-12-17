@@ -1,6 +1,6 @@
 import type { ThemeId } from './themes';
 
-async function wallpaperRequest<T>(
+export async function wallpaperRequest<T>(
   mode: IDBTransactionMode,
   issue: (store: IDBObjectStore) => IDBRequest<T>,
 ): Promise<T> {

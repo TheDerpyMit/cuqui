@@ -859,6 +859,24 @@ function attachWebUIBridge(doc) {
     contentWin.browsingContext?.topChromeWindow ||
     Services.wm.getMostRecentWindow("navigator:browser");
 
+  const homePrivate = () => {
+    const context = contentWin.browsingContext;
+    return !context || context.usePrivateBrowsing || context.top.usePrivateBrowsing ||
+      !doc.documentURI.startsWith(CUQUI_WEBUI_BASE) || contentWin.document !== doc;
+  };
+  function closedTabs() {
+    const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
+    const win = getChromeWin();
+    const tabs = SessionStore.getClosedTabDataForWindow?.(win) ??
+      SessionStore.getClosedTabData({ sourceWindow: win, closedTabsFromAllWindows: false });
+    return tabs.flatMap(tab => {
+      const entries = tab.state?.entries || [];
+      const url = entries[(tab.state?.index || entries.length) - 1]?.url;
+      return /^https?:\/\//i.test(url) && Number.isInteger(tab.closedId) ?
+        [{ title: String(tab.title || url).slice(0, 160), closedId: tab.closedId }] : [];
+    }).slice(0, 24);
+  }
+
   const listeners = new Set();
   const handleStateChanged = (ev) => {
     const state = ev?.detail || buildStateSnapshot(getChromeWin());
@@ -1032,6 +1050,49 @@ function attachWebUIBridge(doc) {
         }
       }
       broadcastState();
+    },
+
+    homePrivate,
+    async homeLinks(kind, folder = "root________") {
+      if (homePrivate() || !["bookmarks", "topsites", "recent"].includes(kind)) {
+        return Cu.cloneInto([], contentWin);
+      }
+      if (kind === "recent") {
+        return Cu.cloneInto(closedTabs(), contentWin);
+      }
+      const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
+      const db = await PlacesUtils.promiseDBConnection();
+      const bookmarks = kind === "bookmarks";
+      if (typeof folder !== "string" || !/^[\w-]{12}$/.test(folder)) {
+        return Cu.cloneInto([], contentWin);
+      }
+      const rows = bookmarks ? await db.execute(
+        `SELECT b.title AS title, p.url AS url, CASE WHEN b.type=2 THEN b.guid END AS folder
+           FROM moz_bookmarks b JOIN moz_bookmarks parent ON parent.id=b.parent
+           LEFT JOIN moz_places p ON p.id=b.fk
+          WHERE parent.guid=:folder AND b.guid!='tags________' AND b.type IN (1,2)
+          ORDER BY b.position LIMIT 250`, { folder }) :
+        await db.execute(
+          `SELECT title, url, NULL AS folder FROM moz_places
+            WHERE hidden=0 AND visit_count>0 AND frecency>0 AND url LIKE 'http%'
+            ORDER BY frecency DESC LIMIT 24`);
+      const links = [];
+      for (const row of rows) {
+        const url = row.getResultByName("url");
+        const guid = row.getResultByName("folder");
+        if (guid || /^https?:\/\//i.test(url)) {
+          const title = String(row.getResultByName("title") || url || "Folder").slice(0, 160);
+          links.push(guid ? { title, folder: guid } : { title, url });
+        }
+      }
+      return Cu.cloneInto(homePrivate() ? [] : links, contentWin);
+    },
+    restoreHomeTab(id) {
+      if (homePrivate() || !Number.isInteger(id) || !closedTabs().some(t => t.closedId === id)) {
+        return;
+      }
+      const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
+      SessionStore.undoCloseById(id, false, getChromeWin());
     },
 
     getStartOptions() {
@@ -1960,9 +2021,16 @@ async function runSmokeTest(win) {
     // A real upload should survive opening another native Cuqui new tab,
     // and the logo must remain unbacked on the custom wallpaper.
     const homeWindow = webuiDoc.defaultView;
-    webuiDoc.querySelector(".start-tools button").click();
+    const customizeSelector = ".start-tools button[aria-expanded]:enabled";
     if (!await waitForTabReady(webuiTab, tab =>
-      tab.linkedBrowser.contentDocument?.querySelector('input[type="file"]'))) {
+      tab.linkedBrowser.contentDocument?.querySelector(customizeSelector))) {
+      throw new Error("New tab profile did not become editable");
+    }
+    webuiDoc.querySelector(customizeSelector).click();
+    const wallpaperSelector = 'input[aria-label="Upload wallpaper"]';
+    if (!await waitForTabReady(webuiTab, tab =>
+      tab.linkedBrowser.contentDocument?.querySelector(wallpaperSelector) &&
+      tab.linkedBrowser.contentDocument?.querySelector(".home-grid .ui-resizable-se"))) {
       throw new Error("Customize wallpaper input is missing");
     }
     const canvas = webuiDoc.createElement("canvas");
@@ -1971,7 +2039,7 @@ async function runSmokeTest(win) {
     context.fillStyle = "#895cb0";
     context.fillRect(0, 0, 16, 16);
     const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
-    const input = webuiDoc.querySelector('input[type="file"]');
+    const input = webuiDoc.querySelector(wallpaperSelector);
     const transfer = new homeWindow.DataTransfer();
     transfer.items.add(new homeWindow.File([blob], "smoke-wallpaper.png", { type: "image/png" }));
     input.files = transfer.files;
@@ -1990,12 +2058,14 @@ async function runSmokeTest(win) {
       nextDoc.defaultView.getComputedStyle(wordmark).backgroundColor === "rgba(0, 0, 0, 0)";
     win.gBrowser.removeTab(nextHome);
     win.gBrowser.selectedTab = webuiTab;
-    const restore = Array.from(webuiDoc.querySelectorAll(".background-actions button"))
-      .find(button => button.textContent?.trim() === "Restore theme");
-    restore?.click();
-    await waitForTabReady(webuiTab, tab =>
-      !tab.linkedBrowser.contentDocument?.querySelector(".start-page[data-custom-wallpaper]"));
-    webuiDoc.querySelector(".start-tools button").click();
+    const restore = webuiDoc.querySelector('select[aria-label="Background source"]');
+    restore.value = "theme";
+    restore.dispatchEvent(new homeWindow.Event("change", { bubbles: true }));
+    if (!await waitForTabReady(webuiTab, tab =>
+      !tab.linkedBrowser.contentDocument?.querySelector(".start-page[data-custom-wallpaper]"))) {
+      throw new Error("Could not restore the theme background");
+    }
+    webuiDoc.querySelector(customizeSelector).click();
 
     if (shotsDir) {
       await waitFrames(win, 300);

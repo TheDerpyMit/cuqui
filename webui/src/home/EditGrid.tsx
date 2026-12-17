@@ -1,0 +1,98 @@
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { GridStack } from './gridstack.js';
+import './gridstack.css';
+import { cols, geom, shownPositions, Widgets, type Bucket, type Layout, type Item, type Box } from './model';
+import { GripHorizontal, Settings2 } from 'lucide-react';
+
+export default function EditGrid({
+  layout,
+  bucket,
+  render,
+  select,
+  commit,
+  selected,
+}: {
+  layout: Layout;
+  bucket: Bucket;
+  render: (i: Item) => ReactNode;
+  select: (id: string) => void;
+  commit: (positions: Record<string, Box>) => void;
+  selected: string;
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  const callback = useRef(commit);
+  callback.current = commit;
+  const boxes = shownPositions(layout.items, bucket);
+  const signature = JSON.stringify(boxes);
+  useLayoutEffect(() => {
+    const el = root.current!;
+    const positions: Record<string, Box> = JSON.parse(signature);
+    for (const child of Array.from(el.children)) {
+      const box = positions[child.getAttribute('gs-id')!];
+      if (box) for (const [k, v] of Object.entries(box)) child.setAttribute('gs-' + k, String(v));
+    }
+    const grid = GridStack.init(
+      {
+        column: cols(bucket),
+        cellHeight: 36,
+        margin: 5,
+        float: true,
+        animate: false,
+        handle: '.home-move',
+        resizable: { handles: 'se,sw,e,w,s' },
+        alwaysShowResizeHandle: true,
+      },
+      el,
+    );
+    let active = true;
+    grid.on('change', () => {
+      const next = Object.fromEntries(grid.engine.nodes.map((n) => [n.id, geom(n)]));
+      if (Object.keys(next).length === Object.keys(positions).length)
+        queueMicrotask(() => {
+          if (active) callback.current(next);
+        });
+    });
+    return () => {
+      active = false;
+      grid.destroy(false);
+    };
+  }, [bucket, signature, layout.id]);
+  return (
+    <div className="grid-stack home-grid" ref={root}>
+      {layout.items.map((i) => (
+        <div
+          className="grid-stack-item"
+          gs-id={i.id}
+          gs-min-w="2"
+          gs-min-h="2"
+          gs-max-h="30"
+          key={i.id}
+          data-selected={selected === i.id}
+        >
+          <div
+            className="grid-stack-item-content"
+            onContextMenu={(e) => {
+              e.preventDefault();
+              select(i.id);
+            }}
+          >
+            <div className="home-preview" inert={i.type !== 'links'}>
+              {render(i)}
+            </div>
+            <div className="home-move" title="Drag to move">
+              <GripHorizontal size={16} />
+              {Widgets[i.type][0]}
+            </div>
+            <button
+              className="home-config"
+              aria-label={'Edit ' + Widgets[i.type][0]}
+              onClick={() => select(i.id)}
+            >
+              <Settings2 size={16} />
+            </button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

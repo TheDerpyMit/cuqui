@@ -1,0 +1,168 @@
+// Node 24+  node --test webui/tests/home.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import {
+  bucketOf,
+  cols,
+  cleanLayout,
+  cleanState,
+  create,
+  factory,
+  fromLegacy,
+  kinds,
+  shownPositions,
+  commitPositions,
+} from '../src/home/model.ts';
+
+test('fresh and legacy profile migration', () => {
+  const fresh = fromLegacy({});
+  assert.deepEqual(
+    fresh.layouts[0].items.map((i) => i.type),
+    ['logo', 'search', 'links'],
+  );
+  assert.equal(fresh.layouts[0].flow, true);
+  const old = fromLegacy({
+    compact: true,
+    logo: false,
+    slots: { Clock: 0, Calendar: 1, Weather: 3 },
+    city: 'Delhi',
+  });
+  const items = cleanState(old).layouts[0].items;
+  assert.deepEqual(
+    items.map((i) => i.type),
+    ['search', 'links', 'clock', 'calendar', 'weather'],
+  );
+  assert.equal(items[1].data.compact, true);
+  assert.equal(items.at(-1).data.city, 'Delhi');
+  assert.equal(fromLegacy({ tiles: false }).layouts[0].items.length, 2);
+});
+
+test('blank layouts round trip, unsupported versions and ambiguous identities fail closed', () => {
+  const p = fromLegacy({});
+  p.layouts[0].items = [];
+  assert.equal(cleanState(p).layouts[0].items.length, 0);
+  assert.throws(() => cleanState({ ...p, version: 2 }));
+  assert.throws(() => cleanState({ ...p, layouts: [...p.layouts, ...p.layouts] }));
+  for (const i of [{ id: 'constructor', type: 'logo' }, { id: 'safe', type: 'iframe' }, null]) {
+    assert.throws(() => cleanLayout({ ...factory(), items: [i] }));
+  }
+  const i = create('clock');
+  assert.throws(() => cleanLayout({ ...factory(), items: [i, i] }));
+});
+
+test('import is inert, style and geometry values are bounded', () => {
+  const l = factory();
+  l.bg = { ...l.bg, mode: 'photo', media: 'secret' };
+  l.items = [
+    {
+      ...create('weather'),
+      data: { city: 'name', media: 'secret', endsAt: 123 },
+      look: { color: 'url(https://example.org)', family: 'evil";', radius: 1000, opacity: -1 },
+      positions: { md: { x: 9999, y: -50, w: 1000, h: -1 } },
+    },
+  ];
+  const safe = cleanLayout(l, true);
+  assert.notEqual(safe.id, l.id);
+  assert.equal(safe.bg.media, undefined);
+  const i = safe.items[0];
+  for (const k of ['city', 'media', 'endsAt']) assert.equal(i.data[k], undefined);
+  assert.deepEqual(i.look, { radius: 96, opacity: 5 });
+  assert.deepEqual(shownPositions([i], 'md')[i.id], { x: 0, y: 0, w: 24, h: 2 });
+});
+
+test('all widgets fit at all breakpoints, even when imported into the same cell', () => {
+  const items = kinds.map((type) => ({ ...create(type), positions: { md: { x: 20, y: 1, w: 6, h: 4 } } }));
+  for (const width of [320, 699, 700, 1366, 1400, 2560]) {
+    const b = bucketOf(width),
+      boxes = Object.values(shownPositions(items, b));
+    for (const [i, a] of boxes.entries()) {
+      assert.ok(a.x >= 0 && a.x + a.w <= cols(b));
+      for (const r of boxes.slice(i + 1))
+        assert.ok(a.x + a.w <= r.x || r.x + r.w <= a.x || a.y + a.h <= r.y || r.y + r.h <= a.y);
+    }
+  }
+});
+
+test('small-screen edits do not overwrite desktop geometry or shared Space selection', () => {
+  const p = fromLegacy({});
+  const l = p.layouts[0];
+  const md = shownPositions(l.items, 'md');
+  const edited = commitPositions(l, 'sm', { logo: { x: 0, y: 8, w: 6, h: 5 } });
+  assert.deepEqual(shownPositions(edited.items, 'md'), md);
+  p.layouts.push(factory('custom'));
+  p.spaces = { personal: 'custom', stale: 'missing' };
+  assert.deepEqual(cleanState(p).spaces, { personal: 'custom' });
+});
+
+const src = readFileSync(
+  new URL('../../gecko/overlay/browser/components/cuqui/CuquiChrome.sys.mjs', import.meta.url),
+  'utf8',
+);
+function bridge(isPrivate) {
+  const doc = { documentURI: 'chrome://cuqui/content/webui/index.html?page=start' };
+  const contentWin = { document: doc, browsingContext: { usePrivateBrowsing: isPrivate, top: {} } };
+  let imports = 0,
+    restored;
+  const SessionStore = {
+    getClosedTabDataForWindow: () =>
+      ['https://example.org', 'file:///secret', 'javascript:bad'].map((url, closedId) => ({
+        closedId,
+        title: 'Tab',
+        state: { entries: [{ url }], index: 1 },
+      })),
+    undoCloseById: (id) => {
+      restored = id;
+    },
+  };
+  const PlacesUtils = {
+    promiseDBConnection: async () => ({
+      execute: async () =>
+        ['https://site.test', 'about:config', 'file:///secret'].map((url) => ({
+          getResultByName: (k) => (k === 'url' ? url : null),
+        })),
+    }),
+  };
+  const api = vm.runInNewContext(
+    src.slice(
+      src.indexOf('  const homePrivate ='),
+      src.indexOf('  const listeners =', src.indexOf('  const homePrivate =')),
+    ) +
+      '({' +
+      src.slice(src.indexOf('    homePrivate,'), src.indexOf('    getStartOptions()')) +
+      '})',
+    {
+      doc,
+      contentWin,
+      CUQUI_WEBUI_BASE: 'chrome://cuqui/content/webui/index.html',
+      getChromeWin: () => ({}),
+      Cu: { cloneInto: (v) => structuredClone(v) },
+      ChromeUtils: {
+        importESModule() {
+          imports++;
+          return { SessionStore, PlacesUtils };
+        },
+      },
+    },
+  );
+  return { api, imports: () => imports, restored: () => restored };
+}
+test('private windows cannot query Places or session data or restore tabs', async () => {
+  const { api, imports } = bridge(true);
+  for (const k of ['recent', 'bookmarks', 'topsites']) assert.deepEqual(await api.homeLinks(k), []);
+  api.restoreHomeTab(0);
+  assert.equal(imports(), 0);
+});
+test('filter privileged URLs, reject unknown actions and recheck session identity', async () => {
+  const { api, restored } = bridge(false);
+  assert.deepEqual(await api.homeLinks('recent'), [{ closedId: 0, title: 'Tab' }]);
+  for (const kind of ['bookmarks', 'topsites'])
+    assert.deepEqual(await api.homeLinks(kind), [{ title: 'https://site.test', url: 'https://site.test' }]);
+  assert.deepEqual(await api.homeLinks('unknown'), []);
+  assert.deepEqual(await api.homeLinks('bookmarks', 'bad input'), []);
+  api.restoreHomeTab(1);
+  assert.equal(restored(), undefined);
+  api.restoreHomeTab(0);
+  assert.equal(restored(), 0);
+});

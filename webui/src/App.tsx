@@ -53,6 +53,7 @@ export function App() {
     document.documentElement.toggleAttribute('data-lightweight', geckoState.lightweight);
   }, [geckoState.lightweight]);
 
+  const [homeCovered, setHomeCovered] = useState(false);
   const [shaderPaused, setShaderPaused] = useState(geckoState.shaderPaused);
   const [spaces, setSpaces] = useState<CuquiSpace[]>(() => {
     if (Array.isArray(geckoState.spaces) && geckoState.spaces.length > 0) {
@@ -281,7 +282,7 @@ export function App() {
           }}
         >
           {(geckoPage === 'start' || geckoPage === 'welcome') &&
-            <ShaderBackdrop themeId={themeId} mood={shader} paused={geckoPage === 'start' && (shaderPaused || geckoState.lightweight)}
+            <ShaderBackdrop themeId={themeId} mood={shader} paused={geckoPage === 'start' && (homeCovered || shaderPaused || geckoState.lightweight)}
               colors={geckoState.firefoxTheme?.active ? geckoState.firefoxTheme.shaderColors : undefined} />}
 
           <main
@@ -357,6 +358,7 @@ export function App() {
 
             {geckoPage === 'start' && (
               <StartPage
+                onCover={setHomeCovered}
                 themeId={themeId}
                 startOptions={geckoState.startOptions}
                 activeSpace={geckoState.activeSpace}
