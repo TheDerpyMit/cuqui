@@ -95,6 +95,5 @@ npm --prefix webui run dev
 <p align="center">
   <a href="./ARCHITECTURE.md">Architecture</a> &nbsp; · &nbsp;
   <a href="./THEME.md">Theme guide</a> &nbsp; · &nbsp;
-  <a href="./DESIGN-apple.md">Onboarding design</a> &nbsp; · &nbsp;
-  <a href="./HANDOFF.md">Developer notes</a>
+  <a href="./DESIGN-apple.md">Onboarding design</a>
 </p>
