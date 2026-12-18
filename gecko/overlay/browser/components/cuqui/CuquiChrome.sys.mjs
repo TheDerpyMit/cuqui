@@ -1988,6 +1988,29 @@ async function runSmokeTest(win) {
         .width || 0) > 120
     );
 
+    // The middle-click autoscroll indicator is a XUL panel, but uses an
+    // image-bearing background shorthand and circular corners of its own.
+    const scrollIndicator = win.document.createXULElement("panel");
+    scrollIndicator.id = "autoscroller";
+    scrollIndicator.className = "autoscroller";
+    win.document.documentElement.appendChild(scrollIndicator);
+    try {
+      for (const [direction, icon] of [
+        ["NSEW", "autoscroll.svg"],
+        ["NS", "autoscroll-vertical.svg"],
+        ["EW", "autoscroll-horizontal.svg"],
+      ]) {
+        scrollIndicator.setAttribute("scrolldir", direction);
+        const style = win.getComputedStyle(scrollIndicator);
+        if (!style.getPropertyValue("--panel-background-color").includes(icon) ||
+            style.getPropertyValue("--panel-border-radius").trim() !== "100%") {
+          throw new Error(`Cuqui popup styles obscured the ${direction} autoscroll indicator`);
+        }
+      }
+    } finally {
+      scrollIndicator.remove();
+    }
+
     // Verify the effective privacy defaults, including the independent daily ping.
     const privatePrefs = [
       "datareporting.healthreport.uploadEnabled",
