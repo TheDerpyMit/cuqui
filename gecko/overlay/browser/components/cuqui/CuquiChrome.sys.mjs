@@ -9,6 +9,7 @@ import {
   clearTimeout,
 } from "resource://gre/modules/Timer.sys.mjs";
 import { CuquiNative } from "moz-src:///browser/components/cuqui/CuquiNative.sys.mjs";
+import { CuquiAdblock } from "moz-src:///browser/components/cuqui/CuquiAdblock.sys.mjs";
 import { CuquiAddons } from "moz-src:///browser/components/cuqui/CuquiAddons.sys.mjs";
 import { attachBangs, matchBang } from "moz-src:///browser/components/cuqui/CuquiBangs.sys.mjs";
 import { CuquiBrowserEffects } from "moz-src:///browser/components/cuqui/CuquiBrowserEffects.sys.mjs";
@@ -2376,6 +2377,7 @@ async function runSmokeTest(win) {
         throw new Error("Address bar should show the URL of a regular webpage");
       }
       report.testPageLoaded = Boolean(httpOk);
+      report.adblockBlockedCount = CuquiNative.blockedCount();
     }
 
     // 3. Switch to Vertical Glass Sidebar + create Tab Group + toggle Split View
@@ -2684,6 +2686,7 @@ export const CuquiChrome = {
     syncSetup(win);
     win.__cuquiRemoveBangs = attachBangs(win);
     trackCloseCorner(win);
+    CuquiAdblock.init(win);
     CuquiKeyboard.init(win);
     CuquiResources.init(win);
     CuquiBrowserEffects.init(win);
@@ -2754,6 +2757,7 @@ export const CuquiChrome = {
   uninit(win) {
     win.__cuquiRemovePageListener?.();
     win.__cuquiRemoveBangs?.();
+    CuquiAdblock.uninit(win);
     CuquiResources.uninit(win);
     CuquiBrowserEffects.uninit(win);
     win.__cuquiClearCorner?.();
