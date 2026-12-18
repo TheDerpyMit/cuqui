@@ -36,6 +36,13 @@ export interface ThemeDraft {
 
 export type SavedTheme = ThemeDraft & { id: `custom-${string}` };
 
+export interface CuquiAdblockState {
+  enabled: boolean;
+  blockedCount: number;
+  allowedSites: string[];
+  customHosts: string[];
+}
+
 export interface CuquiGeckoState {
   savedThemes?: SavedTheme[];
   customId?: SavedTheme['id'];
@@ -66,6 +73,7 @@ export interface CuquiGeckoState {
   rustVersion: string;
   idleSleepMs: number;
   onboardingCompleted: boolean;
+  adblock: CuquiAdblockState;
 }
 
 export interface AppearancePatch {
@@ -114,6 +122,10 @@ export interface CuquiGeckoBridge {
   previewKeyboardSound: () => void;
   setIdleSleepMs: (ms: number) => void;
   sleepBackgroundTabsNow: () => Promise<number>;
+  setAdblockEnabled: (enabled: boolean) => void;
+  setSiteAllowed: (host: string, allowed: boolean) => void;
+  addBlockedHost: (host: string) => boolean;
+  removeBlockedHost: (host: string) => boolean;
   switchSpace: (space: SpaceKey) => void;
   setSpaces: (spaces: CuquiSpace[]) => void;
   homePrivate: () => boolean;
@@ -173,6 +185,7 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   rustVersion: 'cuqui-core 0.1.0',
   idleSleepMs: 300_000,
   onboardingCompleted: false,
+  adblock: { enabled: true, blockedCount: 0, allowedSites: [], customHosts: [] },
 };
 
 export function getGeckoPageMode(): GeckoPageMode | null {

@@ -373,6 +373,33 @@ export function App() {
                   window.cuquiGecko?.setIdleSleepMs(ms);
                 }}
                 onSleepBackgroundNow={async () => await window.cuquiGecko?.sleepBackgroundTabsNow() ?? 0}
+                adblock={geckoState.adblock}
+                onSetAdblockEnabled={(enabled) => {
+                  setGeckoState(prev => ({ ...prev, adblock: { ...prev.adblock, enabled } }));
+                  window.cuquiGecko?.setAdblockEnabled(enabled);
+                }}
+                onSetSiteAllowed={(host, allowed) => {
+                  setGeckoState(prev => ({
+                    ...prev,
+                    adblock: {
+                      ...prev.adblock,
+                      allowedSites: allowed
+                        ? [...new Set([...prev.adblock.allowedSites, host])]
+                        : prev.adblock.allowedSites.filter(h => h !== host),
+                    },
+                  }));
+                  window.cuquiGecko?.setSiteAllowed(host, allowed);
+                }}
+                onAddBlockedHost={(host) => {
+                  const added = window.cuquiGecko?.addBlockedHost(host) ?? false;
+                  if (added) setGeckoState(prev => ({ ...prev, adblock: { ...prev.adblock, customHosts: [...new Set([...prev.adblock.customHosts, host])] } }));
+                  return added;
+                }}
+                onRemoveBlockedHost={(host) => {
+                  const removed = window.cuquiGecko?.removeBlockedHost(host) ?? false;
+                  if (removed) setGeckoState(prev => ({ ...prev, adblock: { ...prev.adblock, customHosts: prev.adblock.customHosts.filter(h => h !== host) } }));
+                  return removed;
+                }}
                 onNavigate={handleGeckoNavigate}
               />
             )}

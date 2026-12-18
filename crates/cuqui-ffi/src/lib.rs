@@ -4,7 +4,7 @@ use std::ffi::{c_char, CStr, CString};
 use std::sync::{Mutex, OnceLock};
 
 use cuqui_adblock::AdblockEngine;
-use cuqui_core::json::{serialize_runtime_snapshot, serialize_u64_list};
+use cuqui_core::json::{serialize_runtime_snapshot, serialize_string_list, serialize_u64_list};
 use cuqui_core::spaces::{SpaceId, SpaceManager, DEFAULT_IDLE_SLEEP_MS};
 use cuqui_core::theme::{AppearanceState, ChromeLayout, GlassDensity, ShaderMood, ThemeId};
 
@@ -122,6 +122,32 @@ pub unsafe extern "C" fn cuqui_adblock_add_custom_host(host: *const c_char) -> b
         return false;
     };
     adblock().add_custom_host(host_str)
+}
+
+/// Removes a custom blocked host domain; returns whether it was present.
+///
+/// # Safety
+/// `host` must either be null or point to a valid null-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn cuqui_adblock_remove_custom_host(host: *const c_char) -> bool {
+    let Some(host_str) = cstr_to_opt_str(host) else {
+        return false;
+    };
+    adblock().remove_custom_host(host_str)
+}
+
+/// Returns the per-site allowlist as a newly allocated JSON array string.
+/// Free it with `cuqui_string_free`.
+#[no_mangle]
+pub extern "C" fn cuqui_adblock_allowed_sites_json() -> *mut c_char {
+    into_raw_c_string(serialize_string_list(&adblock().allowed_sites()))
+}
+
+/// Returns the custom blocked host domains as a newly allocated JSON array string.
+/// Free it with `cuqui_string_free`.
+#[no_mangle]
+pub extern "C" fn cuqui_adblock_custom_hosts_json() -> *mut c_char {
+    into_raw_c_string(serialize_string_list(&adblock().custom_hosts()))
 }
 
 /// Returns Cuqui's default idle threshold (in milliseconds) before sleeping background tabs.
@@ -454,6 +480,33 @@ mod tests {
             cuqui_runtime_destroy(rt);
             cuqui_runtime_destroy(std::ptr::null_mut());
             cuqui_string_free(std::ptr::null_mut());
+        }
+    }
+
+    #[test]
+    fn ffi_adblock_lists_round_trip_as_json() {
+        let _guard = FFI_TEST_LOCK.lock().unwrap();
+        unsafe {
+            let custom = CString::new("json-round-trip.cuqui.test").unwrap();
+            assert!(cuqui_adblock_add_custom_host(custom.as_ptr()));
+            let ptr = cuqui_adblock_custom_hosts_json();
+            let json = CStr::from_ptr(ptr).to_str().unwrap().to_owned();
+            cuqui_string_free(ptr);
+            assert!(json.contains("json-round-trip.cuqui.test"));
+            assert!(cuqui_adblock_remove_custom_host(custom.as_ptr()));
+            assert!(!cuqui_adblock_remove_custom_host(custom.as_ptr()));
+            let ptr = cuqui_adblock_custom_hosts_json();
+            let json = CStr::from_ptr(ptr).to_str().unwrap().to_owned();
+            cuqui_string_free(ptr);
+            assert!(!json.contains("json-round-trip.cuqui.test"));
+
+            let site = CString::new("json-list.example.com").unwrap();
+            cuqui_adblock_set_site_allowed(site.as_ptr(), true);
+            let ptr = cuqui_adblock_allowed_sites_json();
+            let json = CStr::from_ptr(ptr).to_str().unwrap().to_owned();
+            cuqui_string_free(ptr);
+            assert!(json.contains("json-list.example.com"));
+            cuqui_adblock_set_site_allowed(site.as_ptr(), false);
         }
     }
 }
