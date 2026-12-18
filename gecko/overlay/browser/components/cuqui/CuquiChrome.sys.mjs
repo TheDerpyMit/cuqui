@@ -2058,8 +2058,12 @@ async function runSmokeTest(win) {
         .width || 0) > 120
     );
 
-    // The middle-click autoscroll indicator is a XUL panel, but uses an
-    // image-bearing background shorthand and circular corners of its own.
+    // The middle-click autoscroll indicator uses Gecko's own arrow artwork.
+    // GTK disables rounded popups when the display has no alpha support (as in Xvfb).
+    const squareNativePopups = win.matchMedia(
+      "(-moz-platform: linux) and (not (-moz-gtk-csd-transparency-available))"
+    ).matches;
+    const expectedScrollRadius = squareNativePopups ? "0px" : "100%";
     const scrollIndicator = win.document.createXULElement("panel");
     scrollIndicator.id = "autoscroller";
     scrollIndicator.className = "autoscroller";
@@ -2072,9 +2076,15 @@ async function runSmokeTest(win) {
       ]) {
         scrollIndicator.setAttribute("scrolldir", direction);
         const style = win.getComputedStyle(scrollIndicator);
-        if (!style.getPropertyValue("--panel-background-color").includes(icon) ||
-            style.getPropertyValue("--panel-border-radius").trim() !== "100%") {
-          throw new Error(`Cuqui popup styles obscured the ${direction} autoscroll indicator`);
+        const background = style.getPropertyValue("--panel-background-color");
+        const radius = style.getPropertyValue("--panel-border-radius").trim();
+        if (!background.includes(icon)) {
+          throw new Error(`Cuqui popup styles obscured the ${direction} autoscroll icon: ${background}`);
+        }
+        if (radius !== expectedScrollRadius) {
+          throw new Error(
+            `Unexpected ${direction} autoscroll border radius: ${radius}; expected ${expectedScrollRadius}`
+          );
         }
       }
     } finally {
