@@ -75,6 +75,7 @@ def main() -> int:
             print("Checking for a complete Windows ZIP after the installer step failed.")
 
         if sys.platform == "win32":
+            from package_checks import verify_windows_package_preferences
             from windows_branding import brand_package
 
             packages = [
@@ -83,8 +84,11 @@ def main() -> int:
             ]
             if not packages:
                 raise RuntimeError("No new Windows browser package found")
-            brand_package(max(packages, key=lambda p: p.stat().st_size),
-                          src_dir / "browser/branding/cuqui/firefox.ico")
+            package = max(packages, key=lambda p: p.stat().st_size)
+            brand_package(package, src_dir / "browser/branding/cuqui/firefox.ico")
+            verify_windows_package_preferences(
+                package, src_dir / "browser/components/cuqui/cuqui-prefs.js"
+            )
 
     print(f"\nBuild succeeded! Object directory: {obj_dir}")
     if dist_dir.exists():

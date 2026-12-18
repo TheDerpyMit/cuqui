@@ -12,6 +12,7 @@ import platform
 import shutil
 import subprocess
 from pathlib import Path
+from package_checks import include_cuqui_package_files
 
 
 def parse_version_file(path: Path) -> dict[str, str]:
@@ -554,13 +555,7 @@ def wire_upstream_hooks(src_dir: Path) -> None:
     # 4. browser/installer/package-manifest.in
     pkg_manifest = src_dir / "browser" / "installer" / "package-manifest.in"
     pkg_text = pkg_manifest.read_text(encoding="utf-8")
-    ffi_line = "@BINPATH@/@DLL_PREFIX@cuqui_ffi@DLL_SUFFIX@"
-    if ffi_line not in pkg_text:
-        anchor = "@BINPATH@/@DLL_PREFIX@xul@DLL_SUFFIX@"
-        if anchor not in pkg_text:
-            raise RuntimeError(f"Could not find {anchor!r} in {pkg_manifest}")
-        pkg_text = pkg_text.replace(anchor, f"{anchor}\n{ffi_line}", 1)
-        pkg_manifest.write_text(pkg_text, encoding="utf-8")
+    pkg_manifest.write_text(include_cuqui_package_files(pkg_text), encoding="utf-8")
 
     print("Wired Cuqui hooks into Firefox source tree cleanly.")
 
