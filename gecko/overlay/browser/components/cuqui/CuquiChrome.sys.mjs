@@ -1190,7 +1190,41 @@ function attachWebUIBridge(doc) {
     },
   };
 
-  contentWin.cuquiGecko = api;
+  // A private start page needs only search/navigation. Never hand it the
+  // profile, personalization or browser history interfaces.
+  if (doc.documentURI.split("#")[0] === pageUrl("start") && homePrivate()) {
+    contentWin.cuquiGecko = {
+      homePrivate: () => true,
+      async navigate(input) {
+        const browser = contentWin.browsingContext?.top?.embedderElement;
+        if (!browser?.browsingContext?.usePrivateBrowsing || typeof input !== "string") return;
+        const query = input.trim();
+        if (!query) return;
+        const target = matchBang(query)?.target || resolveInputToUrl(query);
+        let uri, postData;
+        if (target && /^https?:\/\//i.test(target)) {
+          uri = Services.io.newURI(target);
+        } else {
+          const { SearchService } = ChromeUtils.importESModule("moz-src:///toolkit/components/search/SearchService.sys.mjs");
+          const engine = await SearchService.getDefaultPrivate();
+          const submission = engine?.getSubmission(query, null, "newtab");
+          if (!submission) return;
+          ({ uri, postData } = submission);
+        }
+        if (browser.isConnected && browser.contentDocument === doc &&
+            (uri.schemeIs("https") || uri.schemeIs("http"))) {
+          browser.loadURI(uri, {
+            postData: postData ?? null,
+            triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal(
+              browser.browsingContext.originAttributes
+            ),
+          });
+        }
+      },
+    };
+  } else {
+    contentWin.cuquiGecko = api;
+  }
   contentWin.dispatchEvent(new contentWin.CustomEvent("cuqui-gecko-ready"));
 }
 
@@ -1242,8 +1276,10 @@ function cycleLayout(win) {
 }
 
 function routeHome(browser) {
-  if (browser?.currentURI?.spec !== "about:home" ||
-      browser.browsingContext?.usePrivateBrowsing) {
+  const uri = browser?.currentURI?.specIgnoringRef;
+  const isPrivate = browser?.browsingContext?.usePrivateBrowsing;
+  if (uri !== "about:home" &&
+      !(isPrivate && (uri === "about:privatebrowsing" || uri === "about:newtab"))) {
     return;
   }
   browser.loadURI(Services.io.newURI(pageUrl("start")), {
@@ -2392,7 +2428,7 @@ export const CuquiChrome = {
             }, 0);
             return;
           }
-          if (progress?.isTopLevel && location?.spec === "about:home") {
+          if (progress?.isTopLevel && ["about:home", "about:privatebrowsing", "about:newtab"].includes(location?.specIgnoringRef)) {
             win.setTimeout(() => routeHome(browser), 0);
           }
           if (progress?.isTopLevel && browser === gBrowser.selectedBrowser) {

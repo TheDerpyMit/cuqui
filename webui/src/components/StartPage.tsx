@@ -215,6 +215,7 @@ export function StartPage({
   const active = profile.spaces[activeSpace] || profile.active;
   const layout = profile.layouts.find((l) => l.id === active) || profile.layouts[0];
   const [editing, setEditing] = useState(false);
+  const panelPosition = useRef<{ x: number; y: number } | null>(null);
   const [panel, show] = useState(false);
   const [selected, setSelected] = useState('');
   const [notice, setNotice] = useState('');
@@ -701,6 +702,7 @@ export function StartPage({
         <Suspense fallback={null}>
           <Editor
             key={layout.id + selected}
+            panelPosition={panelPosition}
             profile={profile}
             layout={layout}
             space={activeSpace}

@@ -1,0 +1,45 @@
+.private-start {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+  overflow: auto;
+  display: grid;
+  grid-template-rows: minmax(64px, 1.2fr) auto minmax(24px, 1fr) auto;
+  justify-items: center;
+  padding: 0 24px;
+  background: #101014;
+  color-scheme: dark;
+  color: #f4f4f6;
+  font: 15px/1.55 system-ui, sans-serif;
+}
+.private-start form {
+  position: relative;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: min(100%, 620px);
+  padding: 0 20px;
+  height: 56px;
+  color: #cbcbd3;
+  background: #24242bed;
+  border: 1px solid #ffffff30;
+  border-radius: 16px;
+  box-shadow: 0 8px 28px #0003;
+}
+.private-start form:focus-within { border-color: #b9b9c6; box-shadow: 0 0 0 3px #ffffff15; }
+.private-start input { min-width: 0; flex: 1; font-size: 16px; color: #fafafa; }
+.private-start input::placeholder { color: #c1c1ca; opacity: 1; }
+.private-start footer {
+  position: relative;
+  grid-row: 4;
+  align-self: end;
+  width: min(100%, 680px);
+  text-align: center;
+  font-size: 13px;
+  color: #d2d2da;
+  padding: 16px 0 clamp(24px, 6vh, 68px);
+  text-shadow: 0 1px 3px #0008;
+}
+.private-start footer strong { color: #f1f1f5; font-weight: 600; font-size: 14px; }
+.private-start footer p { margin: 8px 0 0; }

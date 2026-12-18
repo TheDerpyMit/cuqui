@@ -200,3 +200,12 @@
 @media (forced-colors: active) {
   .home-align-guide { background: Highlight; forced-color-adjust: none; }
 }
+
+.home-panel-grip {
+  display: flex; flex: 1; align-items: center; gap: 5px; min-width: 0;
+  min-height: 32px; cursor: grab; user-select: none; touch-action: none;
+  border-radius: 6px;
+}
+.home-panel-grip:active { cursor: grabbing; }
+.home-panel-grip svg { flex: none; color: var(--ink-secondary); }
+.home-panel-grip strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

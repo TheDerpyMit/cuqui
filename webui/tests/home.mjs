@@ -236,3 +236,86 @@ test('smart resize snaps the moving corner without moving the top-left, and avoi
   assert.equal(result.box.h, 150);
   assert.deepEqual(result.guides, { x: 500, y: 200 });
 });
+
+test('private home redirects only the built-in landing pages', () => {
+  const route = vm.runInNewContext(
+    '(' +
+      src.slice(
+        src.indexOf('function routeHome('),
+        src.indexOf('\n}', src.indexOf('function routeHome(')) + 2,
+      ) +
+      ')',
+    {
+      Services: { io: { newURI: (url) => url }, scriptSecurityManager: { getSystemPrincipal: () => ({}) } },
+      Ci: { nsIWebNavigation: { LOAD_FLAGS_REPLACE_HISTORY: 1 } },
+      pageUrl: (name) => 'cuqui/' + name,
+    },
+  );
+  for (const [uri, priv, expected] of [
+    ['about:privatebrowsing', true, true],
+    ['about:home', true, true],
+    ['about:newtab', true, true],
+    ['about:privatebrowsing', false, false],
+    ['about:home', false, true],
+    ['https://example.org', true, false],
+    ['cuqui/start', true, false],
+  ]) {
+    let target;
+    route({
+      currentURI: { specIgnoringRef: uri },
+      browsingContext: { usePrivateBrowsing: priv },
+      loadURI: (url, opts) => {
+        assert.equal(opts.loadFlags, 1);
+        target = url;
+      },
+    });
+    assert.equal(target, expected ? 'cuqui/start' : undefined);
+  }
+});
+
+test('private start exposes only private search and web navigation in its originating tab', async () => {
+  const doc = { documentURI: 'cuqui/start' },
+    loads = [],
+    queries = [];
+  const browser = {
+    browsingContext: { usePrivateBrowsing: true, originAttributes: { privateBrowsingId: 1 } },
+    isConnected: true,
+    contentDocument: doc,
+    loadURI: (uri, opts) => loads.push([uri, opts]),
+  };
+  const contentWin = { browsingContext: { top: { embedderElement: browser } } };
+  const newURI = (url) => ({ url, schemeIs: (s) => url.startsWith(s + '://') });
+  const engine = {
+    getSubmission(query) {
+      queries.push(query);
+      return { uri: newURI('https://search.example/'), postData: 'post' };
+    },
+  };
+  const section = src.slice(
+    src.indexOf('  if (doc.documentURI.split("#")[0] === pageUrl("start")'),
+    src.indexOf('  contentWin.dispatchEvent(new contentWin.CustomEvent("cuqui-gecko-ready"'),
+  );
+  vm.runInNewContext(section, {
+    doc,
+    contentWin,
+    homePrivate: () => true,
+    pageUrl: (name) => 'cuqui/' + name,
+    matchBang: () => null,
+    resolveInputToUrl: (q) => (q.includes(':') ? q : null),
+    Services: { io: { newURI }, scriptSecurityManager: { createNullPrincipal: (attrs) => attrs } },
+    ChromeUtils: { importESModule: () => ({ SearchService: { getDefaultPrivate: async () => engine } }) },
+  });
+  const bridge = contentWin.cuquiGecko;
+  assert.deepEqual(Object.keys(bridge).sort(), ['homePrivate', 'navigate']);
+  await bridge.navigate('  ');
+  await bridge.navigate('hello');
+  await bridge.navigate('https://example.org');
+  await bridge.navigate('chrome://settings');
+  assert.deepEqual(queries, ['hello', 'chrome://settings']);
+  assert.equal(loads[0][1].postData, 'post');
+  assert.equal(loads[0][1].triggeringPrincipal.privateBrowsingId, 1);
+  assert.equal(loads[1][0].url, 'https://example.org');
+  browser.browsingContext.usePrivateBrowsing = false;
+  await bridge.navigate('outside');
+  assert.equal(loads.length, 3);
+});
