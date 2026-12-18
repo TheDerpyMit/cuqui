@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import tomllib
@@ -72,6 +73,7 @@ def ensure_firefox_checkout(src_dir: Path, repo_url: str, commit: str, skip_fetc
     # Restore upstream files touched by surgical wiring before re-applying cleanly.
     surgical_files = [
         "browser/base/content/browser.xhtml",
+        "browser/modules/BrowserWindowTracker.sys.mjs",
         "browser/components/moz.build",
         "browser/components/BrowserComponents.manifest",
         "browser/themes/shared/browser-shared.css",
@@ -398,6 +400,16 @@ def apply_media_protection(src_dir: Path) -> None:
 
 
 def wire_upstream_hooks(src_dir: Path) -> None:
+    # Ctrl+Shift+P has its own first-window URL, independent of Ctrl+T.
+    tracker = src_dir / "browser/modules/BrowserWindowTracker.sys.mjs"
+    text = tracker.read_text(encoding="utf-8")
+    original = 'loadURIString = "about:privatebrowsing";'
+    private_start = 'loadURIString = "chrome://cuqui/content/webui/index.html?page=start";'
+    if private_start not in text:
+        if text.count(original) != 1:
+            raise RuntimeError("Private window startup route changed")
+        tracker.write_text(text.replace(original, private_start), encoding="utf-8")
+
     # Resolve ordinary new tabs before delayed startup, including Ctrl+T.
     utility = src_dir / "browser/base/content/utilityOverlay.js"
     source = utility.read_text(encoding="utf-8")
@@ -592,6 +604,17 @@ def bootstrap(skip_fetch: bool = False, skip_webui: bool = False) -> Path:
     apply_native_settings_overrides(src_dir)
     apply_media_protection(src_dir)
     wire_upstream_hooks(src_dir)
+
+    # Artifact builds can share Gecko's build ID across Cuqui updates. Give
+    # changed bridge code its own module URL so cached bytecode cannot shadow it.
+    digest = hashlib.sha256(chrome.read_bytes()).hexdigest()[:16]
+    versioned = chrome.with_name(f"CuquiChrome{digest}.sys.mjs")
+    for path in (chrome.parent / "moz.build", chrome.parent.parent / "BrowserComponents.manifest"):
+        text = path.read_text(encoding="utf-8")
+        if chrome.name not in text:
+            raise RuntimeError(f"Cuqui startup registration missing in {path}")
+        path.write_text(text.replace(chrome.name, versioned.name), encoding="utf-8")
+    chrome.rename(versioned)
     return src_dir
 
 
