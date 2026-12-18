@@ -4,13 +4,16 @@ import { MotionConfig } from 'motion/react';
 import { ShaderBackdrop } from './components/ShaderBackdrop';
 import { StartPage } from './components/StartPage';
 
-// Each chrome window renders exactly one route, so keep the other pages out of
-// the initial bundle and load them on demand.
+import { OnboardingFlow } from './components/OnboardingFlow';
+import { QuietReader } from './components/QuietReader';
+import { ThemeStudio } from './components/ThemeStudio';
+
+// The Gecko routes must render synchronously: chrome consumers (the live smoke
+// test, URL-bar blanking) read the page as soon as #root is marked ready.
+// BrowserShell and CommandPalette only render outside Gecko pages, so those can
+// stay out of the initial bundle.
 const BrowserShell = lazy(() => import('./components/BrowserShell').then(m => ({ default: m.BrowserShell })));
 const CommandPalette = lazy(() => import('./components/CommandPalette').then(m => ({ default: m.CommandPalette })));
-const OnboardingFlow = lazy(() => import('./components/OnboardingFlow').then(m => ({ default: m.OnboardingFlow })));
-const QuietReader = lazy(() => import('./components/QuietReader').then(m => ({ default: m.QuietReader })));
-const ThemeStudio = lazy(() => import('./components/ThemeStudio').then(m => ({ default: m.ThemeStudio })));
 import {
   AppearancePatch,
   CuquiGeckoState,
@@ -314,7 +317,6 @@ export function App() {
               overflow: 'hidden',
             }}
           >
-            <Suspense fallback={null}>
             {geckoPage === 'welcome' && (
               <OnboardingFlow effects={geckoState.effects}
                 themeId={themeId}
@@ -421,7 +423,6 @@ export function App() {
                 geckoMode
               />
             )}
-            </Suspense>
           </main>
         </div>
       </MotionConfig>

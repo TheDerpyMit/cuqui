@@ -2415,7 +2415,6 @@ async function runSmokeTest(win) {
         doc?.getElementById("root")?.getAttribute("data-cuqui-ready") === "true"
       );
     });
-    await waitFrames(win, 2000);
     report.themePageDiagnostics = {
       ready: themeReady,
       rootReadyAttr: themeDoc()?.getElementById("root")?.getAttribute("data-cuqui-ready"),
