@@ -1,5 +1,7 @@
 import React, { Component, useEffect, useState } from 'react';
 
+import { EffectCanvas } from './EffectCanvas';
+import { getThemeMeta } from '../data/themes';
 import type { ShaderMood, ThemeId } from '../data/themes';
 
 const AnimatedBackdrop = React.lazy(() => import('./AnimatedBackdrop'));
@@ -8,6 +10,7 @@ export interface ShaderBackdropProps {
   themeId: ThemeId;
   mood: ShaderMood;
   paused: boolean;
+  source?: string;
   colors?: [string, string, string, string];
 }
 
@@ -29,9 +32,9 @@ class WebGLErrorBoundary extends Component<
   }
 }
 
-export function ShaderBackdrop({ themeId, mood, paused, colors }: ShaderBackdropProps) {
-  const [reducedMotion, setReducedMotion] = useState(() =>
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+export function ShaderBackdrop({ themeId, mood, paused, colors, source }: ShaderBackdropProps) {
+  const [reducedMotion, setReducedMotion] = useState(
+    () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
   const [documentHidden, setDocumentHidden] = useState(() =>
     typeof document !== 'undefined' ? document.hidden : false,
@@ -54,20 +57,32 @@ export function ShaderBackdrop({ themeId, mood, paused, colors }: ShaderBackdrop
 
   const frozen = paused || reducedMotion || documentHidden;
 
-
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 0 }}>
       <div
         className="cuqui-ambient-fallback cuqui-theme-transition"
         style={{
-          position: 'fixed', inset: 0,
+          position: 'fixed',
+          inset: 0,
           background: colors && `linear-gradient(145deg, ${colors.join(', ')})`,
         }}
       />
       <WebGLErrorBoundary fallback={null}>
-        {!frozen && <React.Suspense fallback={null}>
-          <AnimatedBackdrop themeId={themeId} mood={mood} colors={colors} />
-        </React.Suspense>}
+        {source ? (
+          <div style={{ position: 'absolute', inset: 0 }}>
+            <EffectCanvas
+              source={source}
+              colors={colors ?? getThemeMeta(themeId).meshColors}
+              paused={frozen}
+            />
+          </div>
+        ) : (
+          !frozen && (
+            <React.Suspense fallback={null}>
+              <AnimatedBackdrop themeId={themeId} mood={mood} colors={colors} />
+            </React.Suspense>
+          )
+        )}
       </WebGLErrorBoundary>
       <div className="cuqui-micro-grain" />
     </div>

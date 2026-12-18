@@ -10,14 +10,14 @@ export default function EditGrid({
   render,
   select,
   commit,
-  selected,
+  selection,
 }: {
   layout: Layout;
   bucket: Bucket;
   render: (i: Item) => ReactNode;
-  select: (id: string) => void;
+  select: (id: string, multiple?: boolean) => void;
   commit: (positions: Record<string, Box>) => void;
-  selected: string;
+  selection: string[];
 }) {
   const root = useRef<HTMLDivElement>(null);
   const callback = useRef(commit);
@@ -67,10 +67,16 @@ export default function EditGrid({
           gs-min-h="2"
           gs-max-h="30"
           key={i.id}
-          data-selected={selected === i.id}
+          data-selected={selection.includes(i.id)}
         >
           <div
             className="grid-stack-item-content"
+            onClickCapture={(e) => {
+              if (e.ctrlKey || e.metaKey) {
+                e.stopPropagation();
+                select(i.id, true);
+              }
+            }}
             onContextMenu={(e) => {
               e.preventDefault();
               select(i.id);
@@ -79,7 +85,13 @@ export default function EditGrid({
             <div className="home-preview" inert={i.type !== 'links'}>
               {render(i)}
             </div>
-            <div className="home-move" title="Drag to move">
+            <div
+              className="home-move"
+              title="Drag to move"
+              onMouseDownCapture={(e) => {
+                if (e.ctrlKey || e.metaKey) e.stopPropagation();
+              }}
+            >
               <GripHorizontal size={16} />
               {Widgets[i.type][0]}
             </div>

@@ -858,21 +858,6 @@ findbar {
   border: none !important;
   box-shadow: none !important;
 }
-:root[cuqui-auto-hide]:not([inFullscreen], [inDOMFullscreen], [customizing]) #navigator-toolbox {
-  position: fixed !important;
-  inset: 0 0 auto !important;
-  z-index: 50;
-  transition: transform 170ms ease-out;
-}
-:root[cuqui-auto-hide]:not([inFullscreen], [inDOMFullscreen], [customizing]) #navigator-toolbox:not(:hover, :focus-within, :has([open="true"], #urlbar[open])) {
-  transform: translateY(calc(-100% + 5px));
-}
-#main-window[cuqui-auto-hide]:not([inFullscreen], [inDOMFullscreen]) > body #navigator-toolbox {
-  background: var(--cuqui-canvas) !important;
-}
-@media (prefers-reduced-motion: reduce) {
-  #main-window[cuqui-auto-hide] #navigator-toolbox { transition: none !important; }
-}
 
 #cuqui-tabbar-logo {
   width: 32px;

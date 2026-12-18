@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type RefObject, type CSSProperties, 
 import { Copy, Trash2, X, Plus, GripVertical } from 'lucide-react';
 import {
   choices,
+  fonts,
   cleanLayout,
   create,
   factory,
@@ -83,10 +84,16 @@ function StyleEditor({ item, patch }: { item: Item; patch: (v: Look) => void }) 
               {title(k)}
               <select
                 value={look[k] ?? choices[k][0]}
-                onChange={(e) => patch({ ...look, [k]: e.target.value })}
+                onChange={(e) =>
+                  patch({ [k]: e.target.value, ...(k === 'font' ? { family: undefined } : {}) })
+                }
               >
                 {choices[k].map((v) => (
-                  <option key={v} value={v}>
+                  <option
+                    key={v}
+                    value={v}
+                    style={k === 'font' ? { fontFamily: fonts[v as keyof typeof fonts] } : undefined}
+                  >
                     {title(v)}
                   </option>
                 ))}
@@ -100,7 +107,7 @@ function StyleEditor({ item, patch }: { item: Item; patch: (v: Look) => void }) 
           maxLength={60}
           placeholder="Use theme"
           value={look.family || ''}
-          onChange={(e) => patch({ ...look, family: e.target.value.replace(/[^\p{L}\d _-]/gu, '') })}
+          onChange={(e) => patch({ family: e.target.value.replace(/[^\p{L}\d _-]/gu, '') })}
         />
       </label>
       {(['color', 'background', 'stroke'] as const).map((k) => (
@@ -109,7 +116,7 @@ function StyleEditor({ item, patch }: { item: Item; patch: (v: Look) => void }) 
           <input
             type="color"
             value={look[k] || (k === 'background' ? '#252938' : '#ffffff')}
-            onChange={(e) => patch({ ...look, [k]: e.target.value })}
+            onChange={(e) => patch({ [k]: e.target.value })}
           />
         </label>
       ))}
@@ -123,7 +130,7 @@ function StyleEditor({ item, patch }: { item: Item; patch: (v: Look) => void }) 
             max={max}
             step={k === 'weight' ? 100 : 1}
             value={look[k] ?? def}
-            onChange={(v) => patch({ ...look, [k]: v })}
+            onChange={(v) => patch({ [k]: v })}
           />
         );
       })}
@@ -138,6 +145,7 @@ export default function Editor({
   space,
   hideCharacter,
   selected,
+  selection,
   select,
   update,
   change,
@@ -150,6 +158,7 @@ export default function Editor({
   space: string;
   hideCharacter: boolean;
   selected: string;
+  selection: string[];
   select: (id: string) => void;
   update: Update;
   change: Change;
@@ -242,7 +251,7 @@ export default function Editor({
       });
     else if (action === 'Reset layout')
       change((l) => ({ ...factory(l.id, l.name), bg: { ...factory().bg, mode: 'plain' } }));
-    else change((l) => ({ ...l, items: l.items.filter((i) => i.id !== selected) }));
+    else change((l) => ({ ...l, items: l.items.filter((i) => !selection.includes(i.id)) }));
     select('');
   }
   const danger = (action: string) => (
@@ -317,7 +326,13 @@ export default function Editor({
           }}
         >
           <GripVertical size={16} aria-hidden="true" />
-          <strong>{item ? Widgets[item.type][0] : 'Customize'}</strong>
+          <strong>
+            {selection.length > 1
+              ? selection.length + ' selected'
+              : item
+                ? Widgets[item.type][0]
+                : 'Customize'}
+          </strong>
         </div>
         {item && <button onClick={() => select('')}>All widgets</button>}
         <button aria-label="Hide panel" onClick={close}>
@@ -326,7 +341,7 @@ export default function Editor({
       </header>
       <label className="home-mode">
         <span>
-          Free placement<small>Align to nearby edges and centers. Hold Alt to move without snapping.</small>
+          Free placement<small>Align to nearby edges and centers. Hold Shift to move without snapping.</small>
         </span>
         <input
           type="checkbox"
@@ -347,7 +362,25 @@ export default function Editor({
         </details>
       )}
       {error && <small role="alert">{error}</small>}
-      {item ? (
+      <small>Ctrl or Cmd + click to select multiple widgets.</small>
+      {item && selection.length > 1 ? (
+        <>
+          {danger('Remove selected')}
+          <StyleEditor
+            item={item}
+            patch={(look) => {
+              change((l) => ({
+                ...l,
+                items: l.items.map((i) =>
+                  selection.includes(i.id)
+                    ? { ...i, look: Object.keys(look).length ? { ...i.look, ...look } : {} }
+                    : i,
+                ),
+              }));
+            }}
+          />
+        </>
+      ) : item ? (
         <>
           <div className="home-row">
             <button
@@ -382,15 +415,34 @@ export default function Editor({
               />
             </label>
           )}
-          {['pic', 'text', 'countdown'].includes(item.type) && (
+          {['logo', 'pic', 'text', 'countdown'].includes(item.type) && (
             <label>
-              {item.type === 'pic' ? 'Alt text' : 'Text'}
+              {item.type === 'pic' ? 'Alt text' : item.type === 'logo' ? 'Logo text' : 'Text'}
               <input
-                maxLength={400}
+                placeholder={item.type === 'logo' ? 'Cuqui' : undefined}
+                maxLength={item.type === 'logo' ? 60 : 400}
                 value={item.data.text || ''}
                 onChange={(e) => data({ text: e.target.value })}
               />
             </label>
+          )}
+          {item.type === 'logo' && (
+            <>
+              <label>
+                Logo image
+                <input
+                  type="file"
+                  accept={accept}
+                  onChange={(e) => {
+                    void upload(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+              {item.data.media && (
+                <button onClick={() => data({ media: undefined })}>Restore theme logo</button>
+              )}
+            </>
           )}
           {item.type === 'pic' && (
             <label>
@@ -470,7 +522,12 @@ export default function Editor({
                 />
               </label>
             ))}
-          <StyleEditor item={item} patch={(look) => mutate((i) => ({ ...i, look }))} />
+          <StyleEditor
+            item={item}
+            patch={(look) =>
+              mutate((i) => ({ ...i, look: Object.keys(look).length ? { ...i.look, ...look } : {} }))
+            }
+          />
         </>
       ) : (
         <>
@@ -578,8 +635,13 @@ export default function Editor({
           <div className="home-library">
             {kinds.map((k) => (
               <button key={k} disabled={full} onClick={() => add(create(k))}>
-                <span className="widget-sample" aria-hidden="true"><WidgetPreview kind={k} /></span>
-                <span><Plus size={13} />{Widgets[k][0]}</span>
+                <span className="widget-sample" aria-hidden="true">
+                  <WidgetPreview kind={k} />
+                </span>
+                <span>
+                  <Plus size={13} />
+                  {Widgets[k][0]}
+                </span>
               </button>
             ))}
           </div>

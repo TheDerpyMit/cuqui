@@ -199,6 +199,11 @@ function appearance(l: Look, flat: boolean): CSSProperties {
   };
 }
 
+function LogoImage({ media, revision, fallback }: { media?: string; revision: number; fallback: string }) {
+  const url = usePhoto(media, undefined, revision);
+  return <img src={url || fallback} alt="" style={{ objectFit: 'contain' }} />;
+}
+
 export function StartPage({
   themeId,
   shortcuts,
@@ -217,7 +222,9 @@ export function StartPage({
   const [editing, setEditing] = useState(false);
   const panelPosition = useRef<{ x: number; y: number } | null>(null);
   const [panel, show] = useState(false);
-  const [selected, setSelected] = useState('');
+  const [selection, setSelection] = useState<string[]>([]);
+  const selected = selection.at(-1) || '';
+  useEffect(() => setSelection([]), [active]);
   const [notice, setNotice] = useState('');
   const [dragging, setDragging] = useState('');
   const page = useRef<HTMLDivElement>(null);
@@ -336,13 +343,15 @@ export function StartPage({
       }),
       files,
     );
-  const select = (id: string) => {
-    setSelected(id);
+  const select = (id: string, multiple = false) => {
+    setSelection((ids) =>
+      !id ? [] : !multiple ? [id] : ids.includes(id) ? ids.filter((k) => k !== id) : [...ids, id],
+    );
     show(true);
     setEditing(true);
   };
   function toggle() {
-    setSelected('');
+    setSelection([]);
     show(!editing);
     setEditing(!editing);
   }
@@ -459,8 +468,19 @@ export function StartPage({
             defaultValue={shortcut.url}
             aria-label={`Shortcut address for ${shortcut.label}`}
             onChange={(e) => {
-              if (e.target.value.trim())
-                updateShortcut(shortcut.id, { url: normalizeShortcutUrl(e.target.value) });
+              const url = normalizeShortcutUrl(e.target.value);
+              if (!url) return;
+              if (/^https?:\/\/$/i.test(url)) {
+                updateShortcut(shortcut.id, { url });
+                return;
+              }
+              try {
+                const parsed = new URL(url);
+                if (['http:', 'https:'].includes(parsed.protocol) && !parsed.username && !parsed.password)
+                  updateShortcut(shortcut.id, { url });
+              } catch {
+                // Allow editing an incomplete address without dropping the shortcut.
+              }
             }}
             className="cuqui-inset"
             style={{ ...inputStyle, fontFamily: 'var(--font-sans)', fontSize: '11px' }}
@@ -492,8 +512,12 @@ export function StartPage({
             fontFamily: appearance(item.look, true).fontFamily,
           }}
         >
-          <img src={themeId === 'astolfo-blossom' ? './cuqui-astolfo.png' : './cuqui-icon.png'} alt="" />
-          Cuqui
+          <LogoImage
+            media={item.data.media}
+            revision={mediaRevision}
+            fallback={themeId === 'astolfo-blossom' ? './cuqui-astolfo.png' : './cuqui-icon.png'}
+          />
+          {item.data.text?.trim() || 'Cuqui'}
         </h1>
       ) : type === 'search' ? (
         <SearchBox
@@ -621,7 +645,7 @@ export function StartPage({
               : undefined
           }
         >
-          {layout.freePlacement ? (
+          {layout.freePlacement || (editing && !flow && selection.length > 1) ? (
             <Suspense fallback={null}>
               <FreeCanvas
                 key={layout.id + bucket}
@@ -629,10 +653,20 @@ export function StartPage({
                 bucket={bucket}
                 editing={editing}
                 viewportHeight={dimensions.height}
-                selected={selected}
+                selection={selection}
                 select={select}
                 render={render}
-                commit={(id, box) => change((l) => commitFree(l, bucket, id, box))}
+                grid={!layout.freePlacement}
+                commit={(id, changes) =>
+                  change((l) =>
+                    l.freePlacement
+                      ? Object.entries(changes).reduce(
+                          (next, [key, box]) => commitFree(next, bucket, key, box),
+                          l,
+                        )
+                      : commitPositions(l, bucket, gridFromFree(changes, dimensions.width, bucket, id)),
+                  )
+                }
               />
             </Suspense>
           ) : editing && !flow ? (
@@ -642,7 +676,7 @@ export function StartPage({
                 bucket={bucket}
                 render={render}
                 select={select}
-                selected={selected}
+                selection={selection}
                 commit={(next) => change((l) => commitPositions(l, bucket, next))}
               />
             </Suspense>
@@ -678,19 +712,15 @@ export function StartPage({
                 layout={layout}
                 bucket={bucket}
                 editing
-                selected={selected}
+                selection={selection}
                 select={select}
                 render={render}
                 initial={preset}
                 grid
                 viewportHeight={dimensions.height}
-                commit={(id, box) =>
+                commit={(id, changes) =>
                   change((l) =>
-                    commitPositions(
-                      l,
-                      bucket,
-                      gridFromFree({ ...preset, [id]: box }, dimensions.width, bucket, id),
-                    ),
+                    commitPositions(l, bucket, gridFromFree(changes, dimensions.width, bucket, id)),
                   )
                 }
               />
@@ -701,14 +731,15 @@ export function StartPage({
       {editing && panel && (
         <Suspense fallback={null}>
           <Editor
-            key={layout.id + selected}
+            key={layout.id + JSON.stringify(selection)}
             panelPosition={panelPosition}
             profile={profile}
             layout={layout}
             space={activeSpace}
             hideCharacter={!!layout.legacy && !!legacy.hiddenSearchCharacters?.[themeId]}
-            selected={selected}
+            selection={selection}
             select={select}
+            selected={selected}
             update={update}
             change={change}
             shortcuts={shortcutEditor}

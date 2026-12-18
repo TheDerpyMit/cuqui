@@ -8,7 +8,13 @@ import { typingPhase } from "moz-src:///browser/components/cuqui/CuquiTypingEven
 const ENABLED = "cuqui.keyboardSounds.enabled";
 const PACK = "cuqui.keyboardSounds.pack";
 const VOLUME = "cuqui.keyboardSounds.volume";
-const PACKS = { click: "Click", pop: "Pop", "nk-creams": "NK Creams", typewriter: "Typewriter" };
+const PACKS = { click: "Click", pop: "Pop", "nk-creams": "NK Creams", typewriter: "Typewriter",
+  "cherrymx-blue-abs": "Cherry MX Blue · ABS",
+  "cherrymx-brown-pbt": "Cherry MX Brown · PBT",
+  "cherrymx-red-abs": "Cherry MX Red · ABS",
+  "eg-crystal-purple": "Everglide Crystal Purple",
+  "topre-purple-hybrid-pbt": "Topre Purple Hybrid · PBT",
+};
 const BASE = "chrome://cuqui/content/webui/keyboard-sounds/";
 const states = new WeakMap();
 let observing = false;
@@ -139,6 +145,8 @@ export const CuquiKeyboard = {
     }
     const pressed = new Set();
     const onKey = event => {
+      // The settings exercise plays its own preview, even with global sounds off.
+      if (event.composedPath()[0]?.hasAttribute?.("data-cuqui-sound-test")) return;
       if (!Services.prefs.getBoolPref(ENABLED, false)) {
         pressed.clear();
         return;

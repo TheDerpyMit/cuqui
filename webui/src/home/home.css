@@ -1,3 +1,33 @@
+@font-face {
+  font-family: 'League Spartan';
+  src: url('/fonts/league-spartan.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/inter.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Montserrat';
+  src: url('/fonts/montserrat.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Playfair Display';
+  src: url('/fonts/playfair-display.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Roboto Mono';
+  src: url('/fonts/roboto-mono.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
 .home-back {
   position: absolute; inset: 0; pointer-events: none;
   background-position: center; background-size: cover;
@@ -87,7 +117,7 @@
 .home-notice { left: 16px; z-index: 151; }
 .home-panel {
   max-height: calc(100% - 94px); overflow: auto; display: flex; flex-direction: column;
-  font: 13px/1.45 var(--font-sans,system-ui); gap: 12px; scrollbar-width: thin;
+  font: 13px/1.45 var(--font-sans,system-ui); gap: 12px; scrollbar-width: none;
 }
 .home-panel > * { flex: none; }
 .home-panel header { position: sticky; top: -16px; background: inherit; z-index: 1; padding: 6px 0; }
@@ -231,3 +261,5 @@
 .home-panel-grip:active { cursor: grabbing; }
 .home-panel-grip svg { flex: none; color: var(--ink-secondary); }
 .home-panel-grip strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.home-panel::-webkit-scrollbar { display: none; }

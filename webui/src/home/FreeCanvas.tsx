@@ -22,7 +22,7 @@ export default function FreeCanvas({
   initial,
   grid = false,
   viewportHeight,
-  selected,
+  selection,
   select,
   commit,
 }: {
@@ -33,12 +33,14 @@ export default function FreeCanvas({
   initial?: Record<string, FreeBox>;
   grid?: boolean;
   viewportHeight: number;
-  selected: string;
-  select: (id: string) => void;
-  commit: (id: string, box: FreeBox) => void;
+  selection: string[];
+  select: (id: string, multiple?: boolean) => void;
+  commit: (id: string, changes: Record<string, FreeBox>) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const positions = initial ? { ...initial } : freePositions(layout.items, bucket);
+  const positions = initial
+    ? { ...initial }
+    : freePositions(grid ? layout.items.map((i) => ({ ...i, free: undefined })) : layout.items, bucket);
   const drag = useRef<{
     pointer: number;
     id: string;
@@ -48,13 +50,45 @@ export default function FreeCanvas({
     width: number;
     resize: boolean;
   } | null>(null);
-  const [preview, setPreview] = useState<{ id: string; box: FreeBox; guides: Guides }>();
+  const [preview, setPreview] = useState<{ changes: Record<string, FreeBox>; guides: Guides }>();
+  function group(id: string, resize: boolean) {
+    return !resize && selection.includes(id) ? selection.filter((key) => positions[key]) : [id];
+  }
+  function changesFor(id: string, box: FreeBox, resize: boolean) {
+    const ids = group(id, resize);
+    const changes: Record<string, FreeBox> = {};
+    if (ids.length === 1) changes[id] = box;
+    else {
+      const members = ids.map((key) => positions[key]);
+      const dx = Math.max(
+        ...members.map((p) => -p.x),
+        Math.min(box.x - positions[id].x, ...members.map((p) => 1 - p.x - p.w)),
+      );
+      const dy = Math.max(
+        ...members.map((p) => -p.y),
+        Math.min(box.y - positions[id].y, ...members.map((p) => 54000 - p.y)),
+      );
+      for (const key of ids) {
+        const p = positions[key];
+        changes[key] = { ...p, x: p.x + dx, y: p.y + dy };
+      }
+    }
+    return changes;
+  }
+  function save(id: string, changes: Record<string, FreeBox>) {
+    commit(
+      id,
+      grid
+        ? { ...changes, ...Object.fromEntries(Object.entries(positions).filter(([key]) => !changes[key])) }
+        : changes,
+    );
+  }
   function cancel() {
     drag.current = null;
     setPreview(undefined);
   }
   function begin(e: PointerEvent<HTMLButtonElement>, id: string, resize: boolean) {
-    if (e.button !== 0 || drag.current) return;
+    if (e.button !== 0 || drag.current || e.ctrlKey || e.metaKey) return;
     const rect = root.current!.getBoundingClientRect();
     if (!rect.width) return;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -90,21 +124,25 @@ export default function FreeCanvas({
         h: snapped.h * 36,
         layer: box.layer,
       };
-    } else if (!e.altKey) {
+    } else if (!e.shiftKey) {
       ({ box, guides } = snapFree(
         box,
         Object.entries(positions)
-          .filter(([id]) => id !== d.id)
+          .filter(([id]) => !group(d.id, d.resize).includes(id))
           .map(([, p]) => p),
         d.width,
         viewportHeight,
         d.resize,
       ));
     }
+    const changes = changesFor(d.id, box, d.resize);
+    // A second member can hit the canvas edge before the dragged widget.
+    if (Math.abs(changes[d.id].x - box.x) > 1e-6) delete guides.x;
+    if (Math.abs(changes[d.id].y - box.y) > 1e-6) delete guides.y;
     if (finish) {
       cancel();
-      commit(d.id, box);
-    } else setPreview({ id: d.id, box, guides });
+      save(d.id, changes);
+    } else setPreview({ changes, guides });
   }
   function nudge(e: KeyboardEvent, id: string, resize: boolean) {
     if (e.key === 'Escape' && drag.current) {
@@ -113,22 +151,22 @@ export default function FreeCanvas({
       return;
     }
     const width = root.current!.getBoundingClientRect().width;
-    const stepX = grid ? width / cols(bucket) : e.shiftKey ? 10 : 1;
-    const stepY = grid ? 36 : e.shiftKey ? 10 : 1;
+    const stepX = grid ? width / cols(bucket) : e.shiftKey ? 1 : 5;
+    const stepY = grid ? 36 : e.shiftKey ? 1 : 5;
     const dx = e.key === 'ArrowRight' ? stepX : e.key === 'ArrowLeft' ? -stepX : 0;
     const dy = e.key === 'ArrowDown' ? stepY : e.key === 'ArrowUp' ? -stepY : 0;
     if ((!dx && !dy) || e.altKey || e.metaKey || e.ctrlKey) return;
     e.preventDefault();
-    commit(id, moveFree(positions[id], width, dx, dy, resize));
+    save(id, changesFor(id, moveFree(positions[id], width, dx, dy, resize), resize));
   }
-  if (preview && editing) positions[preview.id] = preview.box;
+  const visible = editing ? { ...positions, ...preview?.changes } : positions;
   return (
     <div
       ref={root}
       className="home-free"
       data-editing={editing}
       data-preset={!!initial}
-      style={{ height: Math.max(0, ...Object.values(positions).map((p) => p.y + p.h)) }}
+      style={{ height: Math.max(0, ...Object.values(visible).map((p) => p.y + p.h)) }}
       onPointerMove={(e) => track(e)}
       onPointerUp={(e) => track(e, true)}
       onPointerCancel={cancel}
@@ -143,9 +181,9 @@ export default function FreeCanvas({
       {layout.items
         .filter((i) => positions[i.id])
         .map((i) => {
-          const p = positions[i.id],
+          const p = visible[i.id],
             name = Widgets[i.type][0];
-          const active = editing && selected === i.id;
+          const active = editing && selection.includes(i.id);
           const handle = (resize: boolean) => ({
             onPointerDown: (e: PointerEvent<HTMLButtonElement>) => begin(e, i.id, resize),
             onKeyDown: (e: KeyboardEvent) => nudge(e, i.id, resize),
@@ -163,11 +201,17 @@ export default function FreeCanvas({
                 width: p.w * 100 + '%',
                 top: p.y,
                 height: p.h,
-                zIndex: editing && preview?.id === i.id ? 51 : active ? 50 : p.layer,
+                zIndex: editing && preview?.changes[i.id] ? 51 : active ? 50 : p.layer,
               }}
             >
               <div
                 className="home-free-body"
+                onClickCapture={(e) => {
+                  if (editing && (e.ctrlKey || e.metaKey)) {
+                    e.stopPropagation();
+                    select(i.id, true);
+                  }
+                }}
                 onContextMenu={
                   editing
                     ? (e) => {
@@ -185,7 +229,7 @@ export default function FreeCanvas({
                     <button
                       className="home-move"
                       aria-label={'Move ' + name}
-                      title={grid ? 'Drag to move on grid' : 'Drag to move • Alt bypasses alignment guides'}
+                      title={grid ? 'Drag to move on grid' : 'Drag to move • Shift bypasses alignment guides'}
                       {...handle(false)}
                     >
                       <GripHorizontal size={16} />
@@ -198,7 +242,7 @@ export default function FreeCanvas({
                       className="home-resize"
                       aria-label={'Resize ' + name}
                       title={
-                        grid ? 'Drag to resize on grid' : 'Drag to resize • Alt bypasses alignment guides'
+                        grid ? 'Drag to resize on grid' : 'Drag to resize • Shift bypasses alignment guides'
                       }
                       {...handle(true)}
                     >

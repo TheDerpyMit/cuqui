@@ -21,6 +21,20 @@ import {
   gridFromFree,
 } from '../src/home/model.ts';
 
+test('logo choices survive profile reload without exporting local media references', () => {
+  const layout = factory();
+  const logo = layout.items.find(item => item.type === 'logo');
+  logo.data = { text: 'Orbit', media: 'local-logo' };
+  for (const font of ['League Spartan', 'Times New Roman', 'Inter', 'Montserrat', 'Playfair Display', 'Roboto Mono']) {
+    logo.look = { font };
+    const saved = cleanLayout(layout).items.find(item => item.type === 'logo');
+    assert.equal(saved.data.text, 'Orbit');
+    assert.equal(saved.data.media, 'local-logo');
+    assert.equal(saved.look.font, font);
+    assert.equal(cleanLayout(layout, true).items.find(item => item.type === 'logo').data.media, undefined);
+  }
+});
+
 test('fresh and legacy profile migration', () => {
   const fresh = fromLegacy({});
   assert.deepEqual(
@@ -237,6 +251,46 @@ test('smart resize snaps the moving corner without moving the top-left, and avoi
   assert.deepEqual(result.guides, { x: 500, y: 200 });
 });
 
+test('saved effects migrate retired choices and can be reselected after a preset', () => {
+  const between = (from, to) => src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from)));
+  const values = new Map();
+  const read = (key, fallback) => values.get(key) ?? fallback;
+  const api = vm.runInNewContext(
+    between('const VALID_THEMES', 'const windowTimers') +
+    between('const CUSTOM_THEMES_PREF', 'function normalizeShortcuts') +
+    ';({getAppearanceFromPrefs,' + between('    saveEffect(label', '    openDesigner(') +
+    between('    setAppearance(patch)', '    async setDefaultBrowser()') + '})',
+    {
+      Services: {
+        prefs: {
+          getStringPref: read, setStringPref: (key, value) => values.set(key, value),
+          getBoolPref: read, getIntPref: read, prefHasUserValue: () => false,
+        },
+        appinfo: { OS: 'WINNT' }, uuid: { generateUUID: () => 1 },
+      },
+      isHexColor: () => false, lightweightDefault: false, readFrostColor: () => '',
+      broadcastState: () => {}, pageUrl: page => page, doc: { documentURI: 'effects' },
+    },
+  );
+  for (const old of ['aurora-drift', 'liquid-silk']) {
+    values.set('cuqui.shader', old);
+    assert.equal(api.getAppearanceFromPrefs().shader, 'fluid-warp');
+  }
+  const code = 'vec3 effect(vec2 uv, float time) { return base; }';
+  const image = 'data:image/webp;base64,AAAA';
+  assert.ok(api.saveEffect('Tidal', code, image));
+  assert.equal(api.saveEffect('tidal', code), false);
+  assert.equal(api.saveEffect('Big', 'a'.repeat(8193)), false);
+  const state = api.getAppearanceFromPrefs();
+  assert.equal(state.shader, 'effect-1');
+  assert.equal(state.effects[0].source, code);
+  assert.equal(state.effects[0].thumbnail, image);
+  api.setAppearance({ shader: 'fluid-warp' });
+  assert.equal(api.getAppearanceFromPrefs().shader, 'fluid-warp');
+  api.setAppearance({ shader: 'effect-1' });
+  assert.equal(api.getAppearanceFromPrefs().shader, 'effect-1');
+});
+
 test('private home redirects only the built-in landing pages', () => {
   const route = vm.runInNewContext(
     '(' +
@@ -311,11 +365,113 @@ test('private start exposes only private search and web navigation in its origin
   await bridge.navigate('hello');
   await bridge.navigate('https://example.org');
   await bridge.navigate('chrome://settings');
-  assert.deepEqual(queries, ['hello', 'chrome://settings']);
+  assert.deepEqual(queries, ['hello']);
   assert.equal(loads[0][1].postData, 'post');
   assert.equal(loads[0][1].triggeringPrincipal.privateBrowsingId, 1);
   assert.equal(loads[1][0].url, 'https://example.org');
   browser.browsingContext.usePrivateBrowsing = false;
   await bridge.navigate('outside');
-  assert.equal(loads.length, 3);
+  assert.equal(loads.length, 2);
+});
+
+test('internal navigation is limited to known pages and validated web destinations', () => {
+  const base = 'chrome://cuqui/content/webui/index.html';
+  const api = vm.runInNewContext(
+    src.slice(src.indexOf('function pageUrl('), src.indexOf('function detectLightweightMode(')) +
+      ';({resolveInputToUrl, isCuquiWebUIRoute, isTrustedNavigationTarget, webNavigationURL})',
+    { URL, CUQUI_WEBUI_BASE: base },
+  );
+  assert.equal(api.resolveInputToUrl('example.org'), 'https://example.org/');
+  assert.equal(api.resolveInputToUrl('localhost:3000'), 'http://localhost:3000/');
+  assert.equal(api.resolveInputToUrl('cuqui://theme'), base + '?page=theme');
+  assert.equal(api.resolveInputToUrl('about:addons'), 'about:addons');
+  for (const input of ['file:///sample.txt', 'data:text/plain,example', 'about:config',
+    base + '?page=theme', 'https://user:pass@example.org', 'https://']) {
+    assert.equal(api.resolveInputToUrl(input), null, input);
+  }
+  assert.ok(api.isCuquiWebUIRoute(base + '?page=theme#updates'));
+  assert.ok(!api.isCuquiWebUIRoute(base + '?page=unknown'));
+  assert.ok(!api.isCuquiWebUIRoute(base + '.other?page=start'));
+  assert.ok(!api.isTrustedNavigationTarget('https://example.org/'));
+  const normalize = vm.runInNewContext(
+    src.slice(src.indexOf('function webNavigationURL('), src.indexOf('function isTrustedNavigationTarget(')) +
+    src.slice(src.indexOf('function normalizeShortcuts('), src.indexOf('function getShortcuts(')) +
+    ';normalizeShortcuts', { URL },
+  );
+  const shortcuts = normalize([{url:'https://'}, {url:'example.org'}, {url:'file:///sample.txt'}]);
+  assert.deepEqual(Array.from(shortcuts, item => item.url), ['https://', 'https://example.org']);
+});
+
+test('normal navigation uses the originating tab and grants privileges only to explicit internal actions', async () => {
+  const base = 'chrome://cuqui/content/webui/index.html';
+  const doc = {}, loads = [];
+  const browser = {isConnected:true, contentDocument:doc, browsingContext:{originAttributes:{userContextId:2}},
+    loadURI:(uri, opts)=>loads.push([uri,opts])};
+  const contentWin = {browsingContext:{top:{embedderElement:browser}},windowUtils:{isHandlingUserInput:false}};
+  const uri = value => ({value, schemeIs: scheme=>value.startsWith(scheme + ':')});
+  let resolveEngine;
+  const api = vm.runInNewContext(
+    src.slice(src.indexOf('function pageUrl('), src.indexOf('function detectLightweightMode(')) +
+    ';({' + src.slice(src.indexOf('    async navigate(input) {'), src.indexOf('    completeOnboarding()')) + '})',
+    {URL, CUQUI_WEBUI_BASE:base, doc, contentWin, homePrivate:()=>false, matchBang:()=>null,
+      Services:{io:{newURI:uri},scriptSecurityManager:{getSystemPrincipal:()=> 'system',createNullPrincipal:attrs=>attrs}},
+      ChromeUtils:{importESModule:()=>({SearchService:{getDefault:()=>new Promise(resolve=>{resolveEngine=resolve})}})}},
+  );
+  await api.navigate('https://example.org');
+  assert.equal(loads[0][0].value,'https://example.org/');
+  assert.deepEqual(loads[0][1].triggeringPrincipal,{userContextId:2});
+  await api.navigate('cuqui://theme');
+  assert.equal(loads.length,1);
+  contentWin.windowUtils.isHandlingUserInput=true;
+  await api.navigate('cuqui://theme');
+  assert.equal(loads[1][1].triggeringPrincipal,'system');
+  await api.navigate('file:///sample.txt');
+  assert.equal(loads.length,2);
+  const pending=api.navigate('test search');
+  browser.contentDocument={};
+  resolveEngine({getSubmission:()=>({uri:uri('https://search.example/')})});
+  await pending;
+  assert.equal(loads.length,2);
+});
+
+test('state broadcasts never send the normal profile snapshot to private new tabs', () => {
+  const base = 'chrome://cuqui/content/webui/index.html';
+  const events = [];
+  const browser = (priv, page) => ({
+    browsingContext:{usePrivateBrowsing:priv},
+    currentURI:{spec:base+'?page='+page},
+    contentWindow:{CustomEvent:class {constructor(type, init){this.detail=init.detail;}},
+      dispatchEvent:event=>events.push([priv,event.detail])},
+  });
+  const win = {gBrowser:{tabs:[browser(true,'start'),browser(false,'start'),browser(false,'unknown')].map(linkedBrowser=>({linkedBrowser}))}};
+  const broadcast = vm.runInNewContext(
+    src.slice(src.indexOf('function pageUrl('),src.indexOf('function resolveInputToUrl(')) +
+    src.slice(src.indexOf('function broadcastState('),src.indexOf('function attachWebUIBridge(')) +
+    ';broadcastState',
+    {CUQUI_WEBUI_BASE:base,isInContentPage:()=>false,buildStateSnapshot:()=>({fixture:'profile state'}),Cu:{cloneInto:value=>value}},
+  );
+  broadcast(win);
+  assert.deepEqual(events, [[false,{fixture:'profile state'}]]);
+});
+
+test('untrusted documents and subframes are rejected before bridge attachment', () => {
+  const base = 'chrome://cuqui/content/webui/index.html';
+  const guard = src.slice(src.indexOf('function attachWebUIBridge('),src.indexOf('  const getChromeWin ='));
+  const attach = vm.runInNewContext(
+    src.slice(src.indexOf('function pageUrl('),src.indexOf('function resolveInputToUrl(')) +
+    guard + 'return true; };attachWebUIBridge', {CUQUI_WEBUI_BASE:base},
+  );
+  for(const [uri, system, parent, expected] of [
+    [base+'?page=start',true,null,true],
+    [base+'?page=start',false,null,undefined],
+    [base+'?page=start',true,{},undefined],
+    [base+'?page=unknown',true,null,undefined],
+    ['https://example.org',false,null,undefined],
+  ]) {
+    const doc = {documentURI:uri, nodePrincipal:{isSystemPrincipal:system}};
+    doc.defaultView={document:doc,browsingContext:{parent}};
+    assert.equal(attach(doc),expected);
+  }
+  const manifest = readFileSync(new URL('../../gecko/overlay/browser/components/cuqui/jar.mn',import.meta.url),'utf8');
+  assert.ok(!manifest.includes('contentaccessible=yes'));
 });
