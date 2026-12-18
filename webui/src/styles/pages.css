@@ -128,16 +128,6 @@
   .start-links button:hover { transform: translateY(-3px); }
 }
 
-.home-options, .home-options label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.home-options { flex-wrap: wrap; font-size: 13px; }
-.home-options small { color: var(--ink-secondary); font-size: 11px; }
-.home-options { gap: 14px; border-bottom: 1px solid var(--border-glass); padding-bottom: 16px; }
-.home-options button { color: var(--accent-primary); }
-.home-options input[type=checkbox] { appearance: auto; accent-color: var(--accent-primary); }
 .start-links[data-compact=true] button { width: 66px; font-size: 11px; }
 .start-links[data-compact=true] span:first-child { width: 36px; line-height: 36px; font-size: 16px; }
 .start-links button:active { cursor: grabbing; }
@@ -156,11 +146,10 @@
 .resource-gauge path { fill: none; stroke-width: 9; stroke-linecap: round; }
 .resource-gauge line { transform-origin: 90px 87px; stroke-width: 3; stroke-linecap: round; }
 .resource-gauge b { font-size: clamp(16px, 3vw, 23px); }
-.start-content .customize-card { background: var(--bg-canvas-mid); box-shadow: 0 16px 48px #0002; }
 .shortcut-edit { padding: 8px; background: var(--glass-elevated); border-radius: 10px; }
 @media (prefers-reduced-motion: no-preference) {
   .resource-gauge line, .resource-gauge path { transition: transform 550ms ease-out, stroke-dashoffset 550ms ease-out; }
-  .customize-card, .shortcut-edit, .start-links button { animation: arrive 180ms ease-out backwards; }
+  .shortcut-edit, .start-links button { animation: arrive 180ms ease-out backwards; }
   .start-links button { transition: transform 130ms ease-out, background 130ms; }
   .start-links button:hover { transform: translateY(-3px); }
 }
@@ -521,104 +510,6 @@
   color: var(--ink-secondary);
   font-size: 13px;
   font-weight: 600;
-}
-
-.start-content .customize-card {
-  position: relative;
-  z-index: 2;
-  min-width: 0;
-  max-height: min(640px, 68vh);
-  overflow: auto;
-  scrollbar-width: thin;
-}
-.customize-card .home-options {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-}
-.home-options > strong:not(:first-child) {
-  border-top: 1px solid var(--border-glass);
-  padding-top: 14px;
-}
-.custom-row, .color-choices, .background-actions, .layout-options {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 9px;
-}
-.custom-row { justify-content: space-between; }
-.home-options .picker-button {
-  background: var(--glass-elevated);
-  border: 1px solid var(--border-glass);
-  border-radius: 10px;
-  color: var(--ink-primary);
-  padding: 8px 12px;
-  font-size: 12px;
-}
-.home-options .picker-button {
-  position: relative;
-  gap: 7px;
-  overflow: hidden;
-  font-variant-numeric: tabular-nums;
-}
-.picker-button input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-.picker-button input::file-selector-button { cursor: pointer; }
-.home-options .picker-button:hover { background: var(--glass-hover); }
-.color-choices button[aria-pressed] {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  padding: 0;
-  border: 1px solid #8885;
-}
-.color-choices button[aria-pressed=true], .color-choices button[aria-pressed]:hover {
-  outline: 2px solid var(--ink-primary);
-  outline-offset: 2px;
-}
-.picker-button:focus-within {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 2px;
-}
-.layout-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 12px 22px; }
-.layout-options label { flex-direction: row-reverse; justify-content: space-between; }
-.home-options label:has(input[type=checkbox]) { cursor: pointer; min-height: 24px; }
-.home-options label:has(input:disabled) { opacity: .55; cursor: default; }
-.customize-card .home-options input[type=checkbox] {
-  appearance: none;
-  flex: none;
-  width: 32px;
-  height: 18px;
-  padding: 3px;
-  margin: 0;
-  border: none;
-  border-radius: 99px;
-  cursor: inherit;
-  background: color-mix(in srgb, var(--ink-primary) 28%, transparent);
-}
-.customize-card .home-options input[type=checkbox]::before {
-  content: "";
-  display: block;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: white;
-  box-shadow: 0 1px 3px #0003;
-}
-.customize-card .home-options input[type=checkbox]:checked { background: var(--accent-primary); }
-.customize-card .home-options input[type=checkbox]:checked::before {
-  transform: translateX(14px);
-  background: var(--ink-on-accent, white);
-}
-.customize-card small { color: var(--ink-secondary); line-height: 1.45; }
-@media (prefers-reduced-motion: no-preference) {
-  .home-options input[type=checkbox]::before { transition: transform 150ms ease; }
 }
 
 [data-theme="alya"] .start-search-character {

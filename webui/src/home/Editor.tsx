@@ -1,0 +1,527 @@
+import { useState, type CSSProperties, type ReactNode } from 'react';
+import { Copy, Trash2, X, Plus } from 'lucide-react';
+import {
+  choices,
+  cleanLayout,
+  create,
+  factory,
+  kinds,
+  ranges,
+  uid,
+  Widgets,
+  type Background,
+  type Data,
+  type Item,
+  type Layout,
+  type Look,
+  type Profile,
+} from './model';
+import { shrinkImage } from './profile';
+import { WeatherCityPicker } from '../components/WeatherCityPicker';
+
+type Files = Map<string, Blob>;
+type Update = (fn: (p: Profile) => Profile, files?: Files) => void;
+export type Change = (fn: (l: Layout) => Layout, files?: Files) => void;
+const accept = 'image/png,image/jpeg,image/webp';
+const titles: Record<string, string> = {
+  size: 'Font size',
+  alpha: 'Background opacity',
+  gap: 'Spacing',
+  stroke: 'Border color',
+  color: 'Text color',
+  family: 'Installed font',
+};
+const title = (k: string) => titles[k] || k[0].toUpperCase() + k.slice(1);
+function Slider({
+  name,
+  min = 0,
+  max,
+  step = 1,
+  value,
+  onChange,
+}: {
+  name: string;
+  min?: number;
+  max: number;
+  step?: number;
+  value: number;
+  onChange: (n: number) => void;
+}) {
+  const label = title(name);
+  const unit = ['alpha', 'opacity', 'dim'].includes(name) ? '%' : name === 'weight' ? '' : 'px';
+  return (
+    <label className="home-slider">
+      <span>{label}</span>
+      <output>
+        {value}
+        {unit}
+      </output>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        aria-label={label}
+        aria-valuetext={value + unit}
+        style={{ '--fill': ((value - min) / (max - min)) * 100 + '%' } as CSSProperties}
+        onChange={(e) => onChange(e.target.valueAsNumber)}
+      />
+    </label>
+  );
+}
+function StyleEditor({ item, patch }: { item: Item; patch: (v: Look) => void }) {
+  const look = item.look;
+  return (
+    <details open>
+      <summary>Appearance</summary>
+      {(Object.keys(choices) as (keyof typeof choices)[]).map(
+        (k) =>
+          (item.type === 'pic' || !['fit', 'ratio'].includes(k)) && (
+            <label key={k}>
+              {title(k)}
+              <select
+                value={look[k] ?? choices[k][0]}
+                onChange={(e) => patch({ ...look, [k]: e.target.value })}
+              >
+                {choices[k].map((v) => (
+                  <option key={v} value={v}>
+                    {title(v)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ),
+      )}
+      <label>
+        Installed font
+        <input
+          maxLength={60}
+          placeholder="Use theme"
+          value={look.family || ''}
+          onChange={(e) => patch({ ...look, family: e.target.value.replace(/[^\p{L}\d _-]/gu, '') })}
+        />
+      </label>
+      {(['color', 'background', 'stroke'] as const).map((k) => (
+        <label key={k}>
+          {title(k)}
+          <input
+            type="color"
+            value={look[k] || (k === 'background' ? '#252938' : '#ffffff')}
+            onChange={(e) => patch({ ...look, [k]: e.target.value })}
+          />
+        </label>
+      ))}
+      {(Object.keys(ranges) as (keyof typeof ranges)[]).map((k) => {
+        const [min, max, def] = ranges[k];
+        return (
+          <Slider
+            key={k}
+            name={k}
+            min={min}
+            max={max}
+            step={k === 'weight' ? 100 : 1}
+            value={look[k] ?? def}
+            onChange={(v) => patch({ ...look, [k]: v })}
+          />
+        );
+      })}
+      <button onClick={() => patch({})}>Use theme defaults</button>
+    </details>
+  );
+}
+export default function Editor({
+  profile,
+  layout,
+  space,
+  hideCharacter,
+  selected,
+  select,
+  update,
+  change,
+  shortcuts,
+  close,
+}: {
+  profile: Profile;
+  layout: Layout;
+  space: string;
+  hideCharacter: boolean;
+  selected: string;
+  select: (id: string) => void;
+  update: Update;
+  change: Change;
+  shortcuts: ReactNode;
+  close: () => void;
+}) {
+  const [error, message] = useState('');
+  const [confirm, ask] = useState('');
+  const item = layout.items.find((i) => i.id === selected);
+  const full = layout.items.length >= 48;
+  const pinned = !!profile.spaces[space];
+  function mutate(fn: (i: Item) => Item, files?: Files) {
+    change((l) => ({ ...l, items: l.items.map((i) => (i.id === selected ? fn(i) : i)) }), files);
+  }
+  function data(v: Data) {
+    mutate((i) => ({ ...i, data: { ...i.data, ...v } }));
+  }
+  function background(v: Partial<Background>, files?: Files) {
+    change((l) => ({ ...l, bg: { ...l.bg, ...v } }), files);
+  }
+  function add(i: Item) {
+    if (full) return;
+    change((l) => ({ ...l, flow: false, items: [...l.items, i] }));
+    select(i.id);
+  }
+  function activate(id: string, extra?: Layout, files?: Files) {
+    update(
+      (p) => ({
+        ...p,
+        layouts: extra ? [...p.layouts, extra] : p.layouts,
+        ...(pinned ? { spaces: { ...p.spaces, [space]: id } } : { active: id }),
+      }),
+      files,
+    );
+    select('');
+  }
+  function save(l: Layout, files?: Files) {
+    if (profile.layouts.length >= 16) return message('Remove a layout first.');
+    activate(l.id, l, files);
+  }
+  async function upload(file?: File, wall = false) {
+    if (!file) return;
+    try {
+      const { id, blob } = await shrinkImage(file);
+      const files = new Map([[id, blob]]);
+      if (wall) background({ mode: 'photo', media: id }, files);
+      else mutate((i) => ({ ...i, data: { ...i.data, media: id } }), files);
+      message('');
+    } catch {
+      message('Choose a PNG, JPEG or WebP under 16 MB.');
+    }
+  }
+  async function restore(file?: File) {
+    if (!file) return;
+    try {
+      if (file.size > 4000000) throw Error();
+      const raw = JSON.parse(await file.text());
+      if (raw.version !== 1) throw Error();
+      save(cleanLayout(raw.layout, true));
+    } catch {
+      message('Choose a valid Cuqui layout file under 4 MB.');
+    }
+  }
+  function download() {
+    const safe = cleanLayout(layout, true);
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify({ version: 1, layout: safe })], { type: 'application/json' }),
+    );
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'cuqui-layout.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+  function destructive(action: string) {
+    if (action !== confirm) {
+      ask(action);
+      return;
+    }
+    ask('');
+    if (action === 'Delete layout')
+      update((p) => {
+        const layouts = p.layouts.filter((l) => l.id !== layout.id);
+        return {
+          ...p,
+          layouts,
+          active: p.active === layout.id ? layouts[0].id : p.active,
+          spaces: Object.fromEntries(Object.entries(p.spaces).filter(([, id]) => id !== layout.id)),
+        };
+      });
+    else if (action === 'Reset layout')
+      change((l) => ({ ...factory(l.id, l.name), bg: { ...factory().bg, mode: 'plain' } }));
+    else change((l) => ({ ...l, items: l.items.filter((i) => i.id !== selected) }));
+    select('');
+  }
+  const danger = (action: string) => (
+    <button onClick={() => destructive(action)}>
+      <Trash2 size={14} />
+      {confirm === action ? 'Confirm ' + action.toLowerCase() : action}
+    </button>
+  );
+  const bg = layout.bg;
+  return (
+    <aside className="home-panel" aria-label="Customize new tab">
+      <header>
+        <strong>{item ? Widgets[item.type][0] : 'Customize'}</strong>
+        {item && <button onClick={() => select('')}>All widgets</button>}
+        <button aria-label="Hide panel" onClick={close}>
+          <X size={17} />
+        </button>
+      </header>
+      <label className="home-mode">
+        <span>
+          Free placement<small>Move and resize without snapping. Widgets can overlap.</small>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          aria-label="Free placement"
+          checked={!!layout.freePlacement}
+          onChange={() => change((l) => ({ ...l, freePlacement: !l.freePlacement }))}
+        />
+      </label>
+      {layout.freePlacement && !item && layout.items.length > 0 && (
+        <details>
+          <summary>Find a widget</summary>
+          {layout.items.map((i, n) => (
+            <button key={i.id} onClick={() => select(i.id)}>
+              {n + 1}. {Widgets[i.type][0]}
+            </button>
+          ))}
+        </details>
+      )}
+      {error && <small role="alert">{error}</small>}
+      {item ? (
+        <>
+          <div className="home-row">
+            <button
+              disabled={full}
+              onClick={() => add({ ...item, id: uid(), positions: {}, free: undefined })}
+            >
+              <Copy size={14} />
+              Duplicate
+            </button>
+            {danger('Remove widget')}
+          </div>
+          {item.type === 'links' && (
+            <>
+              <label>
+                Compact tiles
+                <input
+                  type="checkbox"
+                  checked={!!item.data.compact}
+                  onChange={(e) => data({ compact: e.target.checked })}
+                />
+              </label>
+              {shortcuts}
+            </>
+          )}
+          {item.type === 'search' && (
+            <label>
+              Hide theme character
+              <input
+                type="checkbox"
+                checked={item.data.hideCharacter ?? hideCharacter}
+                onChange={(e) => data({ hideCharacter: e.target.checked })}
+              />
+            </label>
+          )}
+          {['pic', 'text', 'countdown'].includes(item.type) && (
+            <label>
+              {item.type === 'pic' ? 'Alt text' : 'Text'}
+              <input
+                maxLength={400}
+                value={item.data.text || ''}
+                onChange={(e) => data({ text: e.target.value })}
+              />
+            </label>
+          )}
+          {item.type === 'pic' && (
+            <label>
+              Picture
+              <input type="file" accept={accept} onChange={(e) => void upload(e.target.files?.[0])} />
+            </label>
+          )}
+          {item.type === 'weather' && (
+            <>
+              <small>City search and forecasts use Open-Meteo.</small>
+              <WeatherCityPicker
+                city={item.data.city || ''}
+                onRemove={() => data({ city: '', place: undefined })}
+                onSelect={(place) => data({ city: place.name, place })}
+              />
+              <label>
+                Fahrenheit
+                <input
+                  type="checkbox"
+                  checked={!!item.data.fahrenheit}
+                  onChange={(e) => data({ fahrenheit: e.target.checked })}
+                />
+              </label>
+            </>
+          )}
+          {['clock', 'analog'].includes(item.type) && (
+            <label>
+              Seconds
+              <input
+                type="checkbox"
+                checked={!!item.data.seconds}
+                onChange={(e) => data({ seconds: e.target.checked })}
+              />
+            </label>
+          )}
+          {item.type === 'clock' && (
+            <label>
+              Time format
+              <select
+                value={String(item.data.hour12)}
+                onChange={(e) =>
+                  data({ hour12: e.target.value === 'undefined' ? undefined : e.target.value === 'true' })
+                }
+              >
+                <option value="undefined">System</option>
+                <option value="true">12 hours</option>
+                <option value="false">24 hours</option>
+              </select>
+            </label>
+          )}
+          {item.type === 'countdown' && (
+            <label>
+              Until
+              <input
+                type="datetime-local"
+                value={item.data.date || ''}
+                onChange={(e) => data({ date: e.target.value })}
+              />
+            </label>
+          )}
+          {item.type === 'pomodoro' &&
+            (['work', 'rest'] as const).map((k) => (
+              <label key={k}>
+                {title(k)} minutes
+                <input
+                  type="number"
+                  min="1"
+                  max={k === 'work' ? 120 : 60}
+                  value={item.data[k] ?? (k === 'work' ? 25 : 5)}
+                  onChange={(e) =>
+                    data({
+                      [k]: Math.max(1, Math.min(+e.target.max, Math.round(+e.target.value))),
+                      endsAt: undefined,
+                      left: undefined,
+                    })
+                  }
+                />
+              </label>
+            ))}
+          <StyleEditor item={item} patch={(look) => mutate((i) => ({ ...i, look }))} />
+        </>
+      ) : (
+        <>
+          <label>
+            Layout
+            <select value={layout.id} onChange={(e) => activate(e.target.value)}>
+              {profile.layouts.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Name
+            <input
+              maxLength={40}
+              value={layout.name}
+              onChange={(e) => change((l) => ({ ...l, name: e.target.value }))}
+            />
+          </label>
+          {space && (
+            <label>
+              Pin layout to this Space
+              <input
+                type="checkbox"
+                checked={pinned}
+                onChange={() =>
+                  update((p) => {
+                    const spaces = { ...p.spaces };
+                    if (pinned) delete spaces[space];
+                    else spaces[space] = layout.id;
+                    return { ...p, spaces };
+                  })
+                }
+              />
+            </label>
+          )}
+          <div className="home-row">
+            <button onClick={() => save({ ...factory(), items: [], flow: false, name: 'Blank' })}>
+              New blank
+            </button>
+            <button
+              onClick={() => save({ ...layout, id: uid(), name: (layout.name + ' copy').slice(0, 40) })}
+            >
+              Save a copy
+            </button>
+          </div>
+          <details>
+            <summary>Manage layouts</summary>
+            <small>
+              Changes save automatically. Exports include notes and lists. Photos, weather locations and
+              browser data stay here.
+            </small>
+            <button onClick={download}>Export JSON</button>
+            <label>
+              Import
+              <input type="file" accept=".json" onChange={(e) => void restore(e.target.files?.[0])} />
+            </label>
+            {danger('Reset layout')}
+            {profile.layouts.length > 1 && danger('Delete layout')}
+          </details>
+          <details>
+            <summary>Background</summary>
+            <label>
+              Source
+              <select
+                aria-label="Background source"
+                value={bg.mode}
+                onChange={(e) => background({ mode: e.target.value as Background['mode'], media: undefined })}
+              >
+                <option value="theme">Theme and saved wallpaper</option>
+                <option value="plain">Theme only</option>
+                <option value="gradient">Gradient</option>
+                {bg.mode === 'photo' && <option value="photo">Photo</option>}
+              </select>
+            </label>
+            <label>
+              Upload
+              <input
+                type="file"
+                aria-label="Upload wallpaper"
+                accept={accept}
+                onChange={(e) => void upload(e.target.files?.[0], true)}
+              />
+            </label>
+            {bg.mode === 'gradient' &&
+              (['a', 'b'] as const).map((k) => (
+                <label key={k}>
+                  {k === 'a' ? 'From' : 'To'}
+                  <input type="color" value={bg[k]} onChange={(e) => background({ [k]: e.target.value })} />
+                </label>
+              ))}
+            {(['blur', 'dim'] as const).map((k) => (
+              <Slider
+                key={k}
+                name={k}
+                max={k === 'blur' ? 40 : 90}
+                value={bg[k]}
+                onChange={(v) => background({ [k]: v })}
+              />
+            ))}
+          </details>
+          <strong>Add widget</strong>
+          <div className="home-library">
+            {kinds.map((k) => (
+              <button key={k} disabled={full} onClick={() => add(create(k))}>
+                <Plus size={14} />
+                {Widgets[k][0]}
+              </button>
+            ))}
+          </div>
+          <small>
+            Drag the top handle to move. Resize from an edge or lower corner. Right-click a widget to edit it.
+          </small>
+        </>
+      )}
+    </aside>
+  );
+}
