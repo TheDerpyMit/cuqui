@@ -1,12 +1,27 @@
 import { useRef, useState, type ReactNode, type PointerEvent, type KeyboardEvent } from 'react';
 import { GripHorizontal, Settings2, MoveDiagonal2 } from 'lucide-react';
-import { freePositions, moveFree, Widgets, type Layout, type Bucket, type FreeBox, type Item } from './model';
+import {
+  freePositions,
+  moveFree,
+  snapFree,
+  gridFromFree,
+  cols,
+  Widgets,
+  type Guides,
+  type Layout,
+  type Bucket,
+  type FreeBox,
+  type Item,
+} from './model';
 
 export default function FreeCanvas({
   layout,
   bucket,
   render,
   editing,
+  initial,
+  grid = false,
+  viewportHeight,
   selected,
   select,
   commit,
@@ -15,12 +30,15 @@ export default function FreeCanvas({
   bucket: Bucket;
   render: (item: Item) => ReactNode;
   editing: boolean;
+  initial?: Record<string, FreeBox>;
+  grid?: boolean;
+  viewportHeight: number;
   selected: string;
   select: (id: string) => void;
   commit: (id: string, box: FreeBox) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const positions = freePositions(layout.items, bucket);
+  const positions = initial ? { ...initial } : freePositions(layout.items, bucket);
   const drag = useRef<{
     pointer: number;
     id: string;
@@ -30,7 +48,7 @@ export default function FreeCanvas({
     width: number;
     resize: boolean;
   } | null>(null);
-  const [preview, setPreview] = useState<{ id: string; box: FreeBox }>();
+  const [preview, setPreview] = useState<{ id: string; box: FreeBox; guides: Guides }>();
   function cancel() {
     drag.current = null;
     setPreview(undefined);
@@ -54,11 +72,39 @@ export default function FreeCanvas({
     const d = drag.current;
     if (!d || e.pointerId !== d.pointer) return;
     const rect = root.current!.getBoundingClientRect();
-    const box = moveFree(d.start, d.width, e.clientX - rect.left - d.x, e.clientY - rect.top - d.y, d.resize);
+    const dx = e.clientX - rect.left - d.x,
+      dy = e.clientY - rect.top - d.y;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) {
+      if (finish) cancel();
+      else setPreview(undefined);
+      return;
+    }
+    let box = moveFree(d.start, d.width, dx, dy, d.resize);
+    let guides: Guides = {};
+    if (grid) {
+      const snapped = gridFromFree({ ...positions, [d.id]: box }, d.width, bucket, d.id)[d.id];
+      box = {
+        x: snapped.x / cols(bucket),
+        w: snapped.w / cols(bucket),
+        y: snapped.y * 36,
+        h: snapped.h * 36,
+        layer: box.layer,
+      };
+    } else if (!e.altKey) {
+      ({ box, guides } = snapFree(
+        box,
+        Object.entries(positions)
+          .filter(([id]) => id !== d.id)
+          .map(([, p]) => p),
+        d.width,
+        viewportHeight,
+        d.resize,
+      ));
+    }
     if (finish) {
       cancel();
       commit(d.id, box);
-    } else setPreview({ id: d.id, box });
+    } else setPreview({ id: d.id, box, guides });
   }
   function nudge(e: KeyboardEvent, id: string, resize: boolean) {
     if (e.key === 'Escape' && drag.current) {
@@ -66,12 +112,14 @@ export default function FreeCanvas({
       cancel();
       return;
     }
-    const step = e.shiftKey ? 10 : 1;
-    const dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0;
-    const dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;
+    const width = root.current!.getBoundingClientRect().width;
+    const stepX = grid ? width / cols(bucket) : e.shiftKey ? 10 : 1;
+    const stepY = grid ? 36 : e.shiftKey ? 10 : 1;
+    const dx = e.key === 'ArrowRight' ? stepX : e.key === 'ArrowLeft' ? -stepX : 0;
+    const dy = e.key === 'ArrowDown' ? stepY : e.key === 'ArrowUp' ? -stepY : 0;
     if ((!dx && !dy) || e.altKey || e.metaKey || e.ctrlKey) return;
     e.preventDefault();
-    commit(id, moveFree(positions[id], root.current!.getBoundingClientRect().width, dx, dy, resize));
+    commit(id, moveFree(positions[id], width, dx, dy, resize));
   }
   if (preview && editing) positions[preview.id] = preview.box;
   return (
@@ -79,80 +127,91 @@ export default function FreeCanvas({
       ref={root}
       className="home-free"
       data-editing={editing}
+      data-preset={!!initial}
       style={{ height: Math.max(0, ...Object.values(positions).map((p) => p.y + p.h)) }}
       onPointerMove={(e) => track(e)}
       onPointerUp={(e) => track(e, true)}
       onPointerCancel={cancel}
       onLostPointerCapture={cancel}
     >
-      {layout.items.map((i) => {
-        const p = positions[i.id],
-          name = Widgets[i.type][0];
-        const active = editing && selected === i.id;
-        const handle = (resize: boolean) => ({
-          onPointerDown: (e: PointerEvent<HTMLButtonElement>) => begin(e, i.id, resize),
-          onKeyDown: (e: KeyboardEvent) => nudge(e, i.id, resize),
-          onClick: (e: React.MouseEvent) => {
-            if (e.detail === 0) commit(i.id, p);
-          },
-        });
-        return (
-          <div
-            key={i.id}
-            className="home-free-slot"
-            data-selected={active}
-            style={{
-              left: p.x * 100 + '%',
-              width: p.w * 100 + '%',
-              top: p.y,
-              height: p.h,
-              zIndex: editing && preview?.id === i.id ? 51 : active ? 50 : p.layer,
-            }}
-          >
+      {preview?.guides.x !== undefined && (
+        <div className="home-align-guide" data-axis="x" style={{ left: preview.guides.x }} />
+      )}
+      {preview?.guides.y !== undefined && (
+        <div className="home-align-guide" data-axis="y" style={{ top: preview.guides.y }} />
+      )}
+      {layout.items
+        .filter((i) => positions[i.id])
+        .map((i) => {
+          const p = positions[i.id],
+            name = Widgets[i.type][0];
+          const active = editing && selected === i.id;
+          const handle = (resize: boolean) => ({
+            onPointerDown: (e: PointerEvent<HTMLButtonElement>) => begin(e, i.id, resize),
+            onKeyDown: (e: KeyboardEvent) => nudge(e, i.id, resize),
+            onClick: (e: React.MouseEvent) => {
+              if (e.detail === 0) select(i.id);
+            },
+          });
+          return (
             <div
-              className="home-free-body"
-              onContextMenu={
-                editing
-                  ? (e) => {
-                      e.preventDefault();
-                      select(i.id);
-                    }
-                  : undefined
-              }
+              key={i.id}
+              className="home-free-slot"
+              data-selected={active}
+              style={{
+                left: p.x * 100 + '%',
+                width: p.w * 100 + '%',
+                top: p.y,
+                height: p.h,
+                zIndex: editing && preview?.id === i.id ? 51 : active ? 50 : p.layer,
+              }}
             >
-              {editing ? (
-                <>
-                  <div className="home-preview" inert={i.type !== 'links'}>
-                    {render(i)}
-                  </div>
-                  <button
-                    className="home-move"
-                    aria-label={'Move ' + name}
-                    title="Drag or use arrow keys to move"
-                    {...handle(false)}
-                  >
-                    <GripHorizontal size={16} />
-                    {name}
-                  </button>
-                  <button className="home-config" aria-label={'Edit ' + name} onClick={() => select(i.id)}>
-                    <Settings2 size={16} />
-                  </button>
-                  <button
-                    className="home-resize"
-                    aria-label={'Resize ' + name}
-                    title="Drag or use arrow keys to resize"
-                    {...handle(true)}
-                  >
-                    <MoveDiagonal2 size={16} />
-                  </button>
-                </>
-              ) : (
-                render(i)
-              )}
+              <div
+                className="home-free-body"
+                onContextMenu={
+                  editing
+                    ? (e) => {
+                        e.preventDefault();
+                        select(i.id);
+                      }
+                    : undefined
+                }
+              >
+                {editing ? (
+                  <>
+                    <div className="home-preview" inert={i.type !== 'links'}>
+                      {render(i)}
+                    </div>
+                    <button
+                      className="home-move"
+                      aria-label={'Move ' + name}
+                      title={grid ? 'Drag to move on grid' : 'Drag to move • Alt bypasses alignment guides'}
+                      {...handle(false)}
+                    >
+                      <GripHorizontal size={16} />
+                      {name}
+                    </button>
+                    <button className="home-config" aria-label={'Edit ' + name} onClick={() => select(i.id)}>
+                      <Settings2 size={16} />
+                    </button>
+                    <button
+                      className="home-resize"
+                      aria-label={'Resize ' + name}
+                      title={
+                        grid ? 'Drag to resize on grid' : 'Drag to resize • Alt bypasses alignment guides'
+                      }
+                      {...handle(true)}
+                    >
+                      <MoveDiagonal2 size={16} />
+                    </button>
+                  </>
+                ) : (
+                  render(i)
+                )}
+              </div>
             </div>
-          </div>
-        );
-      })}
+          );
+        })}
     </div>
   );
 }

@@ -401,7 +401,19 @@ def wire_upstream_hooks(src_dir: Path) -> None:
     # Resolve ordinary new tabs before delayed startup, including Ctrl+T.
     utility = src_dir / "browser/base/content/utilityOverlay.js"
     source = utility.read_text(encoding="utf-8")
+    # Only replace Gecko's built-in private destinations, keeping extension
+    # permission checks and explicit new-tab overrides intact.
     anchor = "    return AboutNewTab.newTabURL;"
+    begin = source.find('"BROWSER_NEW_TAB_URL"')
+    end = source.find(anchor, begin)
+    if 0 <= begin < end:
+        private_routes = source[begin:end].replace(
+            'return "about:privatebrowsing";',
+            'return "chrome://cuqui/content/webui/index.html?page=start";',
+        )
+        if private_routes != source[begin:end]:
+            source = source[:begin] + private_routes + source[end:]
+            utility.write_text(source, encoding="utf-8")
     route = """    if (AboutNewTab.newTabURL === "about:newtab" &&
         !AboutNewTab.newTabURLOverridden &&
         !PrivateBrowsingUtils.isWindowPrivate(window) &&

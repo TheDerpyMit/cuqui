@@ -1,5 +1,5 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
-import { Copy, Trash2, X, Plus } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type RefObject, type CSSProperties, type ReactNode } from 'react';
+import { Copy, Trash2, X, Plus, GripVertical } from 'lucide-react';
 import {
   choices,
   cleanLayout,
@@ -131,6 +131,7 @@ function StyleEditor({ item, patch }: { item: Item; patch: (v: Look) => void }) 
   );
 }
 export default function Editor({
+  panelPosition,
   profile,
   layout,
   space,
@@ -142,6 +143,7 @@ export default function Editor({
   shortcuts,
   close,
 }: {
+  panelPosition: RefObject<{ x: number; y: number } | null>;
   profile: Profile;
   layout: Layout;
   space: string;
@@ -249,10 +251,73 @@ export default function Editor({
     </button>
   );
   const bg = layout.bg;
+  const panel = useRef<HTMLElement>(null);
+  const drag = useRef<{ pointer: number; dx: number; dy: number } | null>(null);
+  function place(x: number, y: number) {
+    const el = panel.current!;
+    const parent = el.offsetParent as HTMLElement;
+    if (!parent) return;
+    const left = Math.max(0, Math.min(x, parent.clientWidth - el.offsetWidth - 8));
+    const top = Math.max(0, Math.min(y, parent.clientHeight - el.offsetHeight - 72));
+    panelPosition.current = { x: left, y: top };
+    Object.assign(el.style, { left: left + 'px', top: top + 'px', right: 'auto', bottom: 'auto' });
+  }
+  useLayoutEffect(() => {
+    const el = panel.current!;
+    const fit = () => {
+      const point = panelPosition.current;
+      if (point) place(point.x, point.y);
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    if (el.offsetParent) observer.observe(el.offsetParent);
+    return () => observer.disconnect();
+  }, [panelPosition]);
   return (
-    <aside className="home-panel" aria-label="Customize new tab">
+    <aside ref={panel} className="home-panel" aria-label="Customize new tab">
       <header>
-        <strong>{item ? Widgets[item.type][0] : 'Customize'}</strong>
+        <div
+          className="home-panel-grip"
+          tabIndex={0}
+          role="group"
+          aria-label="Move Customize panel"
+          title="Drag to move. Arrow keys move the panel. Double-click to reset."
+          onPointerDown={(e) => {
+            if (e.button !== 0 || !e.isPrimary) return;
+            const el = panel.current!;
+            drag.current = {
+              pointer: e.pointerId,
+              dx: e.clientX - el.offsetLeft,
+              dy: e.clientY - el.offsetTop,
+            };
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            const d = drag.current;
+            if (d && d.pointer === e.pointerId) place(e.clientX - d.dx, e.clientY - d.dy);
+          }}
+          onLostPointerCapture={() => {
+            drag.current = null;
+          }}
+          onDoubleClick={() => {
+            panelPosition.current = null;
+            for (const key of ['left', 'right', 'top', 'bottom']) panel.current!.style.removeProperty(key);
+          }}
+          onKeyDown={(e) => {
+            if (e.altKey || e.metaKey || e.ctrlKey) return;
+            const step = e.shiftKey ? 1 : 12;
+            const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+            const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+            if (!dx && !dy) return;
+            e.preventDefault();
+            const el = panel.current!;
+            place(el.offsetLeft + dx, el.offsetTop + dy);
+          }}
+        >
+          <GripVertical size={16} aria-hidden="true" />
+          <strong>{item ? Widgets[item.type][0] : 'Customize'}</strong>
+        </div>
         {item && <button onClick={() => select('')}>All widgets</button>}
         <button aria-label="Hide panel" onClick={close}>
           <X size={17} />
@@ -260,7 +325,7 @@ export default function Editor({
       </header>
       <label className="home-mode">
         <span>
-          Free placement<small>Move and resize without snapping. Widgets can overlap.</small>
+          Free placement<small>Align to nearby edges and centers. Hold Alt to move without snapping.</small>
         </span>
         <input
           type="checkbox"

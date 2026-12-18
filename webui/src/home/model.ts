@@ -173,6 +173,95 @@ export function freePositions(items: Item[], bucket: Bucket) {
   }
   return result;
 }
+// Transform measured default-preview rectangles into grid cells only after a
+// deliberate move, resize or insertion. Opening the inspector stays read-only.
+export function gridFromFree(
+  positions: Record<string, FreeBox>,
+  width: number,
+  bucket: Bucket,
+  first?: string,
+) {
+  const columns = cols(bucket);
+  const ids = Object.keys(positions);
+  if (first && ids.includes(first)) {
+    ids.splice(ids.indexOf(first), 1);
+    ids.unshift(first);
+  }
+  const items = ids.map((id) => {
+    const p = positions[id];
+    const w = clamp(Math.round(p.w * columns), 2, columns);
+    const h = clamp(Math.round(p.h / 36), 2, 30);
+    return {
+      ...create('logo', id),
+      positions: {
+        [bucket]: {
+          x: clamp(Math.round(p.x * columns), 0, columns - w),
+          y: clamp(Math.round(p.y / 36), 0, 1440),
+          w,
+          h,
+        },
+      },
+    };
+  });
+  // width is supplied by the editor; an unmeasured canvas must not commit.
+  return width > 0 ? shownPositions(items, bucket) : {};
+}
+
+export type Guides = { x?: number; y?: number };
+// Smart guides use CSS pixel distance, independent of column count or window
+// width. Only the nearest useful edge/center on each axis is selected.
+export function snapFree(
+  box: FreeBox,
+  others: FreeBox[],
+  width: number,
+  height: number,
+  resize: boolean,
+  threshold = 7,
+) {
+  const guides: Guides = {};
+  const p = { ...box };
+  if (width <= 0) return { box: p, guides };
+  const nearest = (anchors: number[], targets: number[], valid: (delta: number) => boolean) => {
+    let best: { delta: number; target: number } | undefined;
+    for (const anchor of anchors)
+      for (const target of targets) {
+        const delta = target - anchor;
+        if (Math.abs(delta) <= threshold && valid(delta) && (!best || Math.abs(delta) < Math.abs(best.delta)))
+          best = { delta, target };
+      }
+    return best;
+  };
+  const targetsX = [
+    0,
+    width / 2,
+    width,
+    ...others.flatMap((o) => [o.x * width, (o.x + o.w / 2) * width, (o.x + o.w) * width]),
+  ];
+  const targetsY = [0, height / 2, height, ...others.flatMap((o) => [o.y, o.y + o.h / 2, o.y + o.h])];
+  const x1 = p.x * width,
+    x2 = (p.x + p.w) * width,
+    y1 = p.y,
+    y2 = p.y + p.h;
+  const sx = nearest(resize ? [x2] : [x1, (x1 + x2) / 2, x2], targetsX, (d) =>
+    resize
+      ? p.w * width + d >= Math.min(84, width - x1) - 0.001 && x2 + d <= width + 0.001
+      : x1 + d >= -0.001 && x2 + d <= width + 0.001,
+  );
+  const sy = nearest(resize ? [y2] : [y1, (y1 + y2) / 2, y2], targetsY, (d) =>
+    resize ? p.h + d >= 62 && p.h + d <= 2400 : y1 + d >= 0 && y1 + d <= 54000,
+  );
+  if (sx) {
+    if (resize) p.w = (x2 + sx.delta - x1) / width;
+    else p.x = clamp((x1 + sx.delta) / width, 0, 1 - p.w);
+    guides.x = sx.target;
+  }
+  if (sy) {
+    if (resize) p.h += sy.delta;
+    else p.y += sy.delta;
+    guides.y = sy.target;
+  }
+  return { box: p, guides };
+}
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max));
 export function moveFree(start: FreeBox, width: number, dx: number, dy: number, resize: boolean): FreeBox {
   const minWidth = Math.min(1, 84 / width);

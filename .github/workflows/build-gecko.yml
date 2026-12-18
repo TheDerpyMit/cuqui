@@ -44,6 +44,8 @@ jobs:
         run: cargo test --workspace
       - name: Test media protection and tab discarding
         run: node --test gecko/scripts/test_media_protection.mjs
+      - name: Test new tab layout and widget positions
+        run: node --experimental-strip-types --test webui/tests/home.mjs
       - name: Build Cuqui WebUI
         run: |
           npm --prefix webui ci
