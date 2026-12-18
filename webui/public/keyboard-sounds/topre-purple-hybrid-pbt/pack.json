@@ -1,0 +1,21 @@
+{
+  "name": "Topre Purple Hybrid \u00b7 PBT",
+  "author": "Hai Nguyen (Mechvibes)",
+  "press": [
+    "press1.wav",
+    "press2.wav",
+    "press3.wav",
+    "press4.wav",
+    "press5.wav",
+    "press6.wav"
+  ],
+  "release": [
+    "release1.wav",
+    "release2.wav",
+    "release3.wav",
+    "release4.wav",
+    "release5.wav",
+    "release6.wav"
+  ],
+  "gain": 0.8
+}

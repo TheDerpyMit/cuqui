@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { ArrowUpRight, Check, Plus } from 'lucide-react';
 import type { AppearancePatch, FirefoxThemeState, SavedTheme } from '../bridge/gecko';
+import { EffectGallery } from './Effects';
 import { UpdateSettings } from './UpdateSettings';
 import { KeyboardSoundSettings } from './KeyboardSoundSettings';
 import {
   ChromeLayout,
-  SHADER_MOODS,
+  type SavedEffect,
   ShaderMood,
   THEMES,
   searchBarCharacters,
@@ -17,11 +18,11 @@ import { ResourcePanel } from './ResourcePanel';
 
 interface ThemeStudioProps extends SpaceProps {
   frameless?: boolean;
-  autoHide?: boolean;
   savedThemes?: SavedTheme[];
   customId?: string;
   themeId?: ThemeId;
   onSelectTheme?: (id: ThemeId) => void;
+  effects?: SavedEffect[];
   shader: ShaderMood;
   layout: ChromeLayout;
   shaderPaused: boolean;
@@ -60,14 +61,14 @@ const SLEEP_OPTIONS: { label: string; ms: number }[] = [
 export function ThemeStudio({
   themeId = 'midnight-atlas',
   onSelectTheme,
-  shader,
+  shader, effects,
   layout,
   shaderPaused,
   onSelectShader,
   onSelectLayout,
   onToggleShaderPause,
   onReplayOnboarding,
-  spaces, activeSpace, onSelectSpace, onChangeSpaces, frameless, autoHide,
+  spaces, activeSpace, onSelectSpace, onChangeSpaces, frameless,
   lightweight = false, smoothScroll = true, showSpaces, liveGlass, glassRadius = 14, glassFollowTheme = true, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
   firefoxTheme, preferCuquiTheme = true, savedThemes = [], customId,
   nativeRustLoaded = false,
@@ -162,10 +163,6 @@ export function ThemeStudio({
             <input type="checkbox" role="switch" checked={frameless}
               onChange={e => onAppearance({ frameless: e.target.checked })} />
           </label>
-          <label>Auto-hide toolbars
-            <input type="checkbox" role="switch" checked={autoHide}
-              onChange={e => onAppearance({ autoHide: e.target.checked })} />
-          </label>
         </>}
         {onAppearance && <label>Smooth scrolling
           <input type="checkbox" role="switch" checked={smoothScroll}
@@ -205,11 +202,9 @@ export function ThemeStudio({
         </>}
         {showSpaces && <SpaceSettings {...{spaces, activeSpace, onSelectSpace, onChangeSpaces}} />}
         <h2>New tab</h2>
-        <label>Background
-          <select value={shader} onChange={e => onSelectShader(e.target.value as ShaderMood)}>
-            {SHADER_MOODS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-          </select>
-        </label>
+        <EffectGallery themeId={themeId} shader={shader} effects={effects} select={onSelectShader}
+          colors={firefoxTheme?.active || customId ? firefoxTheme?.shaderColors : undefined}
+          paused={lightweight || shaderPaused} />
         <label><span>Animate background{lightweight && <small>Paused by lightweight mode</small>}</span>
           <input type="checkbox" role="switch" disabled={lightweight} checked={!lightweight && !shaderPaused} onChange={onToggleShaderPause} />
         </label>

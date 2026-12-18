@@ -14,6 +14,7 @@ import {
 
 interface OnboardingFlowProps {
   themeId: ThemeId;
+  effects?: import('../data/themes').SavedEffect[];
   shader: ShaderMood;
   layout: ChromeLayout;
   onSelectTheme: (id: ThemeId) => void;
@@ -26,7 +27,7 @@ const APPLE_EASE = [0.22, 1, 0.36, 1] as const;
 
 export function OnboardingFlow({
   themeId,
-  shader,
+  shader, effects = [],
   layout,
   onSelectTheme,
   onSelectShader,
@@ -295,9 +296,9 @@ export function OnboardingFlow({
                 </button>
               </div>
               <div className="setup-effects" role="group" aria-label="Animated backdrop">
-                {SHADER_MOODS.map(m =>
+                {[...SHADER_MOODS, ...effects].map(m =>
                   <button type="button" key={m.id} aria-pressed={shader === m.id}
-                    onClick={() => onSelectShader(m.id)}>{m.label.split(' ').at(-1)}</button>)}
+                    onClick={() => onSelectShader(m.id)}>{m.id.startsWith('effect-') ? m.label : m.label.split(' ').at(-1)}</button>)}
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>

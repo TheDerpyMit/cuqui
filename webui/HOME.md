@@ -41,6 +41,10 @@ Run the existing Gecko smoke suite on a built browser. Its wallpaper check waits
 
 ## Free placement
 
-Turn on **Free placement** in Customize to move and resize widgets without a fixed grid. Nearby edges and centers snap with visible guides. Hold Alt while dragging to bypass guides. Drag the top handle to move a widget or its lower-right corner to resize. Focus either handle and press an arrow key for a one-pixel adjustment, or Shift and an arrow key for ten pixels. Moving a widget brings it to the front. **Find a widget** selects an obscured widget for editing.
+Turn on **Free placement** in Customize to move and resize widgets without a fixed grid. Nearby edges and centers snap with visible guides. Hold Shift while dragging to bypass guides. Drag the top handle to move a widget or its lower-right corner to resize. Focus either handle and press an arrow key for five pixels, or Shift and an arrow key for a one-pixel adjustment. Moving a widget brings it to the front. **Find a widget** selects an obscured widget for editing.
+
+Ctrl-click widgets (Cmd-click on macOS) to add or remove them from a selection. Drag a selected move handle to move the group. Appearance changes apply only the adjusted setting to all selected widgets. Choose **All widgets** to clear the selection.
+
+Open the Cuqui widget settings to replace the logo image or change its text. Clear the text to restore Cuqui. The font picker includes locally bundled fonts and system fonts.
 
 The toggle is saved per layout. Grid and free placement keep separate geometry for the same widgets. Turning the switch off restores grid placement. Turning it on again restores the free positions. Horizontal coordinates scale with the available width. Narrow windows start with a stacked layout and remember their own edits.

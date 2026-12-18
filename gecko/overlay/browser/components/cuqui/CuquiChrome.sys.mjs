@@ -36,7 +36,7 @@ const VALID_THEMES = new Set([
 ]);
 const LIGHT_THEMES = new Set(["morning-cuqui", "meadow-collar", "peach-bloom", "astolfo-blossom", "astolfo-white", "alya", "blue-mist"]);
 const VALID_GLASS = new Set(["soft", "crystal", "mist"]);
-const VALID_SHADERS = new Set(["calm-mesh", "tactile-grain", "fluid-warp", "aurora-drift", "liquid-silk"]);
+const VALID_SHADERS = new Set(["calm-mesh", "tactile-grain", "fluid-warp"]);
 const VALID_LAYOUTS = new Set([
   "compact-top-bar",
   "vertical-sidebar",
@@ -52,6 +52,26 @@ function pageUrl(page) {
   return `${CUQUI_WEBUI_BASE}?page=${page}`;
 }
 
+function isCuquiWebUIRoute(uri) {
+  return ["start", "theme", "reading", "welcome", "designer", "effects"]
+    .some(page => uri?.split("#")[0] === pageUrl(page));
+}
+
+function webNavigationURL(value) {
+  try {
+    const url = new URL(value);
+    return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password
+      ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function isTrustedNavigationTarget(url) {
+  return ["start", "theme", "reading", "welcome"].some(page => url === pageUrl(page)) ||
+    ["about:addons", "about:preferences"].includes(url);
+}
+
 function resolveInputToUrl(raw) {
   const trimmed = String(raw || "").trim();
   if (!trimmed) {
@@ -62,19 +82,21 @@ function resolveInputToUrl(raw) {
   if (trimmed === "cuqui://reading") return pageUrl("reading");
   if (trimmed === "cuqui://welcome") return pageUrl("welcome");
 
-  if (/^(https?:|about:|chrome:|file:|data:|moz-extension:)/i.test(trimmed)) {
-    return trimmed;
-  }
+  if (["about:addons", "about:preferences"].includes(trimmed)) return trimmed;
+  if (/^https?:/i.test(trimmed)) return webNavigationURL(trimmed);
 
   if (
     !trimmed.includes(" ") &&
     /^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?(\/.*)?$/i.test(trimmed)
   ) {
-    return `http://${trimmed}`;
+    return webNavigationURL(`http://${trimmed}`);
   }
 
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !/^[^:/\s]+:\d+(?:\/|$)/.test(trimmed)) {
+    return null;
+  }
   if (!trimmed.includes(" ") && trimmed.includes(".")) {
-    return `https://${trimmed}`;
+    return webNavigationURL(`https://${trimmed}`);
   }
 
   return null;
@@ -123,13 +145,26 @@ function customPalette(win, colors) {
   };
 }
 
+const EFFECTS_PREF = "cuqui.customEffects";
+function savedEffects() {
+  try {
+    return JSON.parse(Services.prefs.getStringPref(EFFECTS_PREF, "[]")).filter(e =>
+      typeof e?.id === "string" && e.id.startsWith("effect-") &&
+      typeof e.label === "string" && typeof e.source === "string" && e.source.length <= 8192);
+  } catch {
+    return [];
+  }
+}
+
 function getAppearanceFromPrefs() {
   const theme = Services.prefs.getStringPref("cuqui.theme", "midnight-atlas");
   const savedThemes = customThemes();
   const custom = savedThemes.find(t => t.id === theme);
   const glass = Services.prefs.getStringPref("cuqui.glass", "crystal");
   const savedShader = Services.prefs.getStringPref("cuqui.shader", "calm-mesh");
-  const shader = savedShader === "ripple-rings" ? "liquid-silk" : savedShader;
+  const effects = savedEffects();
+  const shader = ["ripple-rings", "liquid-silk", "aurora-drift"].includes(savedShader)
+    ? "fluid-warp" : savedShader;
   const layout = Services.prefs.getStringPref("cuqui.layout", "compact-top-bar");
   // Live Glass is opt-in. Old backdrop preferences must not enable it implicitly.
   const liveGlass = Services.prefs.getBoolPref("cuqui.liveGlass", false);
@@ -142,12 +177,12 @@ function getAppearanceFromPrefs() {
       b: parseInt(custom.frame.slice(5), 16),
     }) ? "morning-cuqui" : VALID_THEMES.has(theme) ? theme : "midnight-atlas",
     glass: VALID_GLASS.has(glass) ? glass : "crystal",
-    shader: VALID_SHADERS.has(shader) ? shader : "calm-mesh",
+    effects,
+    shader: VALID_SHADERS.has(shader) || effects.some(e => e.id === shader) ? shader : "calm-mesh",
     layout: VALID_LAYOUTS.has(layout) ? layout : "compact-top-bar",
     smoothScroll: Services.prefs.getBoolPref("general.smoothScroll", true),
     showSpaces: Services.prefs.getBoolPref("cuqui.showSpaces", true),
     frameless: Services.prefs.getBoolPref("cuqui.frameless", false),
-    autoHide: Services.prefs.getBoolPref("cuqui.autoHide", false),
     startOptions: Services.prefs.getStringPref("cuqui.startOptions", "{}"),
     liveGlass,
     glassFollowTheme: Services.prefs.getBoolPref("cuqui.glassFollowTheme", !Services.prefs.prefHasUserValue("cuqui.frostColor")),
@@ -180,6 +215,8 @@ function normalizeShortcuts(input) {
     if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) {
       url = `https://${url.replace(/^\/+/, "")}`;
     }
+    // Keep an empty HTTP(S) address as an editable placeholder.
+    if (!/^https?:\/\/$/i.test(url) && !webNavigationURL(url)) continue;
     const label = String(raw.label || "").trim().slice(0, 28) || url;
     let id =
       String(raw.id || label)
@@ -744,7 +781,7 @@ function applyAppearanceToWindow(win) {
   root.toggleAttribute("cuqui-lightweight", appearance.lightweight);
   root.toggleAttribute("cuqui-hide-spaces", !showSpaces);
   root.toggleAttribute("cuqui-frameless", Services.prefs.getBoolPref("cuqui.frameless", false));
-  root.toggleAttribute("cuqui-auto-hide", Services.prefs.getBoolPref("cuqui.autoHide", false));
+  root.removeAttribute("cuqui-auto-hide");
   // Drop preset CSS before sampling computed Firefox colors.
   const themeId = appearance.preferCuquiTheme ? DEFAULT_FIREFOX_THEME_ID : effectiveThemeId(win);
   root.toggleAttribute("cuqui-theme-override", appearance.preferCuquiTheme);
@@ -872,7 +909,8 @@ function broadcastState(spaceWindow = null) {
           applyInContentTheme(browser.contentDocument);
           continue;
         }
-        if (!href.startsWith("chrome://cuqui/content/webui/")) {
+        if (!isCuquiWebUIRoute(href) ||
+            (href.split("#")[0] === pageUrl("start") && browser.browsingContext?.usePrivateBrowsing !== false)) {
           continue;
         }
         const contentWin = browser.contentWindow;
@@ -893,12 +931,14 @@ function broadcastState(spaceWindow = null) {
 
 function attachWebUIBridge(doc) {
   const contentWin = doc?.defaultView;
-  if (!contentWin || contentWin.document !== doc || contentWin.__cuquiBridgeAttached) {
+  if (!contentWin || contentWin.document !== doc || contentWin.__cuquiBridgeAttached ||
+      !isCuquiWebUIRoute(doc.documentURI) || !doc.nodePrincipal?.isSystemPrincipal ||
+      !contentWin.browsingContext || contentWin.browsingContext.parent) {
     return;
   }
 
   const getChromeWin = () =>
-    (doc.documentURI === pageUrl("designer") ? null : contentWin.browsingContext?.topChromeWindow) ||
+    ([pageUrl("designer"), pageUrl("effects")].includes(doc.documentURI) ? null : contentWin.browsingContext?.topChromeWindow) ||
     Services.wm.getMostRecentWindow("navigator:browser");
 
   const homePrivate = () => {
@@ -937,18 +977,37 @@ function attachWebUIBridge(doc) {
       return Cu.cloneInto(buildStateSnapshot(getChromeWin()), contentWin);
     },
 
-    openDesigner() {
+    saveEffect(label, source, preview) {
+      if (doc.documentURI !== pageUrl("effects") || typeof label !== "string" ||
+          typeof source !== "string" || !source.trim() || source.length > 8192) return false;
+      label = label.trim();
+      const effects = savedEffects();
+      if (!label || label.length > 32 || effects.some(e => e.label.toLowerCase() === label.toLowerCase())) return false;
+      const id = "effect-" + Services.uuid.generateUUID().toString();
+      const thumbnail = typeof preview === "string" && preview.length < 24000 &&
+        /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(preview) ? preview : undefined;
+      effects.push({ id, label, source, thumbnail });
+      Services.prefs.setStringPref(EFFECTS_PREF, JSON.stringify(effects));
+      Services.prefs.setStringPref("cuqui.shader", id);
+      broadcastState();
+      return true;
+    },
+
+    openDesigner(kind = "designer") {
       if (doc.documentURI.split("#")[0] !== pageUrl("theme")) return;
       const owner = getChromeWin();
-      if (owner.__cuquiDesigner && !owner.__cuquiDesigner.closed) {
-        owner.__cuquiDesigner.focus();
+      const effects = kind === "effects";
+      const url = pageUrl(effects ? "effects" : "designer");
+      const key = effects ? "__cuquiEffects" : "__cuquiDesigner";
+      if (owner[key] && !owner[key].closed) {
+        owner[key].focus();
         return;
       }
-      const editor = Services.ww.openWindow(owner, pageUrl("designer"), "_blank",
+      const editor = Services.ww.openWindow(owner, url, "_blank",
         "chrome,dialog=no,resizable,centerscreen,width=1040,height=680", null);
-      owner.__cuquiDesigner = editor;
+      owner[key] = editor;
       editor.addEventListener("DOMContentLoaded", () => {
-        if (editor.document.documentURI === pageUrl("designer")) attachWebUIBridge(editor.document);
+        if (editor.document.documentURI === url) attachWebUIBridge(editor.document);
       }, { once: true });
     },
 
@@ -984,7 +1043,7 @@ function attachWebUIBridge(doc) {
       if (typeof patch.glass === "string" && VALID_GLASS.has(patch.glass)) {
         Services.prefs.setStringPref("cuqui.glass", patch.glass);
       }
-      if (typeof patch.shader === "string" && VALID_SHADERS.has(patch.shader)) {
+      if (typeof patch.shader === "string" && (VALID_SHADERS.has(patch.shader) || savedEffects().some(e => e.id === patch.shader))) {
         Services.prefs.setStringPref("cuqui.shader", patch.shader);
       }
       if (typeof patch.layout === "string" && VALID_LAYOUTS.has(patch.layout)) {
@@ -998,8 +1057,8 @@ function attachWebUIBridge(doc) {
       if (typeof patch.showSpaces === "boolean") {
         Services.prefs.setBoolPref("cuqui.showSpaces", patch.showSpaces);
       }
-      for (const key of ["frameless", "autoHide"]) {
-        if (typeof patch[key] === "boolean") Services.prefs.setBoolPref("cuqui." + key, patch[key]);
+      if (typeof patch.frameless === "boolean") {
+        Services.prefs.setBoolPref("cuqui.frameless", patch.frameless);
       }
       if (Number.isInteger(patch.glassRadius) && patch.glassRadius >= 0 && patch.glassRadius <= 24) {
         Services.prefs.setIntPref("cuqui.glassRadius", patch.glassRadius);
@@ -1220,30 +1279,41 @@ function attachWebUIBridge(doc) {
     },
 
     async navigate(input) {
-      const win = getChromeWin();
-      if (!win?.gBrowser) {
+      const browser = contentWin.browsingContext?.top?.embedderElement;
+      const isCurrent = () => browser?.isConnected && browser.contentDocument === doc &&
+        !homePrivate();
+      if (!isCurrent() || typeof input !== "string") {
         return;
       }
       const targetUrl = matchBang(input)?.target || resolveInputToUrl(input);
       if (!targetUrl) {
-        const browser = win.gBrowser.selectedBrowser;
+        // Do not forward unsupported explicit schemes to the search provider.
+        if (/^[a-z][a-z0-9+.-]*:/i.test(input.trim()) && !/\s/.test(input.trim())) return;
         const { SearchService } = ChromeUtils.importESModule("moz-src:///toolkit/components/search/SearchService.sys.mjs");
         const engine = await SearchService.getDefault();
         const submission = engine?.getSubmission(input.trim(), null, "newtab");
-        if (submission && browser.isConnected) {
+        if (submission && isCurrent() &&
+            (submission.uri.schemeIs("https") || submission.uri.schemeIs("http"))) {
           browser.loadURI(submission.uri, {
             postData: submission.postData,
-            triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal({}),
+            triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal(browser.browsingContext.originAttributes),
           });
         }
         return;
       }
-      win.gBrowser.loadURI(Services.io.newURI(targetUrl), {
-        triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+      const trusted = isTrustedNavigationTarget(targetUrl);
+      if (trusted && !contentWin.windowUtils.isHandlingUserInput) return;
+      const destination = trusted ? targetUrl : webNavigationURL(targetUrl);
+      if (!destination || !isCurrent()) return;
+      browser.loadURI(Services.io.newURI(destination), {
+        triggeringPrincipal: trusted ? Services.scriptSecurityManager.getSystemPrincipal() :
+          Services.scriptSecurityManager.createNullPrincipal(browser.browsingContext.originAttributes),
       });
     },
 
     completeOnboarding() {
+      if (doc.documentURI !== pageUrl("welcome") || homePrivate() ||
+          !contentWin.windowUtils.isHandlingUserInput) return;
       Services.prefs.setBoolPref("cuqui.onboardingCompleted", true);
       const win = getChromeWin();
       if (win?.gBrowser) {
@@ -1276,7 +1346,8 @@ function attachWebUIBridge(doc) {
       homePrivate: () => true,
       async navigate(input) {
         const browser = contentWin.browsingContext?.top?.embedderElement;
-        if (!browser?.browsingContext?.usePrivateBrowsing || typeof input !== "string") return;
+        if (!browser?.browsingContext?.usePrivateBrowsing || typeof input !== "string" ||
+            !browser.isConnected || browser.contentDocument !== doc) return;
         const query = input.trim();
         if (!query) return;
         const target = matchBang(query)?.target || resolveInputToUrl(query);
@@ -1284,13 +1355,14 @@ function attachWebUIBridge(doc) {
         if (target && /^https?:\/\//i.test(target)) {
           uri = Services.io.newURI(target);
         } else {
+          if (/^[a-z][a-z0-9+.-]*:/i.test(query) && !/\s/.test(query)) return;
           const { SearchService } = ChromeUtils.importESModule("moz-src:///toolkit/components/search/SearchService.sys.mjs");
           const engine = await SearchService.getDefaultPrivate();
           const submission = engine?.getSubmission(query, null, "newtab");
           if (!submission) return;
           ({ uri, postData } = submission);
         }
-        if (browser.isConnected && browser.contentDocument === doc &&
+        if (browser.isConnected && browser.contentDocument === doc && browser.browsingContext.usePrivateBrowsing &&
             (uri.schemeIs("https") || uri.schemeIs("http"))) {
           browser.loadURI(uri, {
             postData: postData ?? null,
@@ -2320,6 +2392,17 @@ async function runSmokeTest(win) {
           doc?.querySelector(".private-start input") && !doc.querySelector(".start-tools") &&
           !doc.defaultView.cuquiGecko.getState;
       })) throw new Error("Private window did not open with isolated Cuqui search");
+      const privatePage = privateWin.gBrowser.selectedBrowser.contentWindow;
+      let receivedProfileState = false;
+      const captureState = () => { receivedProfileState = true; };
+      privatePage.addEventListener("cuqui-state-changed", captureState);
+      try {
+        broadcastState(privateWin);
+        if (receivedProfileState) throw new Error("Private new tab received a profile state broadcast");
+        report.privateStateIsolated = true;
+      } finally {
+        privatePage.removeEventListener("cuqui-state-changed", captureState);
+      }
     } finally {
       privateWin.close();
     }

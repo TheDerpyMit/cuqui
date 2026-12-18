@@ -58,6 +58,7 @@ export function ThemeDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
         <ShaderBackdrop
           themeId={palette.dark ? 'midnight-atlas' : 'morning-cuqui'}
           mood={initial.shader}
+          source={initial.effects?.find(e => e.id === initial.shader)?.source}
           colors={palette.shaderColors}
           paused={initial.lightweight || initial.shaderPaused}
         />

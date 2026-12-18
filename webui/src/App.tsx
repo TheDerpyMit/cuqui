@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import { BrowserShell } from './components/BrowserShell';
 import { CommandPalette } from './components/CommandPalette';
@@ -33,6 +34,19 @@ import {
   THEMES,
   ThemeId,
 } from './data/themes';
+
+function transitionTheme(apply: () => void) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-lightweight')) {
+    apply();
+    return;
+  }
+  if (document.startViewTransition) {
+    document.startViewTransition(() => flushSync(apply));
+  } else {
+    apply();
+    document.getElementById('root')?.animate([{ opacity: .65 }, { opacity: 1 }], { duration: 240 });
+  }
+}
 
 export function App() {
   const initialPage = getGeckoPageMode();
@@ -115,7 +129,7 @@ export function App() {
     };
   }, [geckoPage, syncFromState]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     const firefoxTheme = geckoState.firefoxTheme;
     const active = Boolean(firefoxTheme?.active || geckoState.customId);
@@ -133,7 +147,7 @@ export function App() {
     };
   }, [geckoState.firefoxTheme, geckoState.customId]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.setAttribute('data-theme', themeId);
     document.documentElement.setAttribute('data-glass', glass);
   }, [themeId, glass]);
@@ -155,8 +169,10 @@ export function App() {
 
   const handleSelectTheme = useCallback(
     (next: ThemeId) => {
-      setThemeId(next);
-      pushAppearance({ theme: next });
+      transitionTheme(() => {
+        setThemeId(next);
+        pushAppearance({ theme: next });
+      });
     },
     [pushAppearance],
   );
@@ -209,12 +225,13 @@ export function App() {
 
   const cycleShader = useCallback(() => {
     setShader((prev) => {
-      const idx = SHADER_MOODS.findIndex((m) => m.id === prev);
-      const next = SHADER_MOODS[(idx + 1) % SHADER_MOODS.length].id;
+      const moods = [...SHADER_MOODS, ...(geckoState.effects ?? [])];
+      const idx = moods.findIndex((m) => m.id === prev);
+      const next = moods[(idx + 1) % moods.length].id;
       pushAppearance({ shader: next });
       return next;
     });
-  }, [pushAppearance]);
+  }, [pushAppearance, geckoState.effects]);
 
   const handleChangeSpaces = useCallback((next: CuquiSpace[]) => {
     const normalized = normalizeSpaces(next);
@@ -282,7 +299,7 @@ export function App() {
           }}
         >
           {(geckoPage === 'start' || geckoPage === 'welcome') &&
-            <ShaderBackdrop themeId={themeId} mood={shader} paused={geckoPage === 'start' && (homeCovered || shaderPaused || geckoState.lightweight)}
+            <ShaderBackdrop themeId={themeId} mood={shader} source={geckoState.effects?.find(e => e.id === shader)?.source} paused={geckoPage === 'start' && (homeCovered || shaderPaused || geckoState.lightweight)}
               colors={geckoState.firefoxTheme?.active || geckoState.customId ? geckoState.firefoxTheme.shaderColors : undefined} />}
 
           <main
@@ -295,7 +312,7 @@ export function App() {
             }}
           >
             {geckoPage === 'welcome' && (
-              <OnboardingFlow
+              <OnboardingFlow effects={geckoState.effects}
                 themeId={themeId}
                 shader={shader}
                 layout={layout}
@@ -317,7 +334,6 @@ export function App() {
                 smoothScroll={geckoState.smoothScroll}
                 showSpaces={geckoState.showSpaces}
                 frameless={geckoState.frameless}
-                autoHide={geckoState.autoHide}
                 spaces={spaces}
                 onChangeSpaces={handleChangeSpaces}
                 activeSpace={geckoState.activeSpace}
@@ -328,12 +344,13 @@ export function App() {
                 frostColor={geckoState.frostColor}
                 frostTint={geckoState.frostTint}
                 windows={geckoState.windows}
+                effects={geckoState.effects}
                 savedThemes={geckoState.savedThemes}
                 customId={geckoState.customId}
                 firefoxTheme={geckoState.firefoxTheme}
                 lightweight={geckoState.lightweight}
                 preferCuquiTheme={geckoState.preferCuquiTheme}
-                onAppearance={pushAppearance}
+                onAppearance={patch => patch.theme || patch.preferCuquiTheme !== undefined ? transitionTheme(() => pushAppearance(patch)) : pushAppearance(patch)}
                 themeId={themeId}
                 shader={shader}
                 layout={layout}
@@ -382,10 +399,10 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div style={{ position: 'relative', width: '100vw', height: '100vh', overflow: 'hidden' }}>
-        <ShaderBackdrop themeId={themeId} mood={shader} paused={shaderPaused} />
+        <ShaderBackdrop themeId={themeId} mood={shader} source={geckoState.effects?.find(e => e.id === shader)?.source} paused={shaderPaused} />
 
         {showOnboarding ? (
-          <OnboardingFlow
+          <OnboardingFlow effects={geckoState.effects}
             themeId={themeId}
             shader={shader}
             layout={layout}

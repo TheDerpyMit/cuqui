@@ -44,6 +44,8 @@ jobs:
         run: cargo test --workspace
       - name: Test media protection and tab discarding
         run: node --test gecko/scripts/test_media_protection.mjs
+      - name: Test Windows update metadata
+        run: node --test gecko/scripts/test_updates.mjs
       - name: Test new tab layout and widget positions
         run: node --experimental-strip-types --test webui/tests/home.mjs
       - name: Build Cuqui WebUI
@@ -117,6 +119,13 @@ jobs:
       - name: Run Live Gecko Smoke Test (Linux)
         if: runner.os == 'Linux'
         run: python gecko/scripts/smoke_test.py
+      - name: Run Live Gecko Smoke Test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $binary = Join-Path $env:RUNNER_TEMP 'cuqui-win64-artifact/cuqui/cuqui.exe'
+          python gecko/scripts/smoke_test.py --binary $binary
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload Packaged Browser Artifact
         if: runner.os != 'Windows'
         uses: actions/upload-artifact@v4

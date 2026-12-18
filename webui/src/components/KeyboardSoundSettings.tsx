@@ -1,3 +1,5 @@
+import { TypingTest } from './TypingTest';
+import { SwitchCarousel } from './SwitchCarousel';
 import { useState } from 'react';
 import type { KeyboardSoundsPatch } from '../bridge/gecko';
 
@@ -25,11 +27,7 @@ export function KeyboardSoundSettings({ compact = false }: { compact?: boolean }
         onChange={event => change({ enabled: event.target.checked })} />
     </label>
     {!compact && <>
-      <label>Sound pack
-        <select value={settings.pack} onChange={event => change({ pack: event.target.value })}>
-          {Object.entries(settings.packs).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-        </select>
-      </label>
+      <SwitchCarousel packs={settings.packs} value={settings.pack} onChange={pack => change({ pack })} />
       <label>
         <span>Volume</span>
         <span className="window-transparency-control">
@@ -38,9 +36,9 @@ export function KeyboardSoundSettings({ compact = false }: { compact?: boolean }
           <span aria-hidden="true">{settings.volume}%</span>
         </span>
       </label>
-      <button type="button" disabled={settings.volume === 0} onClick={() => bridge.previewKeyboardSound()}>
-        Preview sound
-      </button>
+      <TypingTest preview={() => {
+        if (settings.volume > 0) bridge.previewKeyboardSound();
+      }} />
     </>}
   </>;
 }

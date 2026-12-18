@@ -42,12 +42,12 @@ export interface CuquiGeckoState {
   theme: ThemeId;
   firefoxTheme: FirefoxThemeState;
   glass: GlassDensity;
+  effects?: import('../data/themes').SavedEffect[];
   shader: ShaderMood;
   layout: ChromeLayout;
   smoothScroll: boolean;
   showSpaces: boolean;
   frameless: boolean;
-  autoHide: boolean;
   startOptions: string;
   liveGlass: boolean;
   glassRadius: number;
@@ -76,7 +76,6 @@ export interface AppearancePatch {
   smoothScroll?: boolean;
   showSpaces?: boolean;
   frameless?: boolean;
-  autoHide?: boolean;
   liveGlass?: CuquiGeckoState['liveGlass'];
   glassRadius?: number;
   glassFollowTheme?: boolean;
@@ -93,7 +92,8 @@ export interface CuquiGeckoBridge {
     cpu: number; ram: number; cpuLimit: number; ramLimit: number; cpuStatus: string;
   }>;
   getState: () => CuquiGeckoState;
-  openDesigner: () => void;
+  openDesigner: (kind?: 'effects' | 'designer') => void;
+  saveEffect: (name: string, source: string, thumbnail?: string) => boolean;
   previewTheme: (colors: ThemeDraft) => {
     dark: boolean;
     webui: Record<string, string>;
@@ -152,7 +152,6 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   smoothScroll: true,
   showSpaces: true,
   frameless: false,
-  autoHide: false,
   startOptions: '{}',
   liveGlass: false,
   glassRadius: 14,
