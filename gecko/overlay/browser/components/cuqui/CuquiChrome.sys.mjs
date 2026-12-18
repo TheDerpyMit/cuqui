@@ -45,6 +45,7 @@ const VALID_LAYOUTS = new Set([
 
 const windowTimers = new WeakMap();
 let globalObserversInstalled = false;
+let smokeStarted = false;
 let transparencyStateTimer;
 
 function pageUrl(page) {
@@ -892,10 +893,9 @@ function broadcastState(spaceWindow = null) {
 
 function attachWebUIBridge(doc) {
   const contentWin = doc?.defaultView;
-  if (!contentWin || contentWin.__cuquiBridgeAttached) {
+  if (!contentWin || contentWin.document !== doc || contentWin.__cuquiBridgeAttached) {
     return;
   }
-  contentWin.__cuquiBridgeAttached = true;
 
   const getChromeWin = () =>
     (doc.documentURI === pageUrl("designer") ? null : contentWin.browsingContext?.topChromeWindow) ||
@@ -939,8 +939,17 @@ function attachWebUIBridge(doc) {
 
     openDesigner() {
       if (doc.documentURI.split("#")[0] !== pageUrl("theme")) return;
-      getChromeWin().openDialog(pageUrl("designer"), "_blank",
-        "chrome,dialog=no,resizable,centerscreen,width=1040,height=680");
+      const owner = getChromeWin();
+      if (owner.__cuquiDesigner && !owner.__cuquiDesigner.closed) {
+        owner.__cuquiDesigner.focus();
+        return;
+      }
+      const editor = Services.ww.openWindow(owner, pageUrl("designer"), "_blank",
+        "chrome,dialog=no,resizable,centerscreen,width=1040,height=680", null);
+      owner.__cuquiDesigner = editor;
+      editor.addEventListener("DOMContentLoaded", () => {
+        if (editor.document.documentURI === pageUrl("designer")) attachWebUIBridge(editor.document);
+      }, { once: true });
     },
 
     previewTheme(colors) {
@@ -1295,6 +1304,7 @@ function attachWebUIBridge(doc) {
   } else {
     contentWin.cuquiGecko = api;
   }
+  contentWin.__cuquiBridgeAttached = true;
   contentWin.dispatchEvent(new contentWin.CustomEvent("cuqui-gecko-ready"));
 }
 
@@ -2136,6 +2146,10 @@ async function runSmokeTest(win) {
     const homeTabs = Array.from(win.gBrowser.tabs).filter(tab =>
       tab.linkedBrowser.currentURI?.spec === pageUrl("start"));
     if (homeTabs.length > 1) throw new Error("Duplicate home tabs at startup");
+    if (homeTabs.length && !await waitForTabReady(homeTabs[0], tab =>
+      tab.linkedBrowser.contentDocument?.querySelector(".start-search input"))) {
+      throw new Error("Initial Cuqui tab did not render search");
+    }
     const webuiTab = win.gBrowser.addTrustedTab("about:home");
     win.gBrowser.selectedTab = webuiTab;
     const webuiOk = await waitForTabReady(webuiTab, (tab) => {
@@ -2283,6 +2297,32 @@ async function runSmokeTest(win) {
       themeTab.linkedBrowser.contentDocument?.getElementById("updates") &&
       openOrFocusWebUIPage(win, "theme") === themeTab
     );
+
+    const designerButton = themeTab.linkedBrowser.contentDocument.querySelector(".theme-create")?.closest("button");
+    if (!designerButton) throw new Error("Theme designer launcher missing");
+    designerButton.click();
+    try {
+      if (!await waitForTabReady(themeTab, () =>
+        win.__cuquiDesigner?.document.querySelector(".designer .start-search input") &&
+        win.__cuquiDesigner.document.querySelectorAll('input[type="color"]').length === 4)) {
+        throw new Error("Theme designer did not open with a live preview");
+      }
+    } finally {
+      win.__cuquiDesigner?.close();
+    }
+
+    const privateWin = win.OpenBrowserWindow({ private: true });
+    try {
+      if (!await waitForTabReady(themeTab, () => {
+        const browser = privateWin.gBrowser?.selectedBrowser;
+        const doc = browser?.contentDocument;
+        return browser?.browsingContext?.usePrivateBrowsing &&
+          doc?.querySelector(".private-start input") && !doc.querySelector(".start-tools") &&
+          !doc.defaultView.cuquiGecko.getState;
+      })) throw new Error("Private window did not open with isolated Cuqui search");
+    } finally {
+      privateWin.close();
+    }
 
     const createdGroup = CuquiSpaces.createTabGroup(win, "Design", "orange");
     report.tabGroupCreated = Boolean(createdGroup && createdGroup.tabs?.length >= 1);
@@ -2442,11 +2482,19 @@ export const CuquiChrome = {
     } catch (error) {
       console.warn("Cuqui: could not register media protection actor", String(error));
     }
+    // Cover documents created before the global observer and still loading
+    // during delayed startup. Only attach to the current trusted document.
+    const connectPage = event => {
+      const doc = event.target;
+      if (doc?.documentURI?.startsWith(CUQUI_WEBUI_BASE)) attachWebUIBridge(doc);
+    };
+    win.gBrowser.addEventListener("DOMContentLoaded", connectPage, true);
+    win.__cuquiRemovePageListener = () =>
+      win.gBrowser.removeEventListener("DOMContentLoaded", connectPage, true);
     // The home page may have loaded before delayed startup installed the observer.
     for (const browser of win.gBrowser.browsers) {
       routeHome(browser);
-      if (browser.currentURI?.spec.startsWith(CUQUI_WEBUI_BASE) &&
-          browser.contentDocument?.documentURI.startsWith(CUQUI_WEBUI_BASE)) {
+      if (browser.contentDocument?.documentURI.startsWith(CUQUI_WEBUI_BASE)) {
         attachWebUIBridge(browser.contentDocument);
       }
     }
@@ -2552,12 +2600,14 @@ export const CuquiChrome = {
     }, 30000);
     windowTimers.set(win, timerId);
 
-    if (Services.env.exists("CUQUI_SMOKE_TEST_OUT")) {
+    if (Services.env.exists("CUQUI_SMOKE_TEST_OUT") && !smokeStarted) {
+      smokeStarted = true;
       runSmokeTest(win);
     }
   },
 
   uninit(win) {
+    win.__cuquiRemovePageListener?.();
     win.__cuquiRemoveBangs?.();
     CuquiResources.uninit(win);
     CuquiBrowserEffects.uninit(win);
