@@ -199,7 +199,10 @@ def main() -> int:
         assert report.get("webuiHasBridge") is True, "window.cuquiGecko bridge missing on WebUI page"
         assert report.get("wallpaperPersists") is True, "Custom wallpaper vanished in a new tab"
         assert report.get("wallpaperWordmarkTransparent") is True, "Custom wallpaper has an opaque wordmark backing"
-        assert report.get("privacyPrefsDisabled") is True, "Telemetry or icon preferences are not locked off"
+        assert report.get("privacyPrefsDisabled") is True, (
+            "Telemetry or icon preferences are not locked off: "
+            f"{report.get('privacyPrefDetails')}"
+        )
         assert 0 < report.get("compactNavHeight", 0) < report.get("standardNavHeight", 0), (
             f"Compact toolbar did not shrink: {report.get('standardNavHeight')} -> {report.get('compactNavHeight')}"
         )

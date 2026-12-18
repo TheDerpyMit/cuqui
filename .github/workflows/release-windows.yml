@@ -5,8 +5,11 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/release-windows.yml'
-      - 'gecko/scripts/cuqui-windows.iss'
-      - 'gecko/scripts/test_updates.mjs'
+      - 'gecko/**'
+      - 'webui/**'
+      - 'crates/**'
+      - 'Cargo.*'
+      - 'rust-toolchain*'
   workflow_dispatch:
     inputs:
       tag:
@@ -43,6 +46,8 @@ jobs:
           python-version: "3.12"
       - name: Resolve Firefox stable and security fixes
         run: python gecko/scripts/firefox_release.py
+      - name: Test browser package manifest and preferences
+        run: python -m unittest discover -s gecko/scripts -p test_package_checks.py
       - name: Test Rust and WebUI
         shell: pwsh
         run: |

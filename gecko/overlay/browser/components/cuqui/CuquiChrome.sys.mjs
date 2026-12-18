@@ -2185,8 +2185,12 @@ async function runSmokeTest(win) {
       "browser.crashReports.unsubmittedCheck.autoSubmit2",
       "browser.shell.customIcon.enabled",
     ];
-    report.privacyPrefsDisabled = privatePrefs.every(pref =>
-      Services.prefs.prefIsLocked(pref) && !Services.prefs.getBoolPref(pref, true)
+    report.privacyPrefDetails = Object.fromEntries(privatePrefs.map(pref => [pref, {
+      locked: Services.prefs.prefIsLocked(pref),
+      value: Services.prefs.getBoolPref(pref, true),
+    }]));
+    report.privacyPrefsDisabled = Object.values(report.privacyPrefDetails).every(
+      ({ locked, value }) => locked && value === false
     );
 
     // Exercise the same density preference that the native Settings radios use.

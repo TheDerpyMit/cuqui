@@ -46,6 +46,8 @@ jobs:
         run: node --test gecko/scripts/test_media_protection.mjs
       - name: Test Windows update metadata
         run: node --test gecko/scripts/test_updates.mjs
+      - name: Test browser package manifest and preferences
+        run: python3 -m unittest discover -s gecko/scripts -p test_package_checks.py
       - name: Test new tab layout and widget positions
         run: node --experimental-strip-types --test webui/tests/home.mjs
       - name: Build Cuqui WebUI
