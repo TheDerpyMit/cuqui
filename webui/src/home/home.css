@@ -112,6 +112,28 @@
 .home-panel button { background: var(--glass-hover); text-align: left; }
 .home-panel button:hover,.home-item[data-flat=false] button:hover,.home-item button[aria-pressed=true],
 .home-month [aria-current=date] { background: var(--glass-active); color: var(--accent-primary); }
+.home-library button {
+  flex-direction: column; align-items: stretch; gap: 7px; padding: 6px 6px 9px;
+  min-width: 0; font-size: 12px;
+}
+.home-library button > span:last-child, .widget-sample :is(b,span:not(.home-month span)) {
+  display: flex; align-items: center; gap: 5px;
+}
+.home-library button > span:last-child svg { flex: none; }
+.widget-sample {
+  background: var(--glass-inset); color: var(--ink-primary); border-radius: 6px;
+  height: 82px; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 4px; font-size: 11px; overflow: hidden; pointer-events: none;
+}
+.widget-sample b { font-size: 18px; letter-spacing: -.5px; }
+.widget-sample svg:not(.home-face), .widget-sample small { color: var(--accent-primary); }
+.widget-sample i, .widget-sample .sample-search {
+  background: var(--glass-card); padding: 6px; border-radius: 6px; font: 10px system-ui;
+}
+.widget-sample i { width: 25px; text-align: center; font-weight: bold; }
+.widget-sample .home-face { width: 66px; height: 66px; }
+.widget-sample .home-month { width: 85%; gap: 0; font: 7px/9px system-ui; text-align: center; }
+.widget-sample .home-month span { padding: 0; }
 .home-panel button:disabled { opacity: .5; }
 .home-panel :focus-visible,.home-item :focus-visible:not(.start-search input) { outline: 2px solid var(--accent-primary); }
 .start-page .start-tools { z-index: 152; }

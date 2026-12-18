@@ -118,7 +118,7 @@ export function App() {
   useEffect(() => {
     const root = document.documentElement;
     const firefoxTheme = geckoState.firefoxTheme;
-    const active = Boolean(firefoxTheme?.active);
+    const active = Boolean(firefoxTheme?.active || geckoState.customId);
     root.toggleAttribute('data-firefox-theme', active);
     if (!active) return;
     for (const [name, value] of Object.entries(firefoxTheme.palette)) {
@@ -131,7 +131,7 @@ export function App() {
       }
       root.style.removeProperty('color-scheme');
     };
-  }, [geckoState.firefoxTheme]);
+  }, [geckoState.firefoxTheme, geckoState.customId]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', themeId);
@@ -283,7 +283,7 @@ export function App() {
         >
           {(geckoPage === 'start' || geckoPage === 'welcome') &&
             <ShaderBackdrop themeId={themeId} mood={shader} paused={geckoPage === 'start' && (homeCovered || shaderPaused || geckoState.lightweight)}
-              colors={geckoState.firefoxTheme?.active ? geckoState.firefoxTheme.shaderColors : undefined} />}
+              colors={geckoState.firefoxTheme?.active || geckoState.customId ? geckoState.firefoxTheme.shaderColors : undefined} />}
 
           <main
             style={{
@@ -328,6 +328,8 @@ export function App() {
                 frostColor={geckoState.frostColor}
                 frostTint={geckoState.frostTint}
                 windows={geckoState.windows}
+                savedThemes={geckoState.savedThemes}
+                customId={geckoState.customId}
                 firefoxTheme={geckoState.firefoxTheme}
                 lightweight={geckoState.lightweight}
                 preferCuquiTheme={geckoState.preferCuquiTheme}

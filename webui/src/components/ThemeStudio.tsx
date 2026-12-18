@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { ArrowUpRight, Check } from 'lucide-react';
-import type { AppearancePatch, FirefoxThemeState } from '../bridge/gecko';
+import { ArrowUpRight, Check, Plus } from 'lucide-react';
+import type { AppearancePatch, FirefoxThemeState, SavedTheme } from '../bridge/gecko';
 import { UpdateSettings } from './UpdateSettings';
 import { KeyboardSoundSettings } from './KeyboardSoundSettings';
 import {
@@ -18,6 +18,8 @@ import { ResourcePanel } from './ResourcePanel';
 interface ThemeStudioProps extends SpaceProps {
   frameless?: boolean;
   autoHide?: boolean;
+  savedThemes?: SavedTheme[];
+  customId?: string;
   themeId?: ThemeId;
   onSelectTheme?: (id: ThemeId) => void;
   shader: ShaderMood;
@@ -67,7 +69,7 @@ export function ThemeStudio({
   onReplayOnboarding,
   spaces, activeSpace, onSelectSpace, onChangeSpaces, frameless, autoHide,
   lightweight = false, smoothScroll = true, showSpaces, liveGlass, glassRadius = 14, glassFollowTheme = true, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
-  firefoxTheme, preferCuquiTheme = true,
+  firefoxTheme, preferCuquiTheme = true, savedThemes = [], customId,
   nativeRustLoaded = false,
   rustVersion = 'cuqui-core 0.1.0',
   idleSleepMs = 300_000,
@@ -116,16 +118,33 @@ export function ThemeStudio({
                 {characters && <h3 className="character-themes-heading">Character themes</h3>}
                 <div className="theme-options">
                   {THEMES.filter(theme => !!searchBarCharacters[theme.id] === characters).map(theme => (
-                    <button key={theme.id} title={theme.name} aria-pressed={theme.id === themeId}
+                    <button key={theme.id} title={theme.name} aria-pressed={!customId && theme.id === themeId}
                       onClick={() => onSelectTheme?.(theme.id)}>
                       <span className="theme-preview" style={{ background: theme.previewBg }}>
                         <span style={{ background: theme.previewSidebar }} />
                         <span style={{ background: theme.previewViewport }} />
-                        {theme.id === themeId && <Check size={16} style={{ color: theme.previewInk }} />}
+                        {!customId && theme.id === themeId && <Check size={16} style={{ color: theme.previewInk }} />}
                       </span>
                       {characters ? theme.name : theme.shortName}
                     </button>
                   ))}
+                  {!characters && savedThemes.map(t => (
+                    <button key={t.id} title={t.name} aria-pressed={customId === t.id}
+                      onClick={() => onAppearance?.({ theme: t.id })}>
+                      <span className="theme-preview" style={{ background: `linear-gradient(135deg,${t.toolbar},${t.frame})` }}>
+                        <span style={{ background: t.toolbar, borderTop: '2px solid ' + t.accent }} />
+                        <span style={{ background: t.frame }} />
+                        {customId === t.id && <Check size={16} style={{ color: t.ink }} />}
+                      </span>
+                      <span className="theme-name">{t.name}</span>
+                    </button>
+                  ))}
+                  {!characters && window.cuquiGecko && (
+                    <button onClick={() => window.cuquiGecko?.openDesigner()}>
+                      <span className="theme-preview theme-create"><Plus size={22} /></span>
+                      Make your own
+                    </button>
+                  )}
                 </div>
               </section>
             ))}

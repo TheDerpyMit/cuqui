@@ -1,0 +1,42 @@
+.theme-options .theme-create {
+  display: grid; place-items: center; grid-template-columns: 1fr; padding: 0;
+  background: var(--glass-inset); border: 1px dashed var(--ink-muted);
+}
+.theme-create svg { position: static; color: var(--accent-primary); }
+.theme-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.theme-options button { min-width: 0; }
+
+.designer {
+  height: 100vh; display: grid; grid-template-columns: minmax(0,1fr) 320px;
+  background: #17171e; color: #f4f4fa; color-scheme: dark; font: 14px system-ui;
+}
+.design-sample {
+  position: relative; contain: paint; display: grid; padding: 6%;
+  background: var(--bg-canvas); color: var(--ink-primary);
+}
+.design-sample .start-content { position: relative; min-width: 0; }
+.design-sample .start-search { min-height: 54px; padding-right: 20px; }
+.designer form { display: flex; flex-direction: column; gap: 14px; padding: 32px 24px; overflow: auto; }
+.designer form > * { flex: none; }
+.designer form h1 { font-size: 24px; letter-spacing: -.8px; margin: 0 0 10px; }
+.designer form input:not([type=color]), .designer form button {
+  background: #ffffff0e; color: inherit; border-radius: 10px; padding: 11px; font: inherit;
+}
+.designer form input:not([type=color]) { margin-top: 8px; display: block; width: 100%; border: 1px solid #ffffff26; }
+.designer form :focus-visible { outline: 2px solid #ffc086; outline-offset: 2px; }
+.designer form button:hover { filter: brightness(1.2); }
+.design-seeds, .designer footer, .design-row, .design-reset { display: flex; align-items: center; gap: 10px; }
+.design-seeds { margin: 8px 0; }
+.design-seeds button, .designer footer button { flex: 1; min-height: 38px; }
+.design-row code { margin-left: auto; color: #c4c4cf; font-size: 12px; }
+.design-row input { appearance: auto; cursor: pointer; background: none; width: 40px; height: 34px; border: 0; padding: 0; }
+.design-row input::-moz-color-swatch { border: 1px solid #ffffff40; border-radius: 8px; }
+.designer form .design-reset { align-self: flex-start; background: none; padding: 4px 0; color: #cdceda; }
+.designer form p { margin: 0; color: #ffc091; }
+.designer footer { margin-top: auto; }
+.designer footer button[type=submit] { background: #ffbd87; color: #261510; font-weight: 650; }
+@media (max-width: 650px) {
+  .designer { grid-template-columns: 1fr; grid-template-rows: minmax(230px,40vh) auto; overflow: auto; }
+  .designer form { overflow: visible; }
+  .design-sample .start-content { gap: 12px; }
+}
