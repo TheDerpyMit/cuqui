@@ -1,13 +1,16 @@
 import { flushSync } from 'react-dom';
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { MotionConfig } from 'motion/react';
-import { BrowserShell } from './components/BrowserShell';
-import { CommandPalette } from './components/CommandPalette';
-import { OnboardingFlow } from './components/OnboardingFlow';
-import { QuietReader } from './components/QuietReader';
 import { ShaderBackdrop } from './components/ShaderBackdrop';
 import { StartPage } from './components/StartPage';
-import { ThemeStudio } from './components/ThemeStudio';
+
+// Each chrome window renders exactly one route, so keep the other pages out of
+// the initial bundle and load them on demand.
+const BrowserShell = lazy(() => import('./components/BrowserShell').then(m => ({ default: m.BrowserShell })));
+const CommandPalette = lazy(() => import('./components/CommandPalette').then(m => ({ default: m.CommandPalette })));
+const OnboardingFlow = lazy(() => import('./components/OnboardingFlow').then(m => ({ default: m.OnboardingFlow })));
+const QuietReader = lazy(() => import('./components/QuietReader').then(m => ({ default: m.QuietReader })));
+const ThemeStudio = lazy(() => import('./components/ThemeStudio').then(m => ({ default: m.ThemeStudio })));
 import {
   AppearancePatch,
   CuquiGeckoState,
@@ -311,6 +314,7 @@ export function App() {
               overflow: 'hidden',
             }}
           >
+            <Suspense fallback={null}>
             {geckoPage === 'welcome' && (
               <OnboardingFlow effects={geckoState.effects}
                 themeId={themeId}
@@ -390,6 +394,7 @@ export function App() {
                 geckoMode
               />
             )}
+            </Suspense>
           </main>
         </div>
       </MotionConfig>
@@ -401,6 +406,7 @@ export function App() {
       <div style={{ position: 'relative', width: '100vw', height: '100vh', overflow: 'hidden' }}>
         <ShaderBackdrop themeId={themeId} mood={shader} source={geckoState.effects?.find(e => e.id === shader)?.source} paused={shaderPaused} />
 
+        <Suspense fallback={null}>
         {showOnboarding ? (
           <OnboardingFlow effects={geckoState.effects}
             themeId={themeId}
@@ -446,6 +452,7 @@ export function App() {
           onToggleLayout={toggleLayout}
           onToggleShaderPause={handleToggleShaderPause}
         />
+        </Suspense>
       </div>
     </MotionConfig>
   );
