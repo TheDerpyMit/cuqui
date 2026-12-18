@@ -67,6 +67,7 @@ pref("reader.content_width", 4);
 pref("reader.line_height", 5);
 
 // Cuqui Appearance, Spaces & Rust Adblock Defaults
+pref("cuqui.adblock.enabled", true);
 pref("cuqui.theme", "midnight-atlas");
 pref("cuqui.glass", "crystal");
 pref("cuqui.liveGlass", false);
