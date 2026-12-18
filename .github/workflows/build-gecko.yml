@@ -32,6 +32,7 @@ jobs:
             exit 1
           fi
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -44,6 +45,8 @@ jobs:
         run: cargo test --workspace
       - name: Test media protection and tab discarding
         run: node --test gecko/scripts/test_media_protection.mjs
+      - name: Test native adblock request observer
+        run: node --test gecko/scripts/test_adblock_observer.mjs
       - name: Test Windows update metadata
         run: node --test gecko/scripts/test_updates.mjs
       - name: Test browser package manifest and preferences
@@ -71,6 +74,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:
           node-version: "22"

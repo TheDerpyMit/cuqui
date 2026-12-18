@@ -1,5 +1,7 @@
 //! Fast network-layer ad & tracker blocker invoked before Gecko Necko request dispatch.
 
+use std::borrow::Cow;
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::RwLock;
 
@@ -102,6 +104,8 @@ const INTERNAL_SCHEMES: &[&str] = &[
 ];
 
 /// Zero-allocation exact-or-subdomain matcher (`host == domain` or `host` ends with `.domain`).
+/// ASCII case-insensitive so callers never need to lowercase the URL first, with a
+/// lowercase fast path so the common case keeps `memcmp`-speed comparisons.
 #[inline]
 pub fn host_matches(host: &str, domain: &str) -> bool {
     if host.is_empty() || domain.is_empty() {
@@ -110,9 +114,43 @@ pub fn host_matches(host: &str, domain: &str) -> bool {
     if host == domain {
         return true;
     }
-    host.len() > domain.len()
-        && host.ends_with(domain)
-        && host.as_bytes()[host.len() - domain.len() - 1] == b'.'
+    if host.len() <= domain.len() {
+        return host.eq_ignore_ascii_case(domain);
+    }
+    let suffix_start = host.len() - domain.len();
+    let host = host.as_bytes();
+    let domain = domain.as_bytes();
+    let dot_before = host[suffix_start - 1] == b'.';
+    dot_before
+        && (host[suffix_start..] == *domain
+            || host[suffix_start..].eq_ignore_ascii_case(domain))
+}
+
+/// Checks `host` and each of its parent domains against `set` (`a.b.c` → `b.c` → `c`).
+#[inline]
+fn host_in_set(host: &str, set: &HashSet<&'static str>) -> bool {
+    let mut candidate = host;
+    loop {
+        if set.contains(candidate) {
+            return true;
+        }
+        match candidate.find('.') {
+            Some(dot) => candidate = &candidate[dot + 1..],
+            None => return false,
+        }
+    }
+}
+
+/// Borrows `input` unchanged when it is already all-lowercase, otherwise folds it once.
+/// URLs are almost always lowercase, so the hot path stays allocation-free while
+/// the matching below can keep using `memcmp`-fast exact comparisons.
+#[inline]
+fn lowercase_if_needed(input: &str) -> Cow<'_, str> {
+    if input.bytes().any(|b| b.is_ascii_uppercase()) {
+        Cow::Owned(input.to_ascii_lowercase())
+    } else {
+        Cow::Borrowed(input)
+    }
 }
 
 fn normalize_host(raw: &str) -> String {
@@ -129,7 +167,7 @@ fn normalize_host(raw: &str) -> String {
 /// Thread-safe network request matcher for pre-DOM ad & tracker filtering.
 #[derive(Debug)]
 pub struct AdblockEngine {
-    blocked_hosts: &'static [&'static str],
+    blocked_hosts: HashSet<&'static str>,
     blocked_fragments: &'static [&'static str],
     enabled: AtomicBool,
     blocked_counter: AtomicU64,
@@ -147,7 +185,11 @@ impl AdblockEngine {
     /// Creates an `AdblockEngine` loaded with Cuqui's built-in tracker & ad host list.
     pub fn new() -> Self {
         Self {
-            blocked_hosts: DEFAULT_BLOCKED_HOSTS,
+            blocked_hosts: DEFAULT_BLOCKED_HOSTS
+                .iter()
+                .copied()
+                .filter(|domain| !domain.contains('/'))
+                .collect(),
             blocked_fragments: DEFAULT_BLOCKED_FRAGMENTS,
             enabled: AtomicBool::new(true),
             blocked_counter: AtomicU64::new(0),
@@ -217,6 +259,29 @@ impl AdblockEngine {
         true
     }
 
+    /// Removes a custom blocked host domain; returns `true` if it was present.
+    pub fn remove_custom_host(&self, host: &str) -> bool {
+        let normalized = normalize_host(host);
+        if normalized.is_empty() {
+            return false;
+        }
+        let mut guard = self
+            .custom_blocked_hosts
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
+        let before = guard.len();
+        guard.retain(|existing| existing != &normalized);
+        guard.len() != before
+    }
+
+    /// Returns a snapshot of the custom blocked host domains.
+    pub fn custom_hosts(&self) -> Vec<String> {
+        self.custom_blocked_hosts
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
     /// Resets the blocked request counter to zero.
     pub fn reset_blocked_count(&self) {
         self.blocked_counter.store(0, Ordering::Relaxed);
@@ -228,29 +293,31 @@ impl AdblockEngine {
     }
 
     /// Evaluates whether `url` should be blocked given the `first_party_host`.
+    ///
+    /// This runs on every network request: lowercase URLs (the common case) are
+    /// matched in place with no allocation, and only mixed-case input is folded.
     pub fn should_block_for_site(&self, url: &str, first_party_host: &str) -> bool {
         if !self.is_enabled() {
             return false;
         }
 
-        let lower = url.to_ascii_lowercase();
-        if INTERNAL_SCHEMES.iter().any(|scheme| lower.starts_with(scheme)) {
+        let url = lowercase_if_needed(url);
+        let url = url.as_ref();
+        if INTERNAL_SCHEMES.iter().any(|scheme| url.starts_with(scheme)) {
             return false;
         }
 
         if !first_party_host.trim().is_empty() {
-            let site = normalize_host(first_party_host);
+            let site = lowercase_if_needed(first_party_host.trim());
+            let site = extract_host(site.as_ref());
             let allowed_guard = self.allowed_sites.read().unwrap_or_else(|e| e.into_inner());
-            if allowed_guard.iter().any(|allowed| host_matches(&site, allowed)) {
+            if allowed_guard.iter().any(|allowed| host_matches(site, allowed)) {
                 return false;
             }
         }
 
-        let host = extract_host(&lower);
-        let default_host_hit = self
-            .blocked_hosts
-            .iter()
-            .any(|blocked| !blocked.contains('/') && host_matches(host, blocked));
+        let host = extract_host(url);
+        let default_host_hit = host_in_set(host, &self.blocked_hosts);
 
         let custom_host_hit = if default_host_hit {
             false
@@ -265,9 +332,7 @@ impl AdblockEngine {
         let fragment_hit = if default_host_hit || custom_host_hit {
             false
         } else {
-            self.blocked_fragments
-                .iter()
-                .any(|frag| lower.contains(frag))
+            self.blocked_fragments.iter().any(|frag| url.contains(frag))
         };
 
         if default_host_hit || custom_host_hit || fragment_hit {
@@ -319,6 +384,37 @@ mod tests {
         assert!(!engine.should_block("moz-src:///browser/components/cuqui/CuquiChrome.sys.mjs"));
         assert!(!engine.should_block("moz-extension://1234/doubleclick.net/popup.js"));
         assert_eq!(engine.blocked_count(), 0);
+    }
+
+    #[test]
+    fn matches_urls_and_hosts_case_insensitively() {
+        let engine = AdblockEngine::new();
+        assert!(engine.should_block("HTTPS://WWW.GOOGLE-ANALYTICS.COM/analytics.js"));
+        assert!(engine.should_block("https://example.com/GTAG/JS?id=1"));
+        assert!(!engine.should_block("HTTPS://EXAMPLE.COM/QUIET"));
+        assert!(!engine.should_block("Chrome://cuqui/content/webui/index.html"));
+
+        assert!(host_matches("Sub.Example.COM", "example.com"));
+        assert!(host_matches("EXAMPLE.COM", "example.com"));
+        assert!(!host_matches("notexample.com", "example.com"));
+
+        // Allowlist matching stays case-insensitive for the first-party host.
+        engine.set_site_allowed("news.example.com", true);
+        assert!(!engine.should_block_for_site(
+            "https://www.google-analytics.com/analytics.js",
+            "NEWS.Example.com"
+        ));
+    }
+
+    #[test]
+    fn custom_hosts_can_be_listed_and_removed() {
+        let engine = AdblockEngine::new();
+        assert!(engine.custom_hosts().is_empty());
+        assert!(engine.add_custom_host("https://Tracker.Cuqui.test:8443/pixel.js"));
+        assert_eq!(engine.custom_hosts(), vec!["tracker.cuqui.test".to_string()]);
+        assert!(engine.remove_custom_host("tracker.cuqui.test"));
+        assert!(engine.custom_hosts().is_empty());
+        assert!(!engine.remove_custom_host("tracker.cuqui.test"));
     }
 
     #[test]

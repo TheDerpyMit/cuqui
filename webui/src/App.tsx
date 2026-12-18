@@ -1,13 +1,19 @@
 import { flushSync } from 'react-dom';
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { MotionConfig } from 'motion/react';
-import { BrowserShell } from './components/BrowserShell';
-import { CommandPalette } from './components/CommandPalette';
-import { OnboardingFlow } from './components/OnboardingFlow';
-import { QuietReader } from './components/QuietReader';
 import { ShaderBackdrop } from './components/ShaderBackdrop';
 import { StartPage } from './components/StartPage';
+
+import { OnboardingFlow } from './components/OnboardingFlow';
+import { QuietReader } from './components/QuietReader';
 import { ThemeStudio } from './components/ThemeStudio';
+
+// The Gecko routes must render synchronously: chrome consumers (the live smoke
+// test, URL-bar blanking) read the page as soon as #root is marked ready.
+// BrowserShell and CommandPalette only render outside Gecko pages, so those can
+// stay out of the initial bundle.
+const BrowserShell = lazy(() => import('./components/BrowserShell').then(m => ({ default: m.BrowserShell })));
+const CommandPalette = lazy(() => import('./components/CommandPalette').then(m => ({ default: m.CommandPalette })));
 import {
   AppearancePatch,
   CuquiGeckoState,
@@ -369,6 +375,33 @@ export function App() {
                   window.cuquiGecko?.setIdleSleepMs(ms);
                 }}
                 onSleepBackgroundNow={async () => await window.cuquiGecko?.sleepBackgroundTabsNow() ?? 0}
+                adblock={geckoState.adblock}
+                onSetAdblockEnabled={(enabled) => {
+                  setGeckoState(prev => ({ ...prev, adblock: { ...prev.adblock, enabled } }));
+                  window.cuquiGecko?.setAdblockEnabled(enabled);
+                }}
+                onSetSiteAllowed={(host, allowed) => {
+                  setGeckoState(prev => ({
+                    ...prev,
+                    adblock: {
+                      ...prev.adblock,
+                      allowedSites: allowed
+                        ? [...new Set([...prev.adblock.allowedSites, host])]
+                        : prev.adblock.allowedSites.filter(h => h !== host),
+                    },
+                  }));
+                  window.cuquiGecko?.setSiteAllowed(host, allowed);
+                }}
+                onAddBlockedHost={(host) => {
+                  const added = window.cuquiGecko?.addBlockedHost(host) ?? false;
+                  if (added) setGeckoState(prev => ({ ...prev, adblock: { ...prev.adblock, customHosts: [...new Set([...prev.adblock.customHosts, host])] } }));
+                  return added;
+                }}
+                onRemoveBlockedHost={(host) => {
+                  const removed = window.cuquiGecko?.removeBlockedHost(host) ?? false;
+                  if (removed) setGeckoState(prev => ({ ...prev, adblock: { ...prev.adblock, customHosts: prev.adblock.customHosts.filter(h => h !== host) } }));
+                  return removed;
+                }}
                 onNavigate={handleGeckoNavigate}
               />
             )}
@@ -401,6 +434,7 @@ export function App() {
       <div style={{ position: 'relative', width: '100vw', height: '100vh', overflow: 'hidden' }}>
         <ShaderBackdrop themeId={themeId} mood={shader} source={geckoState.effects?.find(e => e.id === shader)?.source} paused={shaderPaused} />
 
+        <Suspense fallback={null}>
         {showOnboarding ? (
           <OnboardingFlow effects={geckoState.effects}
             themeId={themeId}
@@ -446,6 +480,7 @@ export function App() {
           onToggleLayout={toggleLayout}
           onToggleShaderPause={handleToggleShaderPause}
         />
+        </Suspense>
       </div>
     </MotionConfig>
   );

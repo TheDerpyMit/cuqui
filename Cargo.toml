@@ -10,3 +10,9 @@ resolver = "2"
 version = "0.1.0"
 edition = "2021"
 license = "MPL-2.0"
+
+[profile.release]
+# The FFI library ships inside the browser, so favor runtime speed and size.
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"

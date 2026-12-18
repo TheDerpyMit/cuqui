@@ -28,6 +28,20 @@ pub fn escape_json_str(input: &str) -> String {
     out
 }
 
+/// Serializes a slice of strings as a JSON array (e.g. `["a","b"]`).
+pub fn serialize_string_list(items: &[String]) -> String {
+    let mut out = String::with_capacity(2 + items.iter().map(|s| s.len() + 3).sum::<usize>());
+    out.push('[');
+    for (idx, item) in items.iter().enumerate() {
+        if idx > 0 {
+            out.push(',');
+        }
+        out.push_str(&escape_json_str(item));
+    }
+    out.push(']');
+    out
+}
+
 /// Serializes a slice of `u64` IDs as a JSON array string (e.g. `[2,3]`).
 pub fn serialize_u64_list(ids: &[u64]) -> String {
     let mut out = String::from("[");
@@ -113,6 +127,11 @@ mod tests {
     fn serializes_u64_list_and_snapshot() {
         assert_eq!(serialize_u64_list(&[]), "[]");
         assert_eq!(serialize_u64_list(&[2, 5, 9]), "[2,5,9]");
+        assert_eq!(serialize_string_list(&[]), "[]");
+        assert_eq!(
+            serialize_string_list(&["a\"b".to_string(), "c".to_string()]),
+            "[\"a\\\"b\",\"c\"]"
+        );
 
         let mgr = SpaceManager::new_default(1_000);
         let appearance = AppearanceState::default();

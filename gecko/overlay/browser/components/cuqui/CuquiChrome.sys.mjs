@@ -9,6 +9,7 @@ import {
   clearTimeout,
 } from "resource://gre/modules/Timer.sys.mjs";
 import { CuquiNative } from "moz-src:///browser/components/cuqui/CuquiNative.sys.mjs";
+import { CuquiAdblock } from "moz-src:///browser/components/cuqui/CuquiAdblock.sys.mjs";
 import { CuquiAddons } from "moz-src:///browser/components/cuqui/CuquiAddons.sys.mjs";
 import { attachBangs, matchBang } from "moz-src:///browser/components/cuqui/CuquiBangs.sys.mjs";
 import { CuquiBrowserEffects } from "moz-src:///browser/components/cuqui/CuquiBrowserEffects.sys.mjs";
@@ -678,6 +679,12 @@ function buildStateSnapshot(win) {
     nativeRustLoaded: CuquiNative.isNativeLoaded(),
     rustVersion: CuquiNative.version(),
     idleSleepMs: Services.prefs.getIntPref("cuqui.idleSleepMs", 300000),
+    adblock: {
+      enabled: CuquiNative.isAdblockEnabled(),
+      blockedCount: CuquiNative.blockedCount(),
+      allowedSites: CuquiNative.allowedSites(),
+      customHosts: CuquiNative.customHosts(),
+    },
   };
 }
 
@@ -1168,6 +1175,33 @@ function attachWebUIBridge(doc) {
       const value = Math.max(0, Number(ms) || 0);
       Services.prefs.setIntPref("cuqui.idleSleepMs", value);
       broadcastState();
+    },
+
+    setAdblockEnabled(enabled) {
+      if (typeof enabled !== "boolean") return;
+      Services.prefs.setBoolPref("cuqui.adblock.enabled", enabled);
+      broadcastState();
+    },
+
+    setSiteAllowed(host, allowed) {
+      if (typeof host !== "string" || !host.trim() || host.length > 255 ||
+          typeof allowed !== "boolean") return;
+      CuquiNative.setSiteAllowed(host.trim(), allowed);
+      broadcastState();
+    },
+
+    addBlockedHost(host) {
+      if (typeof host !== "string" || !host.trim() || host.length > 255) return false;
+      const added = CuquiNative.addCustomHost(host.trim());
+      broadcastState();
+      return added;
+    },
+
+    removeBlockedHost(host) {
+      if (typeof host !== "string" || !host.trim() || host.length > 255) return false;
+      const removed = CuquiNative.removeCustomHost(host.trim());
+      broadcastState();
+      return removed;
     },
 
     async sleepBackgroundTabsNow() {
@@ -2351,20 +2385,55 @@ async function runSmokeTest(win) {
         throw new Error("Address bar should show the URL of a regular webpage");
       }
       report.testPageLoaded = Boolean(httpOk);
+      report.adblockBlockedCount = CuquiNative.blockedCount();
     }
 
     // 3. Switch to Vertical Glass Sidebar + create Tab Group + toggle Split View
     setLayout(win, "vertical-sidebar");
     await waitFrames(win, 250);
 
+    const themeConsoleErrors = [];
+    const consoleListener = {
+      observe(message) {
+        try {
+          if (message instanceof Ci.nsIScriptError) {
+            themeConsoleErrors.push(String(message.message || message).slice(0, 200));
+          }
+        } catch {
+          // Ignore non-script console messages.
+        }
+      },
+    };
+    Services.console.registerListener(consoleListener);
     const themeTab = win.gBrowser.addTrustedTab(pageUrl("theme") + "#updates");
     win.gBrowser.selectedTab = themeTab;
-    await waitForTabReady(themeTab, (tab) => {
+    const themeDoc = () => themeTab.linkedBrowser?.contentDocument;
+    const themeWin = () => themeTab.linkedBrowser?.contentWindow;
+    const themeReady = await waitForTabReady(themeTab, (tab) => {
       const doc = tab.linkedBrowser?.contentDocument;
       return (
         doc?.getElementById("root")?.getAttribute("data-cuqui-ready") === "true"
       );
     });
+    report.themePageDiagnostics = {
+      ready: themeReady,
+      rootReadyAttr: themeDoc()?.getElementById("root")?.getAttribute("data-cuqui-ready"),
+      rootChildCount: themeDoc()?.getElementById("root")?.childElementCount ?? -1,
+      mainChildCount: themeDoc()?.querySelector("main")?.childElementCount ?? -1,
+      rootHtmlLength: themeDoc()?.getElementById("root")?.innerHTML.length ?? -1,
+      bridgeAttached: Boolean(themeWin()?.__cuquiBridgeAttached),
+      geckoApiType: typeof themeWin()?.cuquiGecko,
+      firefoxThemeActive: Boolean(resolveFirefoxTheme(win)?.active),
+      hasOverrideNote: Boolean(themeDoc()?.querySelector(".theme-override-note")),
+      headings: Array.from(themeDoc()?.querySelectorAll(".preferences h2") || []).map(h => h.textContent),
+      hasDesigner: Boolean(themeDoc()?.querySelector(".theme-create")),
+      hasUpdates: Boolean(themeDoc()?.getElementById("updates")),
+      resources: (themeWin()?.performance?.getEntriesByType("resource") || [])
+        .map(entry => entry.name.split("/").pop())
+        .slice(-14),
+      consoleErrors: themeConsoleErrors.slice(0, 10),
+    };
+    Services.console.unregisterListener(consoleListener);
 
     if (themeTab.linkedBrowser.currentURI?.spec !== pageUrl("theme") + "#updates" || win.gURLBar.value !== "") {
       throw new Error("Cuqui settings should have an empty address bar");
@@ -2626,6 +2695,7 @@ export const CuquiChrome = {
     };
     syncSetup(win);
     win.__cuquiRemoveBangs = attachBangs(win);
+    CuquiAdblock.init(win);
     CuquiKeyboard.init(win);
     CuquiResources.init(win);
     CuquiBrowserEffects.init(win);
@@ -2696,6 +2766,7 @@ export const CuquiChrome = {
   uninit(win) {
     win.__cuquiRemovePageListener?.();
     win.__cuquiRemoveBangs?.();
+    CuquiAdblock.uninit(win);
     CuquiResources.uninit(win);
     CuquiBrowserEffects.uninit(win);
     CuquiKeyboard.uninit(win);

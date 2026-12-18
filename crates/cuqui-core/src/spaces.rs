@@ -223,14 +223,20 @@ impl SpaceManager {
             self.last_active_by_space[space_idx] = None;
         }
 
-        let space_indices: Vec<usize> = self
-            .tabs
-            .iter()
-            .enumerate()
-            .filter_map(|(i, t)| (t.space == space).then_some(i))
-            .collect();
+        // Single pass instead of collecting every index, to avoid an allocation per close.
+        let mut next_at_or_after: Option<usize> = None;
+        let mut last_in_space: Option<usize> = None;
+        for (idx, tab) in self.tabs.iter().enumerate() {
+            if tab.space != space {
+                continue;
+            }
+            last_in_space = Some(idx);
+            if next_at_or_after.is_none() && idx >= pos {
+                next_at_or_after = Some(idx);
+            }
+        }
 
-        if space_indices.is_empty() {
+        if last_in_space.is_none() {
             let new_id = self.open_tab_in_space(
                 space,
                 "Start Page",
@@ -245,11 +251,7 @@ impl SpaceManager {
         }
 
         if was_active || self.last_active_by_space[space_idx].is_none() {
-            let next_global_idx = space_indices
-                .iter()
-                .copied()
-                .find(|&idx| idx >= pos)
-                .unwrap_or_else(|| *space_indices.last().unwrap());
+            let next_global_idx = next_at_or_after.or(last_in_space).unwrap();
             let next_id = self.tabs[next_global_idx].id;
             self.last_active_by_space[space_idx] = Some(next_id);
 

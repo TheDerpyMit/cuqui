@@ -209,6 +209,10 @@ def main() -> int:
         assert report.get("updateSettingsLinkWorks") is True, "Cuqui Updates settings anchor or tab reuse failed"
         assert report.get("testPageLoaded") is True, "Failed to load local HTTP test page"
         assert counts["ok_hits"] >= 1, f"Expected /ok.js to load, got {counts}"
+        assert counts["tracker_hits"] == 0, f"Rust adblock did not block /gtag/js: {counts}"
+        assert report.get("adblockBlockedCount", 0) >= 1, (
+            f"Native adblocker reported no blocked requests: {report.get('adblockBlockedCount')}"
+        )
         assert report.get("spacesSwitched") is True, "Space switching failed"
         assert report.get("tabGroupCreated") is True, "Tab group creation failed"
         assert report.get("splitViewCreated") is True, "Split View creation failed"
