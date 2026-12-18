@@ -2394,12 +2394,25 @@ async function runSmokeTest(win) {
 
     const themeTab = win.gBrowser.addTrustedTab(pageUrl("theme") + "#updates");
     win.gBrowser.selectedTab = themeTab;
-    await waitForTabReady(themeTab, (tab) => {
+    const themeDoc = () => themeTab.linkedBrowser?.contentDocument;
+    const themeReady = await waitForTabReady(themeTab, (tab) => {
       const doc = tab.linkedBrowser?.contentDocument;
       return (
         doc?.getElementById("root")?.getAttribute("data-cuqui-ready") === "true"
       );
     });
+    report.themePageDiagnostics = {
+      ready: themeReady,
+      rootReadyAttr: themeDoc()?.getElementById("root")?.getAttribute("data-cuqui-ready"),
+      rootChildCount: themeDoc()?.getElementById("root")?.childElementCount ?? -1,
+      bridgeAttached: Boolean(themeTab.linkedBrowser?.contentWindow?.__cuquiBridgeAttached),
+      geckoApiType: typeof themeTab.linkedBrowser?.contentWindow?.cuquiGecko,
+      firefoxThemeActive: Boolean(resolveFirefoxTheme(win)?.active),
+      hasOverrideNote: Boolean(themeDoc()?.querySelector(".theme-override-note")),
+      headings: Array.from(themeDoc()?.querySelectorAll(".preferences h2") || []).map(h => h.textContent),
+      hasDesigner: Boolean(themeDoc()?.querySelector(".theme-create")),
+      hasUpdates: Boolean(themeDoc()?.getElementById("updates")),
+    };
 
     if (themeTab.linkedBrowser.currentURI?.spec !== pageUrl("theme") + "#updates" || win.gURLBar.value !== "") {
       throw new Error("Cuqui settings should have an empty address bar");
