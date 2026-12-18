@@ -566,7 +566,8 @@ tab-split-view-wrapper {
    Glassmorphic Popups, Menus & Findbar
    ========================================================================== */
 
-panel,
+/* The autoscroll panel paints directional arrows through its own background. */
+panel:where(:not(.autoscroller)),
 menupopup {
   --panel-background: var(--cuqui-elevated-bg);
   --panel-color: var(--cuqui-ink);
@@ -1159,7 +1160,8 @@ findbar {
   --urlbar-icon-fill-opacity: 0.85 !important;
 }
 
-panel,
+/* Keep Gecko’s autoscroll background and circular border intact. */
+panel:where(:not(.autoscroller)),
 menupopup,
 #PopupAutoComplete,
 #PopupSearchAutoComplete,
