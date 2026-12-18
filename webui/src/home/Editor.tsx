@@ -260,7 +260,7 @@ export default function Editor({
       </header>
       <label className="home-mode">
         <span>
-          Free placement<small>Move and resize without snapping. Widgets can overlap.</small>
+          Free placement<small>Align to nearby edges and centers. Hold Alt to move without snapping.</small>
         </span>
         <input
           type="checkbox"

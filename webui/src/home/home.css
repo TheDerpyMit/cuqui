@@ -1,13 +1,19 @@
 .home-back {
-  position: absolute; inset: -2px; pointer-events: none;
+  position: absolute; inset: 0; pointer-events: none;
   background-position: center; background-size: cover;
 }
-.home-canvas { position: relative; width: 100%; margin: auto; flex: none; }
+.start-page { overflow-x: hidden; }
+.home-canvas {
+  position: relative; width: 100%; min-height: var(--home-work-height, 0px);
+  margin: 0; flex: none; display: flex; flex-direction: column; isolation: isolate;
+}
+.home-canvas > .start-content[data-flow=true] { margin: auto; }
+.home-canvas > .start-content[data-flow=false] { margin: 0; }
 .start-page:has([data-flow=false]) .home-canvas { margin: 0; }
 .start-page .home-canvas .start-content[data-flow=false] {
   width: 100%; grid-auto-rows: 36px; gap: 0; justify-items: stretch;
 }
-.home-canvas .start-content[data-edit=true] { display: block; }
+.home-canvas .start-content[data-edit=true][data-flow=false] { display: block; }
 .home-slot { width: 100%; min-width: 0; min-height: 0; }
 [data-flow=false] .home-slot { padding: 5px; }
 .home-item {
@@ -47,10 +53,12 @@
 .weather-days > div { display: grid; justify-items: center; gap: 4px; }
 .weather-days svg { width: 18px; }
 .weather-credit { font-size: .75em; color: inherit; }
-.home-grid {
-  min-height: 70vh;
+.home-grid { min-height: var(--home-work-height, 0px); }
+.home-grid-dots {
+  position: absolute; inset: -38px -20px -88px; z-index: -1; pointer-events: none;
   background-image: radial-gradient(circle, var(--ink-muted) 1px, transparent 1.4px);
-  background-size: var(--gs-column-width) 36px;
+  background-size: var(--home-column, 36px) 36px;
+  background-position: 20px 38px;
 }
 .home-grid .grid-stack-item .grid-stack-item-content {
   overflow: hidden; outline: 1px dashed var(--ink-muted); border-radius: 16px;
@@ -109,7 +117,6 @@
 .start-page .start-tools { z-index: 152; }
 @media (max-width: 560px) {
   .home-panel { top: auto; bottom: 76px; max-height: 48%; }
-  .home-canvas:has([data-edit=true]) { padding-bottom: 50vh; }
 }
 
 .home-panel .home-mode { gap: 16px; padding-block: 6px; }
@@ -157,7 +164,7 @@
 .home-panel .home-slider input:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .home-canvas .start-content:has(> .home-free) { display: block; }
 .home-free { position: relative; isolation: isolate; width: 100%; }
-.home-free[data-editing=true] { min-height: 70vh; }
+.home-free[data-editing=true] { min-height: var(--home-work-height, 0px); }
 .home-free-slot { position: absolute; padding: 5px; }
 .home-free-body { position: relative; height: 100%; }
 .home-free[data-editing=true] .home-free-body {
@@ -171,4 +178,25 @@
   display: grid; place-items: center; position: absolute; bottom: 0; right: 0;
   width: 26px; height: 26px; border-radius: 10px; cursor: nwse-resize; touch-action: none;
   color: var(--ink-primary); background: var(--bg-canvas-mid); border: 1px solid var(--accent-primary);
+}
+
+/* The measured preset is the same composition with editing controls over it.
+   Leave the source in normal flow so a resize or font change can be remeasured. */
+.start-page .home-canvas > .start-content.home-preset-overlay[data-flow=true] {
+  display: block; position: absolute; inset: 0; width: 100%; margin: 0;
+}
+.home-canvas:has(.home-preset-overlay .home-free) > .start-content[data-edit=true] { visibility: hidden; }
+.home-free[data-preset=true] .home-free-slot { padding: 0; }
+.home-preset-overlay .home-free-body { overflow: visible !important; }
+.home-preset-overlay .home-move, .home-preset-overlay .home-config { top: -28px; }
+.home-preset-overlay .home-preview { animation: none; }
+.home-preset-overlay :is(h1,.start-search,.start-links) { animation: none; }
+.home-align-guide {
+  position: absolute; z-index: 60; pointer-events: none;
+  background: var(--accent-primary); box-shadow: 0 0 0 1px color-mix(in srgb,var(--bg-canvas) 60%,transparent);
+}
+.home-align-guide[data-axis=x] { width: 1px; top: 0; bottom: 0; }
+.home-align-guide[data-axis=y] { height: 1px; left: 0; right: 0; }
+@media (forced-colors: active) {
+  .home-align-guide { background: Highlight; forced-color-adjust: none; }
 }

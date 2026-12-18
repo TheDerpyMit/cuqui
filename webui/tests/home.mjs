@@ -17,6 +17,8 @@ import {
   freePositions,
   moveFree,
   commitFree,
+  snapFree,
+  gridFromFree,
 } from '../src/home/model.ts';
 
 test('fresh and legacy profile migration', () => {
@@ -200,4 +202,37 @@ test('free geometry is bounded and malformed imports cannot turn on the switch',
   assert.deepEqual(box, { x: 0, y: 0, w: 1, h: 62, layer: 47 });
   assert.equal(moveFree(box, 800, 100, 0, false).x, 0);
   assert.equal(moveFree(box, 800, -2000, 0, true).w, 84 / 800);
+});
+
+test('opening the default preset can preserve exact measured rects, and first grid move uses those coordinates', () => {
+  const width = 1200,
+    measured = {
+      logo: { x: 0.25, y: 270, w: 0.5, h: 72, layer: 0 },
+      search: { x: 0.25, y: 368, w: 0.5, h: 56, layer: 1 },
+    };
+  const grid = gridFromFree(measured, width, 'md', 'search');
+  assert.deepEqual(grid.logo, { x: 6, y: 8, w: 12, h: 2 });
+  assert.deepEqual(grid.search, { x: 6, y: 10, w: 12, h: 2 });
+  assert.deepEqual(measured.logo, { x: 0.25, y: 270, w: 0.5, h: 72, layer: 0 });
+});
+test('smart alignment snaps each axis independently to nearby canvas or widget edges and centers', () => {
+  const other = { x: 0.2, y: 200, w: 0.3, h: 100, layer: 0 };
+  const box = { x: 0.504, y: 196, w: 0.1, h: 50, layer: 1 };
+  const snapped = snapFree(box, [other], 1000, 800, false);
+  assert.equal(snapped.box.x, 0.5);
+  assert.equal(snapped.box.y, 200);
+  assert.deepEqual(snapped.guides, { x: 500, y: 200 });
+  assert.deepEqual(snapFree({ ...box, x: 0.6, y: 88 }, [other], 1000, 800, false).guides, {});
+  const center = snapFree({ x: 0.397, y: 350, w: 0.2, h: 104, layer: 0 }, [], 1000, 800, false);
+  assert.equal(center.box.x, 0.4);
+  assert.equal(center.box.y, 348);
+});
+test('smart resize snaps the moving corner without moving the top-left, and avoids out-of-bounds geometry', () => {
+  const box = { x: 0.1, y: 50, w: 0.397, h: 147, layer: 0 };
+  const result = snapFree(box, [{ x: 0.5, y: 200, w: 0.2, h: 80, layer: 1 }], 1000, 600, true);
+  assert.equal(result.box.x, 0.1);
+  assert.equal(result.box.y, 50);
+  assert.equal(result.box.w, 0.4);
+  assert.equal(result.box.h, 150);
+  assert.deepEqual(result.guides, { x: 500, y: 200 });
 });

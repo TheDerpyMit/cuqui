@@ -2026,12 +2026,24 @@ async function runSmokeTest(win) {
       tab.linkedBrowser.contentDocument?.querySelector(customizeSelector))) {
       throw new Error("New tab profile did not become editable");
     }
+    await waitFrames(win, 300);
+    const normalSearch = webuiDoc.querySelector(".start-content .start-search").getBoundingClientRect();
     webuiDoc.querySelector(customizeSelector).click();
     const wallpaperSelector = 'input[aria-label="Upload wallpaper"]';
     if (!await waitForTabReady(webuiTab, tab =>
       tab.linkedBrowser.contentDocument?.querySelector(wallpaperSelector) &&
-      tab.linkedBrowser.contentDocument?.querySelector(".home-grid .ui-resizable-se"))) {
-      throw new Error("Customize wallpaper input is missing");
+      tab.linkedBrowser.contentDocument?.querySelector(".home-preset-overlay .home-resize"))) {
+      throw new Error("Customize wallpaper input or preset resize handles are missing");
+    }
+    await waitFrames(win, 300);
+    const editorSearch = webuiDoc.querySelector(".home-preset-overlay .start-search").getBoundingClientRect();
+    if (["x", "y", "width", "height"].some(k => Math.abs(normalSearch[k] - editorSearch[k]) > 1)) {
+      throw new Error("Opening Customize changed the default search position or dimensions");
+    }
+    const dots = webuiDoc.querySelector(".home-grid-dots")?.getBoundingClientRect();
+    const page = webuiDoc.querySelector(".start-page");
+    if (!dots || dots.width + 1 < page.clientWidth || dots.height + 1 < page.clientHeight) {
+      throw new Error("Customize dots do not cover the viewport");
     }
     const canvas = webuiDoc.createElement("canvas");
     canvas.width = canvas.height = 16;
@@ -2064,6 +2076,28 @@ async function runSmokeTest(win) {
     if (!await waitForTabReady(webuiTab, tab =>
       !tab.linkedBrowser.contentDocument?.querySelector(".start-page[data-custom-wallpaper]"))) {
       throw new Error("Could not restore the theme background");
+    }
+    // The first deliberate move must convert the measured preset to the
+    // normal GridStack layout. Check the real engine handles as before.
+    const moveSearch = webuiDoc.querySelector('.home-preset-overlay button[aria-label="Move Search"]');
+    if (!moveSearch) {
+      throw new Error("Preset move control is missing");
+    }
+    moveSearch.dispatchEvent(new homeWindow.KeyboardEvent("keydown", {
+      key: "ArrowDown", shiftKey: true, bubbles: true, cancelable: true,
+    }));
+    if (!await waitForTabReady(webuiTab, tab =>
+      tab.linkedBrowser.contentDocument?.querySelector(".home-grid .ui-resizable-se"))) {
+      throw new Error("GridStack resize handles are missing after the first move");
+    }
+    const resetLayout = () => Array.from(webuiDoc.querySelectorAll(".home-panel button"))
+      .find(button => /^(Confirm )?reset layout$/i.test(button.textContent?.trim()));
+    resetLayout()?.click();
+    await waitFrames(win, 100);
+    resetLayout()?.click();
+    if (!await waitForTabReady(webuiTab, tab =>
+      tab.linkedBrowser.contentDocument?.querySelector(".home-preset-overlay .home-resize"))) {
+      throw new Error("Reset did not restore the flowing preset");
     }
     webuiDoc.querySelector(customizeSelector).click();
 

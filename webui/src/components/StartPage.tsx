@@ -3,6 +3,8 @@ import {
   cols,
   commitPositions,
   commitFree,
+  gridFromFree,
+  type FreeBox,
   fonts,
   fromLegacy,
   hex,
@@ -18,6 +20,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -216,13 +219,64 @@ export function StartPage({
   const [selected, setSelected] = useState('');
   const [notice, setNotice] = useState('');
   const [dragging, setDragging] = useState('');
+  const page = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
+  const [dimensions, setDimensions] = useState({
+    width: window.innerWidth - 40,
+    height: Math.max(0, window.innerHeight - 126),
+  });
+  const [preset, setPreset] = useState<Record<string, FreeBox>>({});
+  const flow = layout.flow && !layout.freePlacement;
   const [bucket, setBucket] = useState<ReturnType<typeof bucketOf>>(() => bucketOf(window.innerWidth - 40));
-  useEffect(() => {
-    const ro = new ResizeObserver(([entry]) => setBucket(bucketOf(entry.contentRect.width)));
-    ro.observe(canvas.current!);
+  // Measure the original flowing preset instead of creating unrelated cells at row zero.
+  const slotSignature = layout.items.map((i) => i.id).join('|');
+  useLayoutEffect(() => {
+    const host = canvas.current!,
+      container = page.current!;
+    function measure() {
+      const root = host.getBoundingClientRect();
+      const css = getComputedStyle(container);
+      const height = Math.max(
+        0,
+        container.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom),
+      );
+      const size = { width: root.width, height };
+      setDimensions((old) => (old.width === size.width && old.height === size.height ? old : size));
+      if (root.width > 0) setBucket(bucketOf(root.width));
+      if (!flow || root.width <= 0) return;
+      const next: Record<string, FreeBox> = {};
+      const elements = host.querySelectorAll<HTMLElement>('[data-flow-slot]');
+      const group = host.querySelector('.start-content')?.getBoundingClientRect();
+      for (const [index, el] of Array.from(elements).entries()) {
+        const r = el.getBoundingClientRect();
+        next[el.dataset.flowSlot!] = {
+          x: (r.left - root.left) / root.width,
+          y: r.top - root.top,
+          w: r.width / root.width,
+          h: r.height,
+          layer: index,
+        };
+      }
+      // Offer a target for hidden empty shortcuts without moving the visible preset.
+      for (const [index, id] of slotSignature.split('|').filter(Boolean).entries())
+        if (!next[id] && group) {
+          next[id] = {
+            x: (group.left - root.left) / root.width,
+            y: group.bottom - root.top + 26,
+            w: group.width / root.width,
+            h: 72,
+            layer: index,
+          };
+        }
+      setPreset((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
+    }
+    const ro = new ResizeObserver(measure);
+    ro.observe(container);
+    ro.observe(host);
+    for (const el of host.querySelectorAll('[data-flow-slot]')) ro.observe(el);
+    measure();
     return () => ro.disconnect();
-  }, []);
+  }, [flow, layout.id, slotSignature, shortcuts.length]);
   const bg = layout.bg;
   const wallpaper = usePhoto(bg.media, !isolated && bg.mode === 'theme' ? themeId : undefined, mediaRevision);
   const image =
@@ -236,7 +290,51 @@ export function StartPage({
     return () => onCover?.(false);
   }, [!!image, onCover]);
   const change: Change = (fn, files) =>
-    update((p) => ({ ...p, layouts: p.layouts.map((l) => (l.id === layout.id ? fn(l) : l)) }), files);
+    update(
+      (p) => ({
+        ...p,
+        layouts: p.layouts.map((l) => {
+          if (l.id !== layout.id) return l;
+          let next = fn(l);
+          if (l.flow && !l.freePlacement && dimensions.width > 0 && Object.keys(preset).length) {
+            if (next.freePlacement && !l.items.some((i) => i.free?.[bucket])) {
+              const pad = 5 / dimensions.width;
+              next = {
+                ...next,
+                items: next.items.map((i) => {
+                  const box = preset[i.id];
+                  if (!box) return i;
+                  const x = Math.max(0, box.x - pad);
+                  return {
+                    ...i,
+                    free: {
+                      ...i.free,
+                      [bucket]: {
+                        ...box,
+                        x,
+                        w: Math.min(1 - x, box.w + pad * 2),
+                        y: Math.max(0, box.y - 5),
+                        h: Math.max(62, box.h + 10),
+                      },
+                    },
+                  };
+                }),
+              };
+            } else if (!next.flow && next.items.some((i) => !l.items.some((prev) => prev.id === i.id))) {
+              const seed = gridFromFree(preset, dimensions.width, bucket);
+              next = {
+                ...next,
+                items: next.items.map((i) =>
+                  seed[i.id] ? { ...i, positions: { ...i.positions, [bucket]: seed[i.id] } } : i,
+                ),
+              };
+            }
+          }
+          return next;
+        }),
+      }),
+      files,
+    );
   const select = (id: string) => {
     setSelected(id);
     show(true);
@@ -248,7 +346,6 @@ export function StartPage({
     setEditing(!editing);
   }
   const boxes = shownPositions(layout.items, bucket);
-  const flow = layout.flow && !layout.freePlacement && !editing;
   function dropTile(event: DragEvent, index: number) {
     event.preventDefault();
     event.stopPropagation();
@@ -478,6 +575,14 @@ export function StartPage({
   return (
     <div
       className="start-page"
+      ref={page}
+      data-customizing={editing}
+      style={
+        {
+          '--home-work-height': dimensions.height + 'px',
+          '--home-column': dimensions.width / cols(bucket) + 'px',
+        } as CSSProperties
+      }
       data-custom-wallpaper={image ? 'true' : undefined}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && editing) {
@@ -503,10 +608,12 @@ export function StartPage({
       />
       <div className="home-back" style={{ background: 'rgba(0,0,0,' + bg.dim / 100 + ')' }} />
       <div className="home-canvas" ref={canvas}>
+        {editing && !layout.freePlacement && <div className="home-grid-dots" aria-hidden="true" />}
         <div
           className="start-content"
           data-flow={flow}
           data-edit={editing}
+          inert={flow && editing}
           style={
             !flow && !editing && !layout.freePlacement
               ? { gridTemplateColumns: 'repeat(' + cols(bucket) + ',minmax(0,1fr))' }
@@ -520,13 +627,14 @@ export function StartPage({
                 layout={layout}
                 bucket={bucket}
                 editing={editing}
+                viewportHeight={dimensions.height}
                 selected={selected}
                 select={select}
                 render={render}
                 commit={(id, box) => change((l) => commitFree(l, bucket, id, box))}
               />
             </Suspense>
-          ) : editing ? (
+          ) : editing && !flow ? (
             <Suspense fallback={<span>Opening editor…</span>}>
               <EditGrid
                 layout={layout}
@@ -544,6 +652,7 @@ export function StartPage({
               return (
                 <div
                   className="home-slot"
+                  data-flow-slot={flow ? i.id : undefined}
                   key={layout.id + i.id}
                   style={
                     flow
@@ -560,6 +669,33 @@ export function StartPage({
             })
           )}
         </div>
+        {flow && editing && Object.keys(preset).length > 0 && (
+          <div className="start-content home-preset-overlay" data-flow="true">
+            <Suspense fallback={null}>
+              <FreeCanvas
+                key={layout.id + bucket}
+                layout={layout}
+                bucket={bucket}
+                editing
+                selected={selected}
+                select={select}
+                render={render}
+                initial={preset}
+                grid
+                viewportHeight={dimensions.height}
+                commit={(id, box) =>
+                  change((l) =>
+                    commitPositions(
+                      l,
+                      bucket,
+                      gridFromFree({ ...preset, [id]: box }, dimensions.width, bucket, id),
+                    ),
+                  )
+                }
+              />
+            </Suspense>
+          </div>
+        )}
       </div>
       {editing && panel && (
         <Suspense fallback={null}>
