@@ -26,7 +26,19 @@ export interface FirefoxThemeState {
   shaderColors: [string, string, string, string];
 }
 
+export interface ThemeDraft {
+  name: string;
+  frame: string;
+  toolbar: string;
+  ink: string;
+  accent: string;
+}
+
+export type SavedTheme = ThemeDraft & { id: `custom-${string}` };
+
 export interface CuquiGeckoState {
+  savedThemes?: SavedTheme[];
+  customId?: SavedTheme['id'];
   theme: ThemeId;
   firefoxTheme: FirefoxThemeState;
   glass: GlassDensity;
@@ -57,7 +69,7 @@ export interface CuquiGeckoState {
 }
 
 export interface AppearancePatch {
-  theme?: ThemeId;
+  theme?: ThemeId | SavedTheme['id'];
   glass?: GlassDensity;
   shader?: ShaderMood;
   layout?: ChromeLayout;
@@ -81,6 +93,13 @@ export interface CuquiGeckoBridge {
     cpu: number; ram: number; cpuLimit: number; ramLimit: number; cpuStatus: string;
   }>;
   getState: () => CuquiGeckoState;
+  openDesigner: () => void;
+  previewTheme: (colors: ThemeDraft) => {
+    dark: boolean;
+    webui: Record<string, string>;
+    shaderColors: FirefoxThemeState['shaderColors'];
+  };
+  saveTheme: (draft: ThemeDraft) => boolean;
   setAppearance: (patch: AppearancePatch) => void;
   setDefaultBrowser: () => void;
   buildInfo: () => { cuqui: string; gecko: string; patch: string; date: string };

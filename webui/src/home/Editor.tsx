@@ -16,6 +16,7 @@ import {
   type Look,
   type Profile,
 } from './model';
+import { WidgetPreview } from './WidgetPreview';
 import { shrinkImage } from './profile';
 import { WeatherCityPicker } from '../components/WeatherCityPicker';
 
@@ -577,8 +578,8 @@ export default function Editor({
           <div className="home-library">
             {kinds.map((k) => (
               <button key={k} disabled={full} onClick={() => add(create(k))}>
-                <Plus size={14} />
-                {Widgets[k][0]}
+                <span className="widget-sample" aria-hidden="true"><WidgetPreview kind={k} /></span>
+                <span><Plus size={13} />{Widgets[k][0]}</span>
               </button>
             ))}
           </div>

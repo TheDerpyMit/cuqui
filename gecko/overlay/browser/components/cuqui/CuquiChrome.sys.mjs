@@ -92,8 +92,40 @@ function detectLightweightMode() {
 
 const lightweightDefault = detectLightweightMode();
 
+const CUSTOM_THEMES_PREF = "cuqui.customThemes";
+
+function validColors(value) {
+  return ["frame", "toolbar", "ink", "accent"].every(key =>
+    isHexColor(value?.[key]));
+}
+
+function customThemes() {
+  try {
+    const list = JSON.parse(Services.prefs.getStringPref(CUSTOM_THEMES_PREF, "[]"));
+    return list.filter(t => validColors(t) && typeof t.name === "string" &&
+      typeof t.id === "string" && t.id.startsWith("custom-"));
+  } catch {
+    return [];
+  }
+}
+
+function customPalette(win, colors) {
+  const frame = parseCssColor(win, colors.frame);
+  const toolbar = parseCssColor(win, colors.toolbar);
+  const dark = isDarkColor(frame);
+  return {
+    dark,
+    ...buildDynamicNativePalette(win, dark, {
+      frame, toolbar, panel: toolbar, ink: parseCssColor(win, colors.ink),
+      tabLine: parseCssColor(win, colors.accent),
+    }),
+  };
+}
+
 function getAppearanceFromPrefs() {
   const theme = Services.prefs.getStringPref("cuqui.theme", "midnight-atlas");
+  const savedThemes = customThemes();
+  const custom = savedThemes.find(t => t.id === theme);
   const glass = Services.prefs.getStringPref("cuqui.glass", "crystal");
   const savedShader = Services.prefs.getStringPref("cuqui.shader", "calm-mesh");
   const shader = savedShader === "ripple-rings" ? "liquid-silk" : savedShader;
@@ -101,7 +133,13 @@ function getAppearanceFromPrefs() {
   // Live Glass is opt-in. Old backdrop preferences must not enable it implicitly.
   const liveGlass = Services.prefs.getBoolPref("cuqui.liveGlass", false);
   return {
-    theme: VALID_THEMES.has(theme) ? theme : "midnight-atlas",
+    savedThemes,
+    customId: custom?.id,
+    theme: custom && !isDarkColor({
+      r: parseInt(custom.frame.slice(1, 3), 16),
+      g: parseInt(custom.frame.slice(3, 5), 16),
+      b: parseInt(custom.frame.slice(5), 16),
+    }) ? "morning-cuqui" : VALID_THEMES.has(theme) ? theme : "midnight-atlas",
     glass: VALID_GLASS.has(glass) ? glass : "crystal",
     shader: VALID_SHADERS.has(shader) ? shader : "calm-mesh",
     layout: VALID_LAYOUTS.has(layout) ? layout : "compact-top-bar",
@@ -711,8 +749,12 @@ function applyAppearanceToWindow(win) {
   root.toggleAttribute("cuqui-theme-override", appearance.preferCuquiTheme);
   root.toggleAttribute("cuqui-native-theme", themeId !== DEFAULT_FIREFOX_THEME_ID);
   const firefoxTheme = resolveFirefoxTheme(win, themeId);
+  const custom = appearance.savedThemes.find(t => t.id === appearance.customId);
+  if (custom && !firefoxTheme.active) {
+    Object.assign(firefoxTheme, customPalette(win, custom));
+  }
   win.__cuquiResolvedFirefoxTheme = firefoxTheme;
-  if (firefoxTheme.active) {
+  if (firefoxTheme.active || custom) {
     for (const [name, value] of Object.entries(firefoxTheme.chrome)) {
       root.style.setProperty(name, value);
     }
@@ -856,7 +898,7 @@ function attachWebUIBridge(doc) {
   contentWin.__cuquiBridgeAttached = true;
 
   const getChromeWin = () =>
-    contentWin.browsingContext?.topChromeWindow ||
+    (doc.documentURI === pageUrl("designer") ? null : contentWin.browsingContext?.topChromeWindow) ||
     Services.wm.getMostRecentWindow("navigator:browser");
 
   const homePrivate = () => {
@@ -895,11 +937,39 @@ function attachWebUIBridge(doc) {
       return Cu.cloneInto(buildStateSnapshot(getChromeWin()), contentWin);
     },
 
+    openDesigner() {
+      if (doc.documentURI.split("#")[0] !== pageUrl("theme")) return;
+      getChromeWin().openDialog(pageUrl("designer"), "_blank",
+        "chrome,dialog=no,resizable,centerscreen,width=1040,height=680");
+    },
+
+    previewTheme(colors) {
+      if (doc.documentURI !== pageUrl("designer") || !validColors(colors)) return null;
+      return Cu.cloneInto(customPalette(getChromeWin(), colors), contentWin);
+    },
+
+    saveTheme(draft) {
+      if (doc.documentURI !== pageUrl("designer") || !validColors(draft)) return false;
+      const name = typeof draft.name === "string" && draft.name.trim();
+      const list = customThemes();
+      if (!name || name.length > 32 || list.some(t => t.name.toLowerCase() === name.toLowerCase())) {
+        return false;
+      }
+      const id = "custom-" + Services.uuid.generateUUID().toString();
+      const { frame, toolbar, ink, accent } = draft;
+      list.push({ id, name, frame, toolbar, ink, accent });
+      Services.prefs.setStringPref(CUSTOM_THEMES_PREF, JSON.stringify(list));
+      Services.prefs.setStringPref("cuqui.theme", id);
+      broadcastState();
+      return true;
+    },
+
     setAppearance(patch) {
       if (!patch || typeof patch !== "object") {
         return;
       }
-      if (typeof patch.theme === "string" && VALID_THEMES.has(patch.theme)) {
+      if (typeof patch.theme === "string" &&
+          (VALID_THEMES.has(patch.theme) || customThemes().some(t => t.id === patch.theme))) {
         Services.prefs.setStringPref("cuqui.theme", patch.theme);
       }
       if (typeof patch.glass === "string" && VALID_GLASS.has(patch.glass)) {

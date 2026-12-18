@@ -71,7 +71,7 @@ function AnalogFace({ d, seconds }: { d: Date; seconds?: boolean }) {
 const pad = (n: number) => String(n).padStart(2, '0');
 const dayKey = (d = new Date()) => [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].join('-');
 type Patch = (data: Partial<Data>) => void;
-function Time({ item, patch }: { item: Item; patch: Patch }) {
+export function Time({ item, patch }: { item: Item; patch: Patch }) {
   const { type, data: d } = item;
   const now = useNow(d.seconds || !!d.endsAt || type === 'countdown');
   if (type === 'analog') return <AnalogFace d={now} seconds={d.seconds} />;
