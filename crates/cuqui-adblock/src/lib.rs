@@ -259,6 +259,29 @@ impl AdblockEngine {
         true
     }
 
+    /// Removes a custom blocked host domain; returns `true` if it was present.
+    pub fn remove_custom_host(&self, host: &str) -> bool {
+        let normalized = normalize_host(host);
+        if normalized.is_empty() {
+            return false;
+        }
+        let mut guard = self
+            .custom_blocked_hosts
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
+        let before = guard.len();
+        guard.retain(|existing| existing != &normalized);
+        guard.len() != before
+    }
+
+    /// Returns a snapshot of the custom blocked host domains.
+    pub fn custom_hosts(&self) -> Vec<String> {
+        self.custom_blocked_hosts
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
     /// Resets the blocked request counter to zero.
     pub fn reset_blocked_count(&self) {
         self.blocked_counter.store(0, Ordering::Relaxed);
@@ -381,6 +404,17 @@ mod tests {
             "https://www.google-analytics.com/analytics.js",
             "NEWS.Example.com"
         ));
+    }
+
+    #[test]
+    fn custom_hosts_can_be_listed_and_removed() {
+        let engine = AdblockEngine::new();
+        assert!(engine.custom_hosts().is_empty());
+        assert!(engine.add_custom_host("https://Tracker.Cuqui.test:8443/pixel.js"));
+        assert_eq!(engine.custom_hosts(), vec!["tracker.cuqui.test".to_string()]);
+        assert!(engine.remove_custom_host("tracker.cuqui.test"));
+        assert!(engine.custom_hosts().is_empty());
+        assert!(!engine.remove_custom_host("tracker.cuqui.test"));
     }
 
     #[test]

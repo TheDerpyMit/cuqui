@@ -183,6 +183,28 @@ class CuquiNativeBridge {
           ctypes.bool,
           ctypes.char.ptr
         ),
+        removeCustomHost: this.#lib.declare(
+          "cuqui_adblock_remove_custom_host",
+          ctypes.default_abi,
+          ctypes.bool,
+          ctypes.char.ptr
+        ),
+        allowedSitesJson: this.#lib.declare(
+          "cuqui_adblock_allowed_sites_json",
+          ctypes.default_abi,
+          ctypes.char.ptr
+        ),
+        customHostsJson: this.#lib.declare(
+          "cuqui_adblock_custom_hosts_json",
+          ctypes.default_abi,
+          ctypes.char.ptr
+        ),
+        stringFree: this.#lib.declare(
+          "cuqui_string_free",
+          ctypes.default_abi,
+          ctypes.void_t,
+          ctypes.char.ptr
+        ),
       };
 
       const verPtr = this.#fns.version();
@@ -272,6 +294,41 @@ class CuquiNativeBridge {
       return false;
     }
     return Boolean(this.#fns.addCustomHost(String(host)));
+  }
+
+  removeCustomHost(host) {
+    this.init();
+    if (!this.#loaded || !host) {
+      return false;
+    }
+    return Boolean(this.#fns.removeCustomHost(String(host)));
+  }
+
+  allowedSites() {
+    return this.#readJsonList("allowedSitesJson");
+  }
+
+  customHosts() {
+    return this.#readJsonList("customHostsJson");
+  }
+
+  #readJsonList(fnName) {
+    this.init();
+    if (!this.#loaded) {
+      return [];
+    }
+    const ptr = this.#fns[fnName]();
+    if (!ptr || ptr.isNull()) {
+      return [];
+    }
+    try {
+      const parsed = JSON.parse(ptr.readString());
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch {
+      return [];
+    } finally {
+      this.#fns.stringFree(ptr);
+    }
   }
 }
 

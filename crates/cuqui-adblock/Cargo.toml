@@ -7,3 +7,7 @@ license.workspace = true
 [dependencies]
 # To enable full EasyList / uBlock filter-list parsing in online Chromium builds, add:
 # adblock = "0.8"
+
+[[bench]]
+name = "adblock"
+harness = false

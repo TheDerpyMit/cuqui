@@ -679,6 +679,12 @@ function buildStateSnapshot(win) {
     nativeRustLoaded: CuquiNative.isNativeLoaded(),
     rustVersion: CuquiNative.version(),
     idleSleepMs: Services.prefs.getIntPref("cuqui.idleSleepMs", 300000),
+    adblock: {
+      enabled: CuquiNative.isAdblockEnabled(),
+      blockedCount: CuquiNative.blockedCount(),
+      allowedSites: CuquiNative.allowedSites(),
+      customHosts: CuquiNative.customHosts(),
+    },
   };
 }
 
@@ -1169,6 +1175,33 @@ function attachWebUIBridge(doc) {
       const value = Math.max(0, Number(ms) || 0);
       Services.prefs.setIntPref("cuqui.idleSleepMs", value);
       broadcastState();
+    },
+
+    setAdblockEnabled(enabled) {
+      if (typeof enabled !== "boolean") return;
+      Services.prefs.setBoolPref("cuqui.adblock.enabled", enabled);
+      broadcastState();
+    },
+
+    setSiteAllowed(host, allowed) {
+      if (typeof host !== "string" || !host.trim() || host.length > 255 ||
+          typeof allowed !== "boolean") return;
+      CuquiNative.setSiteAllowed(host.trim(), allowed);
+      broadcastState();
+    },
+
+    addBlockedHost(host) {
+      if (typeof host !== "string" || !host.trim() || host.length > 255) return false;
+      const added = CuquiNative.addCustomHost(host.trim());
+      broadcastState();
+      return added;
+    },
+
+    removeBlockedHost(host) {
+      if (typeof host !== "string" || !host.trim() || host.length > 255) return false;
+      const removed = CuquiNative.removeCustomHost(host.trim());
+      broadcastState();
+      return removed;
     },
 
     async sleepBackgroundTabsNow() {

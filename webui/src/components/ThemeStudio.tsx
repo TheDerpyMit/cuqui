@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { ArrowUpRight, Check, Plus } from 'lucide-react';
-import type { AppearancePatch, FirefoxThemeState, SavedTheme } from '../bridge/gecko';
+import type { AppearancePatch, CuquiAdblockState, FirefoxThemeState, SavedTheme } from '../bridge/gecko';
 import { EffectGallery } from './Effects';
 import { UpdateSettings } from './UpdateSettings';
 import { KeyboardSoundSettings } from './KeyboardSoundSettings';
@@ -48,6 +48,11 @@ interface ThemeStudioProps extends SpaceProps {
   idleSleepMs?: number;
   onSelectIdleSleepMs?: (ms: number) => void;
   onSleepBackgroundNow?: () => Promise<number>;
+  adblock?: CuquiAdblockState;
+  onSetAdblockEnabled?: (enabled: boolean) => void;
+  onSetSiteAllowed?: (host: string, allowed: boolean) => void;
+  onAddBlockedHost?: (host: string) => boolean;
+  onRemoveBlockedHost?: (host: string) => boolean;
   onNavigate?: (url: string) => void;
 }
 
@@ -57,6 +62,44 @@ const SLEEP_OPTIONS: { label: string; ms: number }[] = [
   { label: '15 min', ms: 900_000 },
   { label: 'Never', ms: 0 },
 ];
+
+function HostList({ title, hint, placeholder, hosts, onAdd, onRemove }: {
+  title: string;
+  hint: string;
+  placeholder: string;
+  hosts: string[];
+  onAdd?: (host: string) => boolean;
+  onRemove?: (host: string) => void;
+}) {
+  const [draft, setDraft] = useState('');
+  const [status, setStatus] = useState('');
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const host = draft.trim();
+    if (!host || !onAdd) return;
+    const added = onAdd(host);
+    setStatus(added ? '' : 'Already listed or not a valid host.');
+    if (added) setDraft('');
+  };
+  return (
+    <section className="host-list" aria-label={title}>
+      <h3>{title}</h3>
+      <small>{hint}</small>
+      {hosts.length > 0 && <ul>
+        {hosts.map(host => <li key={host}>
+          <code>{host}</code>
+          {onRemove && <button type="button" aria-label={`Remove ${host}`} onClick={() => onRemove(host)}>×</button>}
+        </li>)}
+      </ul>}
+      {onAdd && <form onSubmit={submit}>
+        <input value={draft} placeholder={placeholder} aria-label={`Add to ${title.toLowerCase()}`}
+          onChange={event => setDraft(event.target.value)} />
+        <button type="submit">Add</button>
+      </form>}
+      {status && <small role="status">{status}</small>}
+    </section>
+  );
+}
 
 export function ThemeStudio({
   themeId = 'midnight-atlas',
@@ -76,6 +119,11 @@ export function ThemeStudio({
   idleSleepMs = 300_000,
   onSelectIdleSleepMs,
   onSleepBackgroundNow,
+  adblock,
+  onSetAdblockEnabled,
+  onSetSiteAllowed,
+  onAddBlockedHost,
+  onRemoveBlockedHost,
   onNavigate,
 }: ThemeStudioProps) {
   const [sleepFeedback, setSleepFeedback] = useState<string | null>(null);
@@ -223,6 +271,30 @@ export function ThemeStudio({
           </label>
           <button disabled={sleepWorking} onClick={() => void handleSleepNow()}>{sleepWorking ? "Checking tabs..." : "Sleep background tabs now"}</button>
           <small role="status">{sleepFeedback}</small>
+        </>}
+        {adblock && <>
+          <h2>Privacy</h2>
+          <label>
+            <span>Ad & tracker blocking<small>{adblock.blockedCount} request{adblock.blockedCount === 1 ? '' : 's'} blocked by the native engine this session.</small></span>
+            <input type="checkbox" role="switch" checked={adblock.enabled}
+              onChange={event => onSetAdblockEnabled?.(event.target.checked)} />
+          </label>
+          <HostList title="Allowed sites"
+            hint="Sites that bypass ad blocking."
+            placeholder="news.example.com"
+            hosts={adblock.allowedSites}
+            onAdd={onSetSiteAllowed && (host => {
+              if (adblock.allowedSites.includes(host)) return false;
+              onSetSiteAllowed(host, true);
+              return true;
+            })}
+            onRemove={onSetSiteAllowed && (host => onSetSiteAllowed(host, false))} />
+          <HostList title="Blocked hosts"
+            hint="Extra domains to block on top of the built-in list."
+            placeholder="tracker.example.com"
+            hosts={adblock.customHosts}
+            onAdd={onAddBlockedHost}
+            onRemove={onRemoveBlockedHost && (host => { onRemoveBlockedHost(host); })} />
         </>}
         <KeyboardSoundSettings />
         <UpdateSettings windows={!!windows} />
