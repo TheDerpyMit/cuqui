@@ -249,8 +249,7 @@ export default function Editor({
           spaces: Object.fromEntries(Object.entries(p.spaces).filter(([, id]) => id !== layout.id)),
         };
       });
-    else if (action === 'Reset layout')
-      change((l) => ({ ...factory(l.id, l.name), bg: { ...factory().bg, mode: 'plain' } }));
+    else if (action === 'Reset To Default') change(l => factory(l.id, l.name));
     else change((l) => ({ ...l, items: l.items.filter((i) => !selection.includes(i.id)) }));
     select('');
   }
@@ -587,7 +586,6 @@ export default function Editor({
               Import
               <input type="file" accept=".json" onChange={(e) => void restore(e.target.files?.[0])} />
             </label>
-            {danger('Reset layout')}
             {profile.layouts.length > 1 && danger('Delete layout')}
           </details>
           <details>
@@ -648,6 +646,9 @@ export default function Editor({
           <small>
             Drag the top handle to move. Resize from an edge or lower corner. Right-click a widget to edit it.
           </small>
+          {confirm === 'Reset To Default' && <small>This clears widgets, notes and the background in this layout.</small>}
+          {danger('Reset To Default')}
+          {confirm === 'Reset To Default' && <button onClick={() => ask('')}>Cancel</button>}
         </>
       )}
     </aside>

@@ -5,7 +5,7 @@ import { THEMES } from '../data/themes';
 import { ShaderBackdrop } from './ShaderBackdrop';
 import './designer.css';
 
-const labels = { frame: 'Background', toolbar: 'Search & toolbar', ink: 'Text', accent: 'Accent' };
+const labels = { frame: 'Background', toolbar: 'Search & toolbar', ink: 'Text' };
 const keys = Object.keys(labels) as (keyof typeof labels)[];
 const seeds = [
   { frame: '#141a29', toolbar: '#2b3856', ink: '#f0f4ff', accent: '#a6caff' },
@@ -24,9 +24,10 @@ function luminance(hex: string) {
 
 export function ThemeDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
   const [initial] = useState(() => bridge.getState());
-  const original = initial.savedThemes?.find((t) => t.id === initial.customId) ?? seeds[0];
+  const editing = initial.savedThemes?.find(t => t.id === bridge.editingId());
+  const original = editing ?? initial.savedThemes?.find(t => t.id === initial.customId) ?? seeds[0];
   const [colors, setColors] = useState(original);
-  const [name, setName] = useState('');
+  const [name, setName] = useState(editing?.name ?? '');
   const [error, setError] = useState('');
   const palette = useMemo(() => bridge.previewTheme({ ...colors, name: '' }), [bridge, colors]);
   const lowContrast = [colors.frame, colors.toolbar].some((bg) => {
@@ -80,7 +81,7 @@ export function ThemeDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
           save();
         }}
       >
-        <h1>Make your own</h1>
+        <h1>{editing ? 'Edit theme' : 'Make your own'}</h1>
         <label>
           Theme name
           <input

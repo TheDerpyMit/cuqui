@@ -15,14 +15,16 @@ export function typingPhase(event, pressed) {
   if (event.type === "keyup") {
     return release ? "release" : null;
   }
-  const target = event.composedPath()[0];
-  if (!target || target.ownerDocument?.designMode === "on") {
+  const path = event.composedPath();
+  const target = path.find(node => node?.localName === "input" || node?.localName === "textarea") ??
+    path.find(node => node?.nodeType === 1) ?? path[0];
+  if (!target) {
     return null;
   }
   const sensitive = target.closest?.("input[type=password], [autocomplete~=current-password], " +
     "[autocomplete~=new-password], [autocomplete~=one-time-code]");
   if (sensitive || target.disabled || target.readOnly) return null;
-  const editable = target.isContentEditable || target.localName === "textarea" ||
+  const editable = target.ownerDocument?.designMode === "on" || target.isContentEditable || target.localName === "textarea" ||
     (target.localName === "input" && ["text", "search", "url", "email", "tel", "number"].includes(target.type));
   if (!editable) return null;
   pressed.add(event.code);

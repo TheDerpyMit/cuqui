@@ -14,7 +14,7 @@ export function TypingTest({ preview }: { preview: () => void }) {
   const [typed, setTyped] = useState('');
   const [stats, setStats] = useState({ start: 0, end: 0, hits: 0, attempts: 0 });
   const prompt = prompts[round % prompts.length];
-  const done = typed.length === prompt.length;
+
   const correct = [...typed].filter((letter, i) => letter === prompt[i]).length;
   const elapsed = stats.end - stats.start;
   const wpm = elapsed >= 500 ? Math.round((correct * 12000) / elapsed) : 0;
@@ -27,7 +27,7 @@ export function TypingTest({ preview }: { preview: () => void }) {
   return (
     <section className="typing-test" aria-label="Keyboard sound test">
       <div className="typing-head">
-        <strong>{done ? 'Complete' : 'Try typing'}</strong>
+        <strong>Try typing</strong>
         <span>{wpm} WPM</span>
         <span>{stats.attempts ? Math.round((stats.hits * 100) / stats.attempts) : 100}% accuracy</span>
         <button type="button" aria-label="New typing test" title="New typing test" onClick={restart}>
@@ -66,18 +66,27 @@ export function TypingTest({ preview }: { preview: () => void }) {
           onDrop={(e) => e.preventDefault()}
           onChange={() => {}}
           onKeyDown={(e) => {
-            if (e.ctrlKey || e.altKey || e.metaKey || e.nativeEvent.isComposing) return;
+            if (e.nativeEvent.isComposing || e.metaKey) return;
+            if (e.key === 'Backspace') {
+              e.preventDefault();
+              if (!typed) return;
+              preview();
+              const word = e.ctrlKey || e.altKey;
+              setTyped(value => word ? value.replace(/\S+\s*$|^\s+$/, '') : value.slice(0, -1));
+              return;
+            }
+            if (e.ctrlKey || e.altKey) return;
             if (e.key === 'Enter') {
               e.preventDefault();
               restart();
               return;
             }
-            if (e.key !== 'Backspace' && e.key.length !== 1) return;
+            if (e.key.length !== 1) return;
             e.preventDefault();
-            if (e.repeat || done) return;
+            if (e.repeat) return;
             preview();
-            if (e.key === 'Backspace') {
-              setTyped(typed.slice(0, -1));
+            if (typed.length + 1 === prompt.length) {
+              restart();
               return;
             }
             const now = performance.now();
@@ -91,7 +100,7 @@ export function TypingTest({ preview }: { preview: () => void }) {
           }}
         />
       </div>
-      {done && <small role="status">{wpm} WPM · Press Enter to try another phrase</small>}
+
     </section>
   );
 }

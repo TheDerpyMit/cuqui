@@ -34,6 +34,28 @@ function Sample() {
   );
 }
 
+export function CustomActions({ kind, id, name }: {
+  kind: 'effects' | 'designer';
+  id: string;
+  name: string;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  const bridge = window.cuquiGecko;
+  if (!bridge) return null;
+  return (
+    <div className="custom-actions">
+      <strong>{name}</strong>
+      <button type="button" onClick={() => bridge.openDesigner(kind, id)}>Edit</button>
+      <button type="button" onClick={() => {
+        if (!confirm) return setConfirm(true);
+        bridge.deleteCustom(kind, id);
+        setConfirm(false);
+      }}>{confirm ? 'Confirm delete' : 'Delete'}</button>
+      {confirm && <button type="button" onClick={() => setConfirm(false)}>Cancel</button>}
+    </div>
+  );
+}
+
 export function EffectGallery({
   themeId,
   shader,
@@ -113,6 +135,8 @@ export function EffectGallery({
           Make your own
         </button>
       </div>
+      {effects.filter(e => e.id === shader).map(e =>
+        <CustomActions key={e.id} kind="effects" id={e.id} name={e.label} />)}
     </section>
   );
 }
@@ -122,9 +146,10 @@ export function EffectDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
   const meta = getThemeMeta(initial.theme);
   const colors =
     initial.customId || initial.firefoxTheme?.active ? initial.firefoxTheme.shaderColors : meta.meshColors;
-  const [name, setName] = useState('');
-  const [draft, setDraft] = useState(example);
-  const [compiled, setCompiled] = useState(example);
+  const editing = initial.effects?.find(e => e.id === bridge.editingId());
+  const [name, setName] = useState(editing?.label ?? '');
+  const [draft, setDraft] = useState(editing?.source ?? example);
+  const [compiled, setCompiled] = useState(editing?.source ?? example);
   const [result, setResult] = useState({ source: '', error: '' });
   const report = useCallback((error: string) => setResult({ source: compiled, error }), [compiled]);
   const error = result.error;
@@ -177,7 +202,7 @@ export function EffectDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
           save();
         }}
       >
-        <h1>Create an effect</h1>
+        <h1>{editing ? 'Edit effect' : 'Create an effect'}</h1>
         <label>
           Effect name
           <input
@@ -205,14 +230,6 @@ export function EffectDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
           autoComplete="off"
           onChange={(e) => setDraft(e.target.value)}
         />
-        <div className="effect-vars">
-          {['base', 'mid', 'light', 'accent'].map((v, i) => (
-            <code key={v}>
-              <i style={{ background: colors[i] }} />
-              {v}
-            </code>
-          ))}
-        </div>
         <small>
           Use a loop-free vec3 effect(vec2 uv, float time). UV runs from 0 to 1. Time is in seconds.
           Resolution is available as vec2 resolution.

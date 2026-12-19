@@ -92,7 +92,9 @@ export interface CuquiGeckoBridge {
     cpu: number; ram: number; cpuLimit: number; ramLimit: number; cpuStatus: string;
   }>;
   getState: () => CuquiGeckoState;
-  openDesigner: (kind?: 'effects' | 'designer') => void;
+  openDesigner: (kind?: 'effects' | 'designer', id?: string) => void;
+  editingId: () => string;
+  deleteCustom: (kind: 'effects' | 'designer', id: string) => boolean;
   saveEffect: (name: string, source: string, thumbnail?: string) => boolean;
   previewTheme: (colors: ThemeDraft) => {
     dark: boolean;

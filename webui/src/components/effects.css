@@ -47,9 +47,7 @@
   border: 1px solid #ffffff20; border-radius: 12px; color: #f1dac9; background: #0e0f15;
   font: 13px/1.65 'Roboto Mono', monospace; white-space: pre; overflow: auto;
 }
-.effect-code-head, .effect-vars, .effect-vars code { display: flex; align-items: center; gap: 8px; }
-.effect-vars { gap: 18px; flex-wrap: wrap; }
-.effect-vars i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #fff4; }
+.effect-code-head { display: flex; align-items: center; gap: 8px; }
 .effect-designer form .effect-code-head button { margin-left: auto; padding: 4px 0; font-size: 12px; color: #ffc18d; background: transparent; }
 .effect-designer small, .effect-designer output { font: 12px/1.5 system-ui; color: #b7bac8; }
 .effect-designer output { overflow: auto; max-height: 84px; white-space: pre-wrap; color: #91d9b1; }
@@ -60,3 +58,9 @@
   .designer.effect-designer { grid-template-columns: 1fr; grid-template-rows: 240px auto; overflow: auto; }
   .effect-designer form { overflow: visible; }
 }
+
+.custom-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-block: 8px 18px; }
+.custom-actions strong { margin-inline-end: auto; overflow-wrap: anywhere; }
+.custom-actions button { padding: 7px 12px; border-radius: 9px; background: var(--glass-card); border: 1px solid var(--border-glass); }
+.custom-actions button:hover { background: var(--glass-hover); }
+.custom-actions button:nth-of-type(2) { color: var(--status-danger); }

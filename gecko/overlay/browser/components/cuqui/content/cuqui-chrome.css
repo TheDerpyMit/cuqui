@@ -1493,3 +1493,18 @@ panel-list {
   padding-block: 1px !important;
   padding-inline: 5px !important;
 }
+
+/* Keep the glyph in place while filling the outer toolbar inset. */
+#navigator-toolbox .titlebar-close[cuqui-corner] {
+  position: relative !important;
+  overflow: visible !important;
+}
+#navigator-toolbox .titlebar-close[cuqui-corner]::after {
+  content: "";
+  position: absolute;
+  inset: var(--cuqui-edge-y) 0 0;
+  pointer-events: auto;
+  -moz-window-dragging: no-drag;
+}
+#navigator-toolbox .titlebar-close[cuqui-corner="right"]::after { right: var(--cuqui-edge-x); }
+#navigator-toolbox .titlebar-close[cuqui-corner="left"]::after { left: var(--cuqui-edge-x); }

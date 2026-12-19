@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowUpRight, Check, Plus } from 'lucide-react';
 import type { AppearancePatch, FirefoxThemeState, SavedTheme } from '../bridge/gecko';
-import { EffectGallery } from './Effects';
+import { CustomActions, EffectGallery } from './Effects';
 import { UpdateSettings } from './UpdateSettings';
 import { KeyboardSoundSettings } from './KeyboardSoundSettings';
 import {
@@ -147,6 +147,8 @@ export function ThemeStudio({
                     </button>
                   )}
                 </div>
+                {!characters && savedThemes.filter(t => t.id === customId).map(t =>
+                  <CustomActions key={t.id} kind="designer" id={t.id} name={t.name} />)}
               </section>
             ))}
           </div>

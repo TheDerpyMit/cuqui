@@ -32,6 +32,8 @@ function syncActor() {
           keyup: { capture: true, mozSystemGroup: true }, blur: { capture: true } },
       },
       allFrames: true,
+      // Only the sound phase crosses the process boundary.
+      safeForUntrustedWebProcess: true,
       matches: ["http://*/*", "https://*/*", "file:///*"],
     });
   } else {
@@ -186,7 +188,7 @@ export class CuquiKeyboardParent extends JSWindowActorParent {
     if (message.name !== "CuquiKeyboard:Sound" || !["press", "release"].includes(message.data)) return;
     const browser = this.browsingContext.top.embedderElement;
     const win = browser?.ownerGlobal;
-    if (win && win.gBrowser?.selectedBrowser === browser && win.document.hasFocus()) {
+    if (win && win.gBrowser?.selectedBrowser === browser && Services.focus.activeWindow === win) {
       void play(win, message.data);
     }
   }

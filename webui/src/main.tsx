@@ -14,12 +14,12 @@ const page = new URLSearchParams(location.search).get('page');
 const start = page === 'start';
 function mount() {
   if (page === 'effects' && window.cuquiGecko) {
-    document.title = 'Create a background effect';
+    document.title = window.cuquiGecko.editingId() ? 'Edit background effect' : 'Create a background effect';
     root.render(<EffectDesigner bridge={window.cuquiGecko} />);
     return;
   }
   if (page === 'designer' && window.cuquiGecko) {
-    document.title = 'Create a theme';
+    document.title = window.cuquiGecko.editingId() ? 'Edit theme' : 'Create a theme';
     root.render(<ThemeDesigner bridge={window.cuquiGecko} />);
     return;
   }

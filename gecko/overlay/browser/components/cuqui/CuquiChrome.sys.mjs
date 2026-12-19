@@ -929,6 +929,7 @@ function broadcastState(spaceWindow = null) {
   }
 }
 
+const editorIds = new WeakMap();
 function attachWebUIBridge(doc) {
   const contentWin = doc?.defaultView;
   if (!contentWin || contentWin.document !== doc || contentWin.__cuquiBridgeAttached ||
@@ -973,6 +974,24 @@ function attachWebUIBridge(doc) {
   contentWin.addEventListener("cuqui-state-changed", handleStateChanged);
 
   const api = {
+    editingId() {
+      return editorIds.get(contentWin) || "";
+    },
+
+    deleteCustom(kind, id) {
+      if (doc.documentURI.split("#")[0] !== pageUrl("theme") ||
+          !["effects", "designer"].includes(kind)) return false;
+      const effect = kind === "effects";
+      const list = effect ? savedEffects() : customThemes();
+      if (!list.some(item => item.id === id)) return false;
+      const pref = effect ? "cuqui.shader" : "cuqui.theme";
+      Services.prefs.setStringPref(effect ? EFFECTS_PREF : CUSTOM_THEMES_PREF,
+        JSON.stringify(list.filter(item => item.id !== id)));
+      if (Services.prefs.getStringPref(pref, "") === id) Services.prefs.clearUserPref(pref);
+      broadcastState();
+      return true;
+    },
+
     getState() {
       return Cu.cloneInto(buildStateSnapshot(getChromeWin()), contentWin);
     },
@@ -982,29 +1001,34 @@ function attachWebUIBridge(doc) {
           typeof source !== "string" || !source.trim() || source.length > 8192) return false;
       label = label.trim();
       const effects = savedEffects();
-      if (!label || label.length > 32 || effects.some(e => e.label.toLowerCase() === label.toLowerCase())) return false;
-      const id = "effect-" + Services.uuid.generateUUID().toString();
+      const edit = editorIds.get(contentWin);
+      const index = effects.findIndex(item => item.id === edit);
+      if (edit && index < 0) return false;
+      if (!label || label.length > 32 || effects.some(e => e.id !== edit && e.label.toLowerCase() === label.toLowerCase())) return false;
+      const id = edit || "effect-" + Services.uuid.generateUUID().toString();
       const thumbnail = typeof preview === "string" && preview.length < 24000 &&
         /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(preview) ? preview : undefined;
-      effects.push({ id, label, source, thumbnail });
+      effects[index < 0 ? effects.length : index] = { id, label, source, thumbnail };
       Services.prefs.setStringPref(EFFECTS_PREF, JSON.stringify(effects));
       Services.prefs.setStringPref("cuqui.shader", id);
       broadcastState();
       return true;
     },
 
-    openDesigner(kind = "designer") {
+    openDesigner(kind = "designer", id = "") {
       if (doc.documentURI.split("#")[0] !== pageUrl("theme")) return;
       const owner = getChromeWin();
       const effects = kind === "effects";
       const url = pageUrl(effects ? "effects" : "designer");
       const key = effects ? "__cuquiEffects" : "__cuquiDesigner";
+      if (id && !(effects ? savedEffects() : customThemes()).some(item => item.id === id)) return;
       if (owner[key] && !owner[key].closed) {
         owner[key].focus();
         return;
       }
       const editor = Services.ww.openWindow(owner, url, "_blank",
         "chrome,dialog=no,resizable,centerscreen,width=1040,height=680", null);
+      editorIds.set(editor, id);
       owner[key] = editor;
       editor.addEventListener("DOMContentLoaded", () => {
         if (editor.document.documentURI === url) attachWebUIBridge(editor.document);
@@ -1020,12 +1044,15 @@ function attachWebUIBridge(doc) {
       if (doc.documentURI !== pageUrl("designer") || !validColors(draft)) return false;
       const name = typeof draft.name === "string" && draft.name.trim();
       const list = customThemes();
-      if (!name || name.length > 32 || list.some(t => t.name.toLowerCase() === name.toLowerCase())) {
+      const edit = editorIds.get(contentWin);
+      const index = list.findIndex(item => item.id === edit);
+      if (edit && index < 0) return false;
+      if (!name || name.length > 32 || list.some(t => t.id !== edit && t.name.toLowerCase() === name.toLowerCase())) {
         return false;
       }
-      const id = "custom-" + Services.uuid.generateUUID().toString();
+      const id = edit || "custom-" + Services.uuid.generateUUID().toString();
       const { frame, toolbar, ink, accent } = draft;
-      list.push({ id, name, frame, toolbar, ink, accent });
+      list[index < 0 ? list.length : index] = { id, name, frame, toolbar, ink, accent };
       Services.prefs.setStringPref(CUSTOM_THEMES_PREF, JSON.stringify(list));
       Services.prefs.setStringPref("cuqui.theme", id);
       broadcastState();
@@ -2320,7 +2347,7 @@ async function runSmokeTest(win) {
       throw new Error("GridStack resize handles are missing after the first move");
     }
     const resetLayout = () => Array.from(webuiDoc.querySelectorAll(".home-panel button"))
-      .find(button => /^(Confirm )?reset layout$/i.test(button.textContent?.trim()));
+      .find(button => /^(Confirm )?reset to default$/i.test(button.textContent?.trim()));
     resetLayout()?.click();
     await waitFrames(win, 100);
     resetLayout()?.click();
@@ -2380,7 +2407,7 @@ async function runSmokeTest(win) {
     try {
       if (!await waitForTabReady(themeTab, () =>
         win.__cuquiDesigner?.document.querySelector(".designer .start-search input") &&
-        win.__cuquiDesigner.document.querySelectorAll('input[type="color"]').length === 4)) {
+        win.__cuquiDesigner.document.querySelectorAll('input[type="color"]').length === 3)) {
         throw new Error("Theme designer did not open with a live preview");
       }
     } finally {
@@ -2555,6 +2582,38 @@ async function runSmokeTest(win) {
   }
 }
 
+// Extend only the native close control nearest a screen corner. Never put a
+// close target over a tab, the menu bar, or the opposite side of the window.
+function trackCloseCorner(win) {
+  const doc = win.document;
+  const toolbox = doc.getElementById("navigator-toolbox");
+  if (!toolbox) return;
+  const buttons = toolbox.querySelectorAll(".titlebar-close");
+  const update = () => {
+    for (const button of buttons) {
+      const rect = button.getBoundingClientRect();
+      const right = win.innerWidth - rect.right;
+      const gap = Math.min(rect.left, right);
+      if (!rect.width || !rect.height || rect.top > 28 || gap > 32 ||
+          win.fullScreen || doc.documentElement.hasAttribute("cuqui-setup")) {
+        button.removeAttribute("cuqui-corner");
+        continue;
+      }
+      button.setAttribute("cuqui-corner", gap === right ? "right" : "left");
+      button.style.setProperty("--cuqui-edge-x", -Math.ceil(Math.max(0, gap)) - 1 + "px");
+      button.style.setProperty("--cuqui-edge-y", -Math.ceil(Math.max(0, rect.top)) - 1 + "px");
+    }
+  };
+  const observer = new win.ResizeObserver(update);
+  observer.observe(toolbox);
+  for (const button of buttons) observer.observe(button);
+  win.addEventListener("resize", update);
+  win.__cuquiClearCorner = () => {
+    observer.disconnect();
+    win.removeEventListener("resize", update);
+  };
+}
+
 export const CuquiChrome = {
   init(win) {
     if (!win || win.closed) {
@@ -2626,6 +2685,7 @@ export const CuquiChrome = {
     };
     syncSetup(win);
     win.__cuquiRemoveBangs = attachBangs(win);
+    trackCloseCorner(win);
     CuquiKeyboard.init(win);
     CuquiResources.init(win);
     CuquiBrowserEffects.init(win);
@@ -2698,6 +2758,7 @@ export const CuquiChrome = {
     win.__cuquiRemoveBangs?.();
     CuquiResources.uninit(win);
     CuquiBrowserEffects.uninit(win);
+    win.__cuquiClearCorner?.();
     CuquiKeyboard.uninit(win);
     win.__cuquiRemoveThemeSync?.();
     win.__cuquiRemoveSetupGuard?.();
