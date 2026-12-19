@@ -104,7 +104,7 @@ export interface CuquiGeckoBridge {
   saveTheme: (draft: ThemeDraft) => boolean;
   setAppearance: (patch: AppearancePatch) => void;
   setDefaultBrowser: () => void;
-  buildInfo: () => { cuqui: string; gecko: string; patch: string; date: string };
+  buildInfo: () => { alpha: boolean; cuqui: string; gecko: string; patch: string; date: string };
   prepareUpdate: () => Promise<CuquiUpdateResult>;
   installUpdate: () => Promise<CuquiUpdateResult>;
   getKeyboardSounds: () => CuquiKeyboardSettings;
@@ -126,7 +126,8 @@ export interface CuquiGeckoBridge {
   bangHint: (input: string) => {
     name: string; tag: string; host: string; completion: string; target: string | null;
   } | null;
-  completeOnboarding: () => void;
+  openMigration: () => Promise<void>;
+  completeOnboarding: (openSync?: boolean) => void;
   searchEngines: () => Promise<{ names: string[]; current: string }>;
   chooseSearchEngine: (name: string) => Promise<boolean>;
   onStateChange: (cb: (state: CuquiGeckoState) => void) => () => void;

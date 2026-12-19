@@ -587,7 +587,7 @@ def bootstrap(skip_fetch: bool = False, skip_webui: bool = False) -> Path:
     version = workspace["workspace"]["package"]["version"]
     if os.getenv("GITHUB_RUN_NUMBER"):
         version += f" (build {os.environ['GITHUB_RUN_NUMBER']}.{os.getenv('GITHUB_RUN_ATTEMPT', '1')})"
-    metadata = dict(cuqui=version, patch=version_info.get("SECURITY_VERSION", ""),
+    metadata = dict(alpha=os.getenv("CUQUI_ALPHA", "1") != "0", cuqui=version, patch=version_info.get("SECURITY_VERSION", ""),
                     date=version_info.get("SECURITY_DATE", ""))
     chrome = src_dir / "browser/components/cuqui/CuquiChrome.sys.mjs"
     marker = "/* CUQUI_BUILD */ {}"

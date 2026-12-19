@@ -586,13 +586,14 @@ findbar {
    Cuqui Toolbar Controls (Apple × Zen SVG Pills & Segmented Spaces)
    ========================================================================== */
 
-#cuqui-controls-group {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  gap: 5px;
-  margin-inline: 6px;
+toolbar .cuqui-icon-btn, #cuqui-spaces-widget {
+  margin-inline: 2px !important;
+  align-self: center;
 }
+:root:not([customizing]) #cuqui-spaces-widget[cuqui-in-sidebar] { display: none !important; }
+:root[cuqui-hide-spaces]:not([customizing]) #cuqui-spaces-widget { display: none !important; }
+:root[customizing] #cuqui-spaces-widget #cuqui-space-bar { display: flex !important; }
+:root[customizing] #cuqui-spaces-widget * { pointer-events: none; }
 
 .cuqui-icon-btn,
 .cuqui-pill-btn {
@@ -635,7 +636,7 @@ findbar {
   color: var(--cuqui-accent) !important;
 }
 
-.cuqui-icon-btn > .toolbarbutton-text {
+toolbar .cuqui-icon-btn > .toolbarbutton-text {
   display: none !important;
 }
 
@@ -756,7 +757,7 @@ findbar {
   overflow: hidden;
   transition: background-color 180ms, color 180ms, border-color 180ms, translate 100ms ease-out;
 }
-#cuqui-controls-group #cuqui-space-bar .cuqui-space-btn {
+#cuqui-spaces-widget #cuqui-space-bar .cuqui-space-btn {
   max-width: 80px;
   min-width: 28px !important;
   padding-inline: 7px !important;
@@ -1474,10 +1475,7 @@ panel-list {
 :root[uidensity="compact"]:is([data-cuqui-layout="vertical-sidebar"], [data-cuqui-layout="collapsed-sidebar"]):not([inFullscreen], [inDOMFullscreen], [customizing]) #nav-bar {
   margin-block-start: 6px !important;
 }
-:root[uidensity="compact"] #nav-bar #cuqui-controls-group {
-  gap: 3px;
-  margin-inline: 4px;
-}
+
 :root[uidensity="compact"] #nav-bar :is(.cuqui-icon-btn, .cuqui-pill-btn) {
   box-sizing: border-box;
   min-height: 24px;
@@ -1487,7 +1485,7 @@ panel-list {
 :root[uidensity="compact"] #nav-bar #cuqui-space-bar {
   padding: 1px;
 }
-:root[uidensity="compact"] #nav-bar #cuqui-controls-group #cuqui-space-bar .cuqui-space-btn {
+:root[uidensity="compact"] #nav-bar #cuqui-spaces-widget #cuqui-space-bar .cuqui-space-btn {
   min-height: 22px;
   min-width: 24px !important;
   padding-block: 1px !important;

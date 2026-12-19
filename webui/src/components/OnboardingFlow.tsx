@@ -20,7 +20,7 @@ interface OnboardingFlowProps {
   onSelectTheme: (id: ThemeId) => void;
   onSelectShader: (s: ShaderMood) => void;
   onSelectLayout: (l: ChromeLayout) => void;
-  onComplete: () => void;
+  onComplete: (openSync?: boolean) => void;
 }
 
 const APPLE_EASE = [0.22, 1, 0.36, 1] as const;
@@ -35,7 +35,10 @@ export function OnboardingFlow({
   onComplete,
 }: OnboardingFlowProps) {
   const [step, setStep] = useState(1);
-  const [alphaAcknowledged, setAlphaAcknowledged] = useState(false);
+  const alpha = window.cuquiGecko?.buildInfo?.().alpha !== false;
+  const [alphaAcknowledged, setAlphaAcknowledged] = useState(!alpha);
+  const [sync, setSync] = useState(false);
+  const [importError, setImportError] = useState(false);
   const [direction, setDirection] = useState(1);
 
   const pageSize = 4;
@@ -53,7 +56,7 @@ export function OnboardingFlow({
   };
 
   const finishSetup = () => {
-    if (alphaAcknowledged && step > 2) onComplete();
+    if (alphaAcknowledged && step > 2) onComplete(!alpha && sync);
   };
 
   const togglePolarity = () => {
@@ -197,7 +200,37 @@ export function OnboardingFlow({
             </motion.div>
           )}
 
-          {step === 2 && (
+          {step === 2 && !alpha && (
+            <motion.section key="setup-import" className="setup-agreement" aria-labelledby="setup-import-title"
+              initial={{ opacity: 0, x: direction * 20 }} animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -direction * 20 }} transition={{ duration: 0.34, ease: APPLE_EASE }}>
+              <h2 id="setup-import-title">Bring your data to Cuqui</h2>
+              <p className="setup-agreement-intro">Choose a browser or an exported file, or continue without importing.</p>
+              <div className="setup-agreement-card">
+                <p>Import bookmarks, history and saved passwords where available. Cookies stay in your old browser, so you’ll need to sign in to sites again.</p>
+                <button type="button" className="setup-agreement-continue" style={{ minHeight: 40, borderRadius: 10 }} onClick={async () => {
+                  setImportError(false);
+                  try { await window.cuquiGecko!.openMigration(); }
+                  catch { setImportError(true); }
+                }}>Choose what to import</button>
+                {importError && <p role="alert">Couldn’t open the importer. Try Import Browser Data in Settings after setup.</p>}
+                <label className="setup-acknowledgment">
+                  <input type="checkbox" checked={sync} onChange={e => setSync(e.target.checked)} />
+                  <span>Open Firefox Sync after setup to bring data from my Mozilla account.</span>
+                </label>
+              </div>
+              <div className="setup-agreement-actions">
+                <button type="button" className="setup-agreement-back" aria-label="Back" onClick={() => goTo(1)}>
+                  <ArrowLeft size={15} />
+                </button>
+                <button type="button" className="setup-agreement-continue" onClick={() => goTo(3)}>
+                  Continue <ArrowRight size={15} />
+                </button>
+              </div>
+            </motion.section>
+          )}
+
+          {step === 2 && alpha && (
             <motion.section
               key="setup-alpha-agreement"
               custom={direction}
@@ -670,7 +703,7 @@ export function OnboardingFlow({
                     color: 'var(--setup-ink)',
                   }}
                 >
-                  You're ready to test Cuqui
+                  You're ready to {alpha ? 'test' : 'use'} Cuqui
                 </h2>
                 <p
                   style={{
@@ -682,7 +715,8 @@ export function OnboardingFlow({
                     color: 'var(--setup-ink-muted)',
                   }}
                 >
-                  Explore the browser, try its features, and share feedback about anything that needs improvement.
+                  {alpha ? 'Try the features and share feedback about anything that needs improvement.'
+                    : sync ? 'Sign in to Firefox Sync next to choose what to sync.' : 'You can change these preferences anytime in Cuqui Settings.'}
                 </p>
               </div>
 
@@ -727,7 +761,7 @@ export function OnboardingFlow({
                     fontWeight: 400,
                   }}
                 >
-                  Enter <ArrowRight size={15} strokeWidth={1.6} />
+                  {alpha ? 'Test Cuqui' : 'Use Cuqui'} <ArrowRight size={15} strokeWidth={1.6} />
                 </button>
               </div>
             </motion.div>

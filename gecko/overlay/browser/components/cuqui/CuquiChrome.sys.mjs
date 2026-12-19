@@ -19,6 +19,7 @@ import { CuquiSpaces } from "moz-src:///browser/components/cuqui/CuquiSpaces.sys
 import { initMediaProtection } from "moz-src:///browser/components/cuqui/CuquiMedia.sys.mjs";
 import { CuquiUpdates } from "moz-src:///browser/components/cuqui/CuquiUpdates.sys.mjs";
 
+const BUILD = /* CUQUI_BUILD */ {};
 const CUQUI_WEBUI_BASE = "chrome://cuqui/content/webui/index.html";
 const VALID_THEMES = new Set([
   "midnight-atlas",
@@ -687,28 +688,15 @@ function syncSpaceBarPlacement(win, layout) {
     return;
   }
   const spaceBar = doc.getElementById("cuqui-space-bar");
-  const controlsGroup = doc.getElementById("cuqui-controls-group");
-  const verticalTabs = doc.getElementById("vertical-tabs");
-  if (!spaceBar || !controlsGroup) {
-    return;
-  }
-
-  const sidebar = verticalTabs?.closest("sidebar-main");
-  if (layout === "vertical-sidebar" && sidebar?.hasAttribute("expanded") &&
-      !doc.getElementById("sidebar-container")?.hidden) {
-    if (spaceBar.parentElement !== verticalTabs) {
-      verticalTabs.prepend(spaceBar);
-    }
-  } else {
-    const themeBtn = doc.getElementById("cuqui-theme-btn");
-    if (spaceBar.parentElement !== controlsGroup) {
-      if (themeBtn && themeBtn.parentElement === controlsGroup) {
-        controlsGroup.insertBefore(spaceBar, themeBtn);
-      } else {
-        controlsGroup.appendChild(spaceBar);
-      }
-    }
-  }
+  const slot = doc.getElementById("cuqui-spaces-widget");
+  const vertical = doc.getElementById("vertical-tabs");
+  if (!slot || !spaceBar) return;
+  const inSidebar = layout === "vertical-sidebar" && vertical?.closest("sidebar-main")?.hasAttribute("expanded") &&
+    !doc.getElementById("sidebar-container")?.hidden && !doc.documentElement.hasAttribute("customizing") &&
+    slot.closest("toolbar")?.id === "nav-bar";
+  const destination = inSidebar ? vertical : slot;
+  if (spaceBar.parentElement !== destination) destination.prepend(spaceBar);
+  slot.toggleAttribute("cuqui-in-sidebar", Boolean(inSidebar));
 }
 
 function syncToolbarButtons(win) {
@@ -1149,7 +1137,7 @@ function attachWebUIBridge(doc) {
     },
 
     buildInfo() {
-      const build = /* CUQUI_BUILD */ {};
+      const build = BUILD;
       return Cu.cloneInto({ ...build, gecko: Services.appinfo.platformVersion }, contentWin);
     },
 
@@ -1338,7 +1326,21 @@ function attachWebUIBridge(doc) {
       });
     },
 
-    completeOnboarding() {
+    async openMigration() {
+      const win = getChromeWin();
+      if (BUILD.alpha !== false || doc.documentURI !== pageUrl("welcome") || homePrivate() ||
+          !contentWin.windowUtils.isHandlingUserInput ||
+          win?.gBrowser?.selectedBrowser?.contentDocument !== doc) throw new Error("Import unavailable");
+      const { MigrationUtils } = ChromeUtils.importESModule(
+        "moz-src:///browser/components/migration/MigrationUtils.sys.mjs"
+      );
+      await MigrationUtils.showMigrationWizard(win, {
+        entrypoint: MigrationUtils.MIGRATION_ENTRYPOINTS.FIRSTRUN,
+        tabModal: true,
+      });
+    },
+
+    completeOnboarding(openSync = false) {
       if (doc.documentURI !== pageUrl("welcome") || homePrivate() ||
           !contentWin.windowUtils.isHandlingUserInput) return;
       Services.prefs.setBoolPref("cuqui.onboardingCompleted", true);
@@ -1346,7 +1348,8 @@ function attachWebUIBridge(doc) {
       if (win?.gBrowser) {
         win.__cuquiSetupTab = null;
         win.document.documentElement.removeAttribute("cuqui-setup");
-        win.gBrowser.loadURI(Services.io.newURI(pageUrl("start")), {
+        const destination = openSync === true && BUILD.alpha === false ? "about:preferences#sync" : pageUrl("start");
+        win.gBrowser.loadURI(Services.io.newURI(destination), {
           loadFlags: Ci.nsIWebNavigation.LOAD_FLAGS_REPLACE_HISTORY,
           triggeringPrincipal:
             Services.scriptSecurityManager.getSystemPrincipal(),
@@ -1536,77 +1539,15 @@ function refreshSpaceBar(win) {
   appendSpaceButtons(win, spaceBar);
 }
 
-function injectToolbarControls(win) {
-  const doc = win.document;
-  if (doc.getElementById("cuqui-controls-group")) {
-    return;
-  }
-
-  const navBar = doc.getElementById("nav-bar");
-  if (!navBar) {
-    return;
-  }
-
-  const group = doc.createXULElement("hbox");
-  group.id = "cuqui-controls-group";
-  group.className = "cuqui-toolbar-group";
-  group.setAttribute("align", "center");
-
-  const layoutBtn = doc.createXULElement("toolbarbutton");
-  layoutBtn.id = "cuqui-layout-btn";
-  layoutBtn.className = "cuqui-icon-btn";
-  layoutBtn.setAttribute(
-    "tooltiptext",
-    "Cycle Cuqui Layout (Ctrl+Shift+L)"
-  );
-  layoutBtn.addEventListener("command", () => cycleLayout(win));
-
-  const splitBtn = doc.createXULElement("toolbarbutton");
-  splitBtn.id = "cuqui-split-btn";
-  splitBtn.className = "cuqui-icon-btn";
-  splitBtn.setAttribute(
-    "tooltiptext",
-    "Split view (Ctrl+Alt+S)"
-  );
-  splitBtn.addEventListener("command", () => {
-    CuquiSpaces.toggleSplitView(win);
-    syncToolbarButtons(win);
-  });
-
-  const deck = doc.getElementById("tabbrowser-tabpanels");
-  function resizeStack(event) {
-    const split = win.gBrowser.selectedTab?.splitview;
-    if (!split?.hasAttribute("cuqui-stacked") || event.button !== 0 ||
-        !event.target.closest?.(".split-view-splitter")) return;
-    event.stopImmediatePropagation();
-    event.preventDefault();
-    const divider = event.target.closest(".split-view-splitter");
-    const rect = deck.getBoundingClientRect();
-    divider.setPointerCapture(event.pointerId);
-    function move(e) {
-      const fraction = Math.max(.15, Math.min(.85, (e.clientY - rect.top) / rect.height));
-      split.dataset.cuquiRatio = String(fraction);
-      deck.style.setProperty("--cuqui-upper", String(fraction));
-    }
-    divider.addEventListener("pointermove", move);
-    divider.addEventListener("lostpointercapture", () => {
-      divider.removeEventListener("pointermove", move);
-    }, { once: true });
-  }
-  deck?.addEventListener("pointerdown", resizeStack, true);
-  win.__cuquiRemoveStackResize = () => deck?.removeEventListener("pointerdown", resizeStack, true);
-
-  const groupBtn = doc.createXULElement("toolbarbutton");
-  groupBtn.id = "cuqui-group-btn";
-  groupBtn.className = "cuqui-icon-btn";
-  groupBtn.setAttribute(
-    "tooltiptext",
-    "Group Current Tab (Ctrl+Shift+G)"
-  );
-  groupBtn.addEventListener("command", () => {
-    CuquiSpaces.createTabGroup(win);
-  });
-
+function buildSpacesWidget(doc) {
+  const win = doc.defaultView;
+  const slot = doc.createXULElement("toolbaritem");
+  slot.id = "cuqui-spaces-widget";
+  slot.className = "chromeclass-toolbar-additional";
+  slot.setAttribute("label", "Cuqui Spaces");
+  slot.setAttribute("removable", "true");
+  slot.setAttribute("overflows", "true");
+  slot.setAttribute("align", "center");
   const spaceBar = doc.createXULElement("hbox");
   spaceBar.id = "cuqui-space-bar";
   spaceBar.className = "cuqui-space-bar";
@@ -1639,33 +1580,89 @@ function injectToolbarControls(win) {
   }, { passive: false });
   appendSpaceButtons(win, spaceBar);
 
-  const themeBtn = doc.createXULElement("toolbarbutton");
-  themeBtn.id = "cuqui-theme-btn";
-  themeBtn.className = "cuqui-icon-btn";
-  themeBtn.setAttribute("tooltiptext", "Toggle Cuqui Theme & Glass Studio");
-  themeBtn.addEventListener("command", () => toggleWebUIPage(win, "theme"));
+  slot.appendChild(spaceBar);
+  return slot;
+}
 
-  const quick = doc.createXULElement("toolbarbutton");
-  quick.id = "cuqui-quick-search";
-  quick.className = "cuqui-icon-btn";
-  quick.setAttribute("tooltiptext", "Quick search (Ctrl/⌘ + K)");
-  quick.setAttribute("aria-label", "Quick search");
-  quick.addEventListener("command", () => toggleQuickSearch(win, () => openOrFocusWebUIPage(win, "theme")));
-  group.appendChild(quick);
-  group.appendChild(layoutBtn);
-  group.appendChild(splitBtn);
-  group.appendChild(groupBtn);
-  group.appendChild(spaceBar);
-  group.appendChild(themeBtn);
-
-  const anchor =
-    doc.getElementById("nav-bar-overflow-button") ||
-    doc.getElementById("PanelUI-button");
-  if (anchor && anchor.parentElement === navBar) {
-    navBar.insertBefore(group, anchor);
-  } else {
-    navBar.appendChild(group);
+let widgetsRegistered = false;
+function registerCuquiWidgets() {
+  if (widgetsRegistered) return;
+  const { CustomizableUI } = ChromeUtils.importESModule(
+    "moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs"
+  );
+  const defaults = { defaultArea: CustomizableUI.AREA_NAVBAR, removable: true };
+  function button(id, label, tooltiptext, run) {
+    CustomizableUI.createWidget({
+      ...defaults, id, label, tooltiptext,
+      onCreated(node) { node.classList.add("cuqui-icon-btn"); },
+      onCommand(event) { run(event.target.ownerGlobal); },
+    });
   }
+  button("cuqui-quick-search", "Quick search", "Quick search (Ctrl/⌘ + K)",
+    win => toggleQuickSearch(win, () => openOrFocusWebUIPage(win, "theme")));
+  button("cuqui-layout-btn", "Cuqui layout", "Cycle Cuqui Layout (Ctrl+Shift+L)", win => cycleLayout(win));
+  button("cuqui-split-btn", "Split view", "Split view (Ctrl+Alt+S)", win => {
+    CuquiSpaces.toggleSplitView(win);
+    syncToolbarButtons(win);
+  });
+  button("cuqui-group-btn", "Group tab", "Group Current Tab (Ctrl+Shift+G)",
+    win => CuquiSpaces.createTabGroup(win));
+  CustomizableUI.createWidget({
+    ...defaults, id: "cuqui-spaces-widget", type: "custom", label: "Cuqui Spaces", onBuild: buildSpacesWidget,
+  });
+  button("cuqui-theme-btn", "Cuqui Settings", "Open Cuqui Settings", win => toggleWebUIPage(win, "theme"));
+  CustomizableUI.addListener({
+    onWidgetBeforeDOMChange(node) {
+      if (node?.id === "cuqui-spaces-widget") syncSpaceBarPlacement(node.ownerGlobal, "compact-top-bar");
+    },
+    onWidgetAfterDOMChange(node) {
+      if (node?.id !== "cuqui-spaces-widget" || !node.isConnected) return;
+      const win = node.ownerGlobal;
+      refreshSpaceBar(win);
+      syncSpaceBarPlacement(win, win.document.documentElement.dataset.cuquiLayout);
+    },
+  });
+  widgetsRegistered = true;
+}
+
+function injectToolbarControls(win) {
+  const doc = win.document;
+  registerCuquiWidgets();
+  const restore = () => {
+    refreshSpaceBar(win);
+    syncSpaceBarPlacement(win, doc.documentElement.dataset.cuquiLayout);
+    syncToolbarButtons(win);
+  };
+  const prepare = () => syncSpaceBarPlacement(win, "compact-top-bar");
+  win.addEventListener("beforecustomization", prepare);
+  win.addEventListener("aftercustomization", restore);
+  win.__cuquiRemoveCustomization = () => {
+    win.removeEventListener("beforecustomization", prepare);
+    win.removeEventListener("aftercustomization", restore);
+  };
+
+  const deck = doc.getElementById("tabbrowser-tabpanels");
+  function resizeStack(event) {
+    const split = win.gBrowser.selectedTab?.splitview;
+    if (!split?.hasAttribute("cuqui-stacked") || event.button !== 0 ||
+        !event.target.closest?.(".split-view-splitter")) return;
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    const divider = event.target.closest(".split-view-splitter");
+    const rect = deck.getBoundingClientRect();
+    divider.setPointerCapture(event.pointerId);
+    function move(e) {
+      const fraction = Math.max(.15, Math.min(.85, (e.clientY - rect.top) / rect.height));
+      split.dataset.cuquiRatio = String(fraction);
+      deck.style.setProperty("--cuqui-upper", String(fraction));
+    }
+    divider.addEventListener("pointermove", move);
+    divider.addEventListener("lostpointercapture", () => {
+      divider.removeEventListener("pointermove", move);
+    }, { once: true });
+  }
+  deck?.addEventListener("pointerdown", resizeStack, true);
+  win.__cuquiRemoveStackResize = () => deck?.removeEventListener("pointerdown", resizeStack, true);
 
   for (const iconName of ["layout-top.svg", "layout-sidebar.svg", "layout-rail.svg"]) {
     const preloader = new win.Image();
@@ -2162,10 +2159,11 @@ async function runSmokeTest(win) {
         .getPropertyValue("--cuqui-accent")
         .trim()
     );
-    report.controlsVisible = Boolean(
-      (win.document.getElementById("cuqui-controls-group")?.getBoundingClientRect()
-        .width || 0) > 120
-    );
+    report.controlsVisible = ["cuqui-quick-search", "cuqui-layout-btn", "cuqui-split-btn",
+      "cuqui-group-btn", "cuqui-spaces-widget", "cuqui-theme-btn"].every(id => {
+      const item = win.document.getElementById(id);
+      return item?.getAttribute("removable") === "true" && item.getBoundingClientRect().width > 0;
+    });
 
     // The middle-click autoscroll indicator uses Gecko's own arrow artwork.
     // GTK disables rounded popups when the display has no alpha support (as in Xvfb).
@@ -2764,6 +2762,7 @@ export const CuquiChrome = {
     win.__cuquiRemoveSetupGuard?.();
     win.__cuquiRemoveSidebarTheme?.();
     win.__cuquiSpacePlacement?.disconnect();
+    win.__cuquiRemoveCustomization?.();
     win.__cuquiRemoveStackResize?.();
     const timerId = windowTimers.get(win);
     if (timerId) {

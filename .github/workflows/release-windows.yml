@@ -14,7 +14,7 @@ on:
     inputs:
       tag:
         description: "Release tag"
-        default: "v0.1.0-alpha"
+        default: "v0.1.0"
   push:
     tags: ["v*"]
 
@@ -24,6 +24,9 @@ permissions:
 concurrency:
   group: windows-release-${{ github.event.inputs.tag || github.ref_name }}
   cancel-in-progress: false
+
+env:
+  CUQUI_ALPHA: "0"
 
 jobs:
   windows:
@@ -172,6 +175,6 @@ jobs:
           if ($LASTEXITCODE -eq 0) {
             gh release upload $env:TAG Cuqui-Browser-win64.zip $env:CUQUI_INSTALLER SHA256SUMS.txt --clobber
           } else {
-            gh release create $env:TAG Cuqui-Browser-win64.zip $env:CUQUI_INSTALLER SHA256SUMS.txt --target $env:GITHUB_SHA --title "Cuqui Browser $env:TAG (Windows)" --notes "Unsigned Windows alpha. Run the installer for updates through Cuqui Settings, or extract the ZIP to use Cuqui as a portable app. SmartScreen may warn." --prerelease
+            gh release create $env:TAG Cuqui-Browser-win64.zip $env:CUQUI_INSTALLER SHA256SUMS.txt --target $env:GITHUB_SHA --title "Cuqui Browser $env:TAG (Windows)" --notes "Unsigned Windows build. Run the installer for updates through Cuqui Settings, or extract the ZIP to use Cuqui as a portable app. SmartScreen may warn." --prerelease
           }
           exit $LASTEXITCODE

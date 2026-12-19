@@ -29,6 +29,6 @@ function mount() {
 
 // Delayed Gecko startup can attach the bridge after this module loads.
 // Wait for its privacy decision before opening the dashboard database.
-if ((start || page === 'designer' || page === 'effects') && location.protocol === 'chrome:' && !window.cuquiGecko) {
+if ((start || page === 'welcome' || page === 'designer' || page === 'effects') && location.protocol === 'chrome:' && !window.cuquiGecko) {
   window.addEventListener('cuqui-gecko-ready', mount, { once: true });
 } else mount();

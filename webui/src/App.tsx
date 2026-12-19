@@ -319,9 +319,9 @@ export function App() {
                 onSelectTheme={handleSelectTheme}
                 onSelectShader={handleSelectShader}
                 onSelectLayout={handleSelectLayout}
-                onComplete={() => {
+                onComplete={(sync) => {
                   if (window.cuquiGecko) {
-                    window.cuquiGecko.completeOnboarding();
+                    window.cuquiGecko.completeOnboarding(sync);
                   } else {
                     setGeckoPage('start');
                   }
