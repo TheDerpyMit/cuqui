@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Search, ArrowRight, RotateCcw } from 'lucide-react';
+import { Search, ArrowRight, RotateCcw, Shuffle } from 'lucide-react';
 import type { CuquiGeckoBridge } from '../bridge/gecko';
 import { THEMES } from '../data/themes';
 import { ShaderBackdrop } from './ShaderBackdrop';
+import { generatePalette, minimumContrast, type PaletteMode } from '../data/themePalette';
 import './designer.css';
 
 const labels = { frame: 'Background', toolbar: 'Search & toolbar', ink: 'Text' };
@@ -14,14 +15,6 @@ const seeds = [
   { frame: '#f4e5fc', toolbar: '#fff9fc', ink: '#392147', accent: '#893995' },
 ];
 
-function luminance(hex: string) {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
 export function ThemeDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
   const [initial] = useState(() => bridge.getState());
   const editing = initial.savedThemes?.find(t => t.id === bridge.editingId());
@@ -29,12 +22,9 @@ export function ThemeDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
   const [colors, setColors] = useState(original);
   const [name, setName] = useState(editing?.name ?? '');
   const [error, setError] = useState('');
+  const [mode, setMode] = useState<PaletteMode>('any');
   const palette = useMemo(() => bridge.previewTheme({ ...colors, name: '' }), [bridge, colors]);
-  const lowContrast = [colors.frame, colors.toolbar].some((bg) => {
-    const a = luminance(bg),
-      b = luminance(colors.ink);
-    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 4.5;
-  });
+  const lowContrast = minimumContrast(colors.ink, [colors.frame, colors.toolbar]) < 4.5;
   function save() {
     const trimmed = name.trim();
     if (!trimmed) return setError('Give your theme a name.');
@@ -106,6 +96,17 @@ export function ThemeDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
               onClick={() => setColors(s)}
             />
           ))}
+        </div>
+        <div className="design-generate">
+          <select aria-label="Generated palette appearance" value={mode}
+            onChange={(e) => setMode(e.target.value as PaletteMode)}>
+            <option value="any">Any style</option>
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+          </select>
+          <button type="button" onClick={() => setColors(generatePalette(mode))}>
+            <Shuffle size={16} aria-hidden="true" /> Generate colors
+          </button>
         </div>
         {keys.map((key) => (
           <label className="design-row" key={key}>

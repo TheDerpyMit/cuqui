@@ -56,6 +56,7 @@ jobs:
       - name: Build Cuqui WebUI
         run: |
           npm --prefix webui ci
+          node --experimental-strip-types --test webui/tests/palette.mjs
           npm --prefix webui run build
 
   package-desktop:

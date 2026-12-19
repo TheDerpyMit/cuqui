@@ -28,6 +28,16 @@
 .design-seeds, .designer footer, .design-row, .design-reset { display: flex; align-items: center; gap: 10px; }
 .design-seeds { margin: 8px 0; }
 .design-seeds button, .designer footer button { flex: 1; min-height: 38px; }
+.design-generate { display: flex; gap: 8px; align-items: stretch; }
+.designer form .design-generate select {
+  min-width: 0; border: 1px solid #ffffff26; border-radius: 10px; padding: 0 7px;
+  color: inherit; background: #24242d; font: inherit;
+}
+.designer form .design-generate button {
+  display: flex; justify-content: center; align-items: center; gap: 7px; flex: 1;
+  border: 1px solid #ffffff26; padding: 10px 6px; white-space: nowrap;
+}
+.design-generate button svg { flex: none; }
 .design-row code { margin-left: auto; color: #c4c4cf; font-size: 12px; }
 .design-row input { appearance: auto; cursor: pointer; background: none; width: 40px; height: 34px; border: 0; padding: 0; }
 .design-row input::-moz-color-swatch { border: 1px solid #ffffff40; border-radius: 8px; }
