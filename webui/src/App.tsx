@@ -402,6 +402,8 @@ export function App() {
                   if (removed) setGeckoState(prev => ({ ...prev, adblock: { ...prev.adblock, customHosts: prev.adblock.customHosts.filter(h => h !== host) } }));
                   return removed;
                 }}
+                isDefaultBrowser={geckoState.isDefaultBrowser}
+                onSetDefaultBrowser={() => window.cuquiGecko?.setDefaultBrowser()}
                 onNavigate={handleGeckoNavigate}
               />
             )}

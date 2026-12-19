@@ -53,6 +53,8 @@ interface ThemeStudioProps extends SpaceProps {
   onSetSiteAllowed?: (host: string, allowed: boolean) => void;
   onAddBlockedHost?: (host: string) => boolean;
   onRemoveBlockedHost?: (host: string) => boolean;
+  isDefaultBrowser?: boolean;
+  onSetDefaultBrowser?: () => void;
   onNavigate?: (url: string) => void;
 }
 
@@ -124,6 +126,8 @@ export function ThemeStudio({
   onSetSiteAllowed,
   onAddBlockedHost,
   onRemoveBlockedHost,
+  isDefaultBrowser = false,
+  onSetDefaultBrowser,
   onNavigate,
 }: ThemeStudioProps) {
   const [sleepFeedback, setSleepFeedback] = useState<string | null>(null);
@@ -301,6 +305,9 @@ export function ThemeStudio({
         <KeyboardSoundSettings />
         <UpdateSettings windows={!!windows} />
         <h2>Browser</h2>
+        {window.cuquiGecko && onSetDefaultBrowser && !isDefaultBrowser && <button onClick={onSetDefaultBrowser}>
+          Set as default browser <ArrowUpRight size={16} />
+        </button>}
         {onNavigate && <button onClick={() => onNavigate('about:preferences')}>
           General settings <ArrowUpRight size={16} />
         </button>}

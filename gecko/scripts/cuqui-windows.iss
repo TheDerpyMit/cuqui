@@ -22,6 +22,28 @@ Source: "{#PackageFolder}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubd
 [Icons]
 Name: "{autoprograms}\Cuqui Browser"; Filename: "{app}\cuqui.exe"
 
+[Registry]
+; Register Cuqui as a browser candidate so Windows Settings > Default apps
+; lists it and the in-app "Set default browser" action has a target.
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Cuqui Browser"; ValueType: string; ValueName: ""; ValueData: "Cuqui Browser"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Cuqui Browser\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\cuqui.exe,0"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Cuqui Browser\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\cuqui.exe"""; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Cuqui Browser\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Cuqui Browser"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Cuqui Browser\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "A quieter place for your tabs."; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Cuqui Browser\Capabilities"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: "{app}\cuqui.exe,0"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Cuqui Browser\Capabilities\URLAssociations"; ValueType: string; ValueName: "http"; ValueData: "CuquiURL"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Cuqui Browser\Capabilities\URLAssociations"; ValueType: string; ValueName: "https"; ValueData: "CuquiURL"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Cuqui Browser\Capabilities\FileAssociations"; ValueType: string; ValueName: ".html"; ValueData: "CuquiHTML"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Cuqui Browser\Capabilities\FileAssociations"; ValueType: string; ValueName: ".htm"; ValueData: "CuquiHTML"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Cuqui Browser"; ValueData: "Software\Clients\StartMenuInternet\Cuqui Browser\Capabilities"; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\CuquiURL"; ValueType: string; ValueName: ""; ValueData: "Cuqui URL"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\CuquiURL"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\CuquiURL\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\cuqui.exe,0"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\CuquiURL\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\cuqui.exe"" ""%1"""; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\CuquiHTML"; ValueType: string; ValueName: ""; ValueData: "Cuqui HTML Document"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\CuquiHTML\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\cuqui.exe,0"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\CuquiHTML\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\cuqui.exe"" ""%1"""; Flags: uninsdeletekey
+
 [Run]
 Filename: "{app}\cuqui.exe"; Parameters: "{code:ProfileArguments}"; Flags: nowait; Check: IsBrowserUpdate
 Filename: "{app}\cuqui.exe"; Description: "Launch Cuqui Browser"; Flags: nowait postinstall skipifsilent; Check: not IsBrowserUpdate
