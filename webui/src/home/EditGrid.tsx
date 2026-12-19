@@ -1,12 +1,14 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { GridStack } from './gridstack.js';
 import './gridstack.css';
-import { cols, geom, shownPositions, Widgets, type Bucket, type Layout, type Item, type Box } from './model';
+import { cols, geom, gridMinimum, shownPositions, Widgets, type Bucket, type Layout, type Item, type Box } from './model';
 import { GripHorizontal, Settings2 } from 'lucide-react';
 
 export default function EditGrid({
   layout,
   bucket,
+  width,
+  shortcutCount,
   render,
   select,
   commit,
@@ -14,6 +16,8 @@ export default function EditGrid({
 }: {
   layout: Layout;
   bucket: Bucket;
+  width: number;
+  shortcutCount: number;
   render: (i: Item) => ReactNode;
   select: (id: string, multiple?: boolean) => void;
   commit: (positions: Record<string, Box>) => void;
@@ -22,13 +26,19 @@ export default function EditGrid({
   const root = useRef<HTMLDivElement>(null);
   const callback = useRef(commit);
   callback.current = commit;
-  const boxes = shownPositions(layout.items, bucket);
-  const signature = JSON.stringify(boxes);
+  const boxes = shownPositions(layout.items, bucket, width, shortcutCount);
+  const limits = Object.fromEntries(layout.items.map(i => [i.id, gridMinimum(i, bucket, width, shortcutCount)]));
+  const signature = JSON.stringify({ positions: boxes, limits });
   useLayoutEffect(() => {
     const el = root.current!;
-    const positions: Record<string, Box> = JSON.parse(signature);
+    const { positions, limits } = JSON.parse(signature) as { positions: Record<string, Box>; limits: Record<string, { w: number; h: number }> };
     for (const child of Array.from(el.children)) {
-      const box = positions[child.getAttribute('gs-id')!];
+      const id = child.getAttribute('gs-id')!;
+      const box = positions[id];
+      if (limits[id]) {
+        child.setAttribute('gs-min-w', String(limits[id].w));
+        child.setAttribute('gs-min-h', String(limits[id].h));
+      }
       if (box) for (const [k, v] of Object.entries(box)) child.setAttribute('gs-' + k, String(v));
     }
     const grid = GridStack.init(
@@ -63,8 +73,8 @@ export default function EditGrid({
         <div
           className="grid-stack-item"
           gs-id={i.id}
-          gs-min-w="2"
-          gs-min-h="2"
+          gs-min-w={String(limits[i.id].w)}
+          gs-min-h={String(limits[i.id].h)}
           gs-max-h="30"
           key={i.id}
           data-selected={selection.includes(i.id)}

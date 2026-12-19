@@ -5,6 +5,8 @@ import {
   moveFree,
   snapFree,
   gridFromFree,
+  widgetMinimum,
+  gridMinimum,
   cols,
   Widgets,
   type Guides,
@@ -17,6 +19,8 @@ import {
 export default function FreeCanvas({
   layout,
   bucket,
+  width,
+  shortcutCount,
   render,
   editing,
   initial,
@@ -28,6 +32,8 @@ export default function FreeCanvas({
 }: {
   layout: Layout;
   bucket: Bucket;
+  width: number;
+  shortcutCount: number;
   render: (item: Item) => ReactNode;
   editing: boolean;
   initial?: Record<string, FreeBox>;
@@ -40,7 +46,7 @@ export default function FreeCanvas({
   const root = useRef<HTMLDivElement>(null);
   const positions = initial
     ? { ...initial }
-    : freePositions(grid ? layout.items.map((i) => ({ ...i, free: undefined })) : layout.items, bucket);
+    : freePositions(grid ? layout.items.map((i) => ({ ...i, free: undefined })) : layout.items, bucket, width, shortcutCount);
   const drag = useRef<{
     pointer: number;
     id: string;
@@ -53,6 +59,12 @@ export default function FreeCanvas({
   const [preview, setPreview] = useState<{ changes: Record<string, FreeBox>; guides: Guides }>();
   function group(id: string, resize: boolean) {
     return !resize && selection.includes(id) ? selection.filter((key) => positions[key]) : [id];
+  }
+  function minimum(id: string, width: number) {
+    const item = layout.items.find(i => i.id === id)!;
+    if (!grid) return widgetMinimum(item, width, shortcutCount);
+    const m = gridMinimum(item, bucket, width, shortcutCount);
+    return { w: m.w * width / cols(bucket), h: m.h * 36 };
   }
   function changesFor(id: string, box: FreeBox, resize: boolean) {
     const ids = group(id, resize);
@@ -113,10 +125,11 @@ export default function FreeCanvas({
       else setPreview(undefined);
       return;
     }
-    let box = moveFree(d.start, d.width, dx, dy, d.resize);
+    const min = minimum(d.id, d.width);
+    let box = moveFree(d.start, d.width, dx, dy, d.resize, min);
     let guides: Guides = {};
     if (grid) {
-      const snapped = gridFromFree({ ...positions, [d.id]: box }, d.width, bucket, d.id)[d.id];
+      const snapped = gridFromFree({ ...positions, [d.id]: box }, d.width, bucket, d.id, layout.items, shortcutCount)[d.id];
       box = {
         x: snapped.x / cols(bucket),
         w: snapped.w / cols(bucket),
@@ -133,6 +146,8 @@ export default function FreeCanvas({
         d.width,
         viewportHeight,
         d.resize,
+        7,
+        min,
       ));
     }
     const changes = changesFor(d.id, box, d.resize);
@@ -157,7 +172,8 @@ export default function FreeCanvas({
     const dy = e.key === 'ArrowDown' ? stepY : e.key === 'ArrowUp' ? -stepY : 0;
     if ((!dx && !dy) || e.altKey || e.metaKey || e.ctrlKey) return;
     e.preventDefault();
-    save(id, changesFor(id, moveFree(positions[id], width, dx, dy, resize), resize));
+    const box = moveFree(positions[id], width, dx, dy, resize, minimum(id, width));
+    save(id, changesFor(id, box, resize));
   }
   const visible = editing ? { ...positions, ...preview?.changes } : positions;
   return (

@@ -20,6 +20,7 @@ export const Widgets = {
   habits: ['Habits', 7, 6],
   pic: ['Picture', 6, 6],
   text: ['Floating text', 6, 3],
+  quote: ['Quotes', 10, 6],
 } as const;
 export type Kind = keyof typeof Widgets;
 export const kinds = Object.keys(Widgets) as Kind[];
@@ -126,9 +127,54 @@ export const factory = (id = uid(), name = 'Cuqui'): Layout => ({
   bg: { mode: 'theme', a: '#354463', b: '#171a26', dim: 0, blur: 0 },
 });
 export const cols = (bucket: Bucket) => (bucket === 'sm' ? 8 : 24);
+// Minimum content dimensions in CSS pixels (before widget padding and the
+// 5px inset on each edge of a placed slot). Lists can still scroll when their
+// contents grow; these limits keep the controls and initial content usable.
+const minimums: Record<Kind, [number, number]> = {
+  logo: [200, 78], search: [210, 58], links: [88, 92],
+  bookmarks: [155, 100], topsites: [155, 100], recent: [155, 100],
+  clock: [150, 48], analog: [96, 96], calendar: [178, 196],
+  weather: [242, 188], notes: [136, 80], todo: [170, 104],
+  pomodoro: [180, 128], countdown: [172, 68], habits: [208, 128],
+  pic: [84, 84], text: [84, 40], quote: [245, 152],
+};
+export type Minimum = { w: number; h: number };
+const defaultWidth = (bucket: Bucket) => bucket === 'sm' ? 600 : bucket === 'md' ? 1200 : 1600;
+export function widgetMinimum(item: Item, width: number, shortcutCount = 0): Minimum {
+  const canvas = Math.max(1, width);
+  const flat = ['logo', 'search', 'links', 'clock', 'analog', 'pic', 'text'].includes(item.type);
+  const inset = 10 + 2 * ((item.look.padding ?? (flat ? 0 : 12)) + (item.look.border ?? 0));
+  const [w, h] = minimums[item.type];
+  if (item.type === 'links') {
+    const compact = item.data.compact;
+    const tile = compact ? 66 : 88;
+    const count = Math.max(1, Math.min(16, shortcutCount));
+    const gap = item.look.gap ?? 10;
+    // Leave room for a useful row at the smallest allowed width, then reserve
+    // enough height for every tile at that width. Narrow windows wrap earlier.
+    const columns = Math.max(1, Math.min(count, 5, Math.floor((canvas - inset + gap) / (tile + gap))));
+    const rowHeight = (compact ? 36 : 48) + 8 + 20 +
+      Math.ceil((item.look.size ?? (compact ? 11 : 13)) * 1.5) + 4;
+    return {
+      w: Math.min(canvas, inset + columns * tile + (columns - 1) * gap),
+      h: Math.min(2400, inset + Math.ceil(count / columns) * (rowHeight + gap) - gap + 5),
+    };
+  }
+  const extraFont = Math.max(0, (item.look.size ?? 16) - 16);
+  return {
+    w: Math.min(canvas, w + inset + extraFont * 2),
+    h: Math.min(1080, h + inset + extraFont * 3 + Math.max(0, (item.look.gap ?? 8) - 8) * 3),
+  };
+}
+export function gridMinimum(item: Item, bucket: Bucket, width = defaultWidth(bucket), shortcutCount = 0): Minimum {
+  const columns = cols(bucket);
+  const min = widgetMinimum(item, width, shortcutCount);
+  return { w: Math.min(columns, Math.max(2, Math.ceil(min.w / Math.max(1, width) * columns))),
+    h: Math.min(30, Math.max(2, Math.ceil(min.h / 36))) };
+}
 export const geom = ({ x, y, w, h }: Box) => ({ x, y, w, h });
 const SOURCES: Record<Bucket, Bucket[]> = { sm: ['sm', 'md', 'lg'], md: ['md', 'lg'], lg: ['lg', 'md'] };
-export function shownPositions(items: Item[], bucket: Bucket) {
+export function shownPositions(items: Item[], bucket: Bucket, canvasWidth = defaultWidth(bucket), shortcutCount = 0) {
   const boxes: Record<string, Box> = Object.create(null);
   const columns = cols(bucket);
   let bottom = 0;
@@ -137,8 +183,9 @@ export function shownPositions(items: Item[], bucket: Bucket) {
     const pos = src && item.positions[src];
     const [, width, height] = Widgets[item.type];
     const stack = bucket === 'sm' && src !== 'sm';
-    const w = stack ? columns : Math.min(columns, pos?.w ?? width);
-    const h = pos?.h ?? height;
+    const min = gridMinimum(item, bucket, canvasWidth, shortcutCount);
+    const w = stack ? columns : Math.min(columns, Math.max(min.w, pos?.w ?? width));
+    const h = Math.max(min.h, pos?.h ?? height);
     const x = stack ? 0 : Math.min(columns - w, pos?.x ?? Math.floor((columns - w) / 2));
     let y = stack ? bottom : (pos?.y ?? bottom);
     for (;;) {
@@ -165,20 +212,21 @@ export function commitPositions(layout: Layout, bucket: Bucket, boxes: Record<st
 // Horizontal values are fractions of the canvas. Vertical values are CSS pixels
 // so moving the bottom widget cannot rescale everything above it.
 export type FreeBox = Box & { layer: number };
-export function freePositions(items: Item[], bucket: Bucket) {
-  const grid = shownPositions(items, bucket);
+export function freePositions(items: Item[], bucket: Bucket, width = defaultWidth(bucket), shortcutCount = 0) {
+  const grid = shownPositions(items, bucket, width, shortcutCount);
   const result: Record<string, FreeBox> = Object.create(null);
   for (const [index, item] of items.entries()) {
     const p = grid[item.id];
     const saved =
       item.free?.[bucket] ?? (bucket === 'sm' ? undefined : item.free?.[bucket === 'md' ? 'lg' : 'md']);
-    result[item.id] = saved ?? {
+    const box = saved ?? {
       x: p.x / cols(bucket),
       y: p.y * 36,
       w: p.w / cols(bucket),
       h: p.h * 36,
       layer: index,
     };
+    result[item.id] = fitFree(box, width, widgetMinimum(item, width, shortcutCount));
   }
   return result;
 }
@@ -189,6 +237,8 @@ export function gridFromFree(
   width: number,
   bucket: Bucket,
   first?: string,
+  widgets: Item[] = [],
+  shortcutCount = 0,
 ) {
   const columns = cols(bucket);
   const ids = Object.keys(positions);
@@ -201,7 +251,7 @@ export function gridFromFree(
     const w = clamp(Math.round(p.w * columns), 2, columns);
     const h = clamp(Math.round(p.h / 36), 2, 30);
     return {
-      ...create('logo', id),
+      ...(widgets.find((item) => item.id === id) ?? create('pic', id)),
       positions: {
         [bucket]: {
           x: clamp(Math.round(p.x * columns), 0, columns - w),
@@ -213,7 +263,7 @@ export function gridFromFree(
     };
   });
   // width is supplied by the editor; an unmeasured canvas must not commit.
-  return width > 0 ? shownPositions(items, bucket) : {};
+  return width > 0 ? shownPositions(items, bucket, width, shortcutCount) : {};
 }
 
 export type Guides = { x?: number; y?: number };
@@ -226,6 +276,7 @@ export function snapFree(
   height: number,
   resize: boolean,
   threshold = 7,
+  min: Minimum = { w: 84, h: 62 },
 ) {
   const guides: Guides = {};
   const p = { ...box };
@@ -253,11 +304,11 @@ export function snapFree(
     y2 = p.y + p.h;
   const sx = nearest(resize ? [x2] : [x1, (x1 + x2) / 2, x2], targetsX, (d) =>
     resize
-      ? p.w * width + d >= Math.min(84, width - x1) - 0.001 && x2 + d <= width + 0.001
+      ? p.w * width + d >= Math.min(min.w, width - x1) - 0.001 && x2 + d <= width + 0.001
       : x1 + d >= -0.001 && x2 + d <= width + 0.001,
   );
   const sy = nearest(resize ? [y2] : [y1, (y1 + y2) / 2, y2], targetsY, (d) =>
-    resize ? p.h + d >= 62 && p.h + d <= 2400 : y1 + d >= 0 && y1 + d <= 54000,
+    resize ? p.h + d >= min.h && p.h + d <= 2400 : y1 + d >= 0 && y1 + d <= 54000,
   );
   if (sx) {
     if (resize) p.w = (x2 + sx.delta - x1) / width;
@@ -272,18 +323,25 @@ export function snapFree(
   return { box: p, guides };
 }
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max));
-export function moveFree(start: FreeBox, width: number, dx: number, dy: number, resize: boolean): FreeBox {
-  const minWidth = Math.min(1, 84 / width);
+export function fitFree(box: FreeBox, width: number, min: Minimum): FreeBox {
+  const w = clamp(box.w, Math.min(1, min.w / Math.max(1, width)), 1);
+  return { ...box, w, x: clamp(box.x, 0, 1 - w), h: clamp(box.h, min.h, 2400) };
+}
+export function moveFree(start: FreeBox, width: number, dx: number, dy: number, resize: boolean,
+  min: Minimum = { w: 84, h: 62 }): FreeBox {
+  start = fitFree(start, width, min);
+  const minWidth = Math.min(1, min.w / width);
   if (resize)
     return {
       ...start,
       w: clamp(start.w + dx / width, Math.min(minWidth, 1 - start.x), 1 - start.x),
-      h: clamp(start.h + dy, 62, 2400),
+      h: clamp(start.h + dy, min.h, 2400),
     };
   return { ...start, x: clamp(start.x + dx / width, 0, 1 - start.w), y: clamp(start.y + dy, 0, 54000) };
 }
-export function commitFree(layout: Layout, bucket: Bucket, id: string, box: FreeBox): Layout {
-  const positions = freePositions(layout.items, bucket);
+export function commitFree(layout: Layout, bucket: Bucket, id: string, box: FreeBox,
+  width = defaultWidth(bucket), shortcutCount = 0): Layout {
+  const positions = freePositions(layout.items, bucket, width, shortcutCount);
   const order = Object.keys(positions)
     .filter((k) => k !== id)
     .sort((a, b) => positions[a].layer - positions[b].layer);
@@ -292,7 +350,7 @@ export function commitFree(layout: Layout, bucket: Bucket, id: string, box: Free
     ...layout,
     items: layout.items.map((i) => ({
       ...i,
-      free: { ...i.free, [bucket]: { ...(i.id === id ? box : positions[i.id]), layer: order.indexOf(i.id) } },
+      free: { ...i.free, [bucket]: { ...(i.id === id ? fitFree(box, width, widgetMinimum(i, width, shortcutCount)) : positions[i.id]), layer: order.indexOf(i.id) } },
     })),
   };
 }

@@ -2,7 +2,7 @@
 
 Open **Customize** to enter edit mode. The handle moves a widget, the bottom corners resize it, and the settings button or a right-click opens its inspector. Hide the inspector to reach widgets under it. **Done** returns to normal browsing. Changes save as you go. **Save a copy** before experimenting. **Manage layouts** contains import, export, reset and deletion. The last layout can be reset but cannot be deleted.
 
-A Space pin selects a layout by ID. Two Spaces can share edits to one layout. To edit independently, pin the current layout and then save a copy while pinned. Search uses the browser's navigation path and bang completion. Shortcut widgets share the existing browser shortcut list. Removing a shortcut widget preserves that list.
+A Space pin selects a layout by ID. Two Spaces can share edits to one layout. To edit independently, pin the current layout and then save a copy while pinned. Search uses the browser's navigation path and bang completion. Shortcut widgets share the existing browser shortcut list. Removing a shortcut widget preserves that list. Add **Quotes** from the widget picker for a random quotation from bundled public-domain works on each new tab. Use the refresh button to see another quote. It works offline and sends no requests.
 
 ## Implementation and attribution
 
@@ -17,7 +17,7 @@ The upstream source is [Torii 0.12.4 at 55b4fcea](https://github.com/dvmnum/tori
 | js/widgets.js and js/widgets-more.js | Widgets.tsx ports the analog face, calendar-day streak logic, timer phase and deadline model to React. Cuqui owns the UI, navigation and data access. |
 | js/store.js and extension APIs | Replaced by profile IndexedDB transactions, BroadcastChannel and a narrow Gecko bridge. Cuqui's weather components provide cached Open-Meteo forecasts. |
 
-The default layout flows at the original width and spacing until its geometry or widget set changes. Edited layouts have 24 columns, or eight below 700 pixels. Medium and large screens can keep separate positions. Heights use 36 pixel rows. Narrow layouts stack automatically until edited. The grid engine is absent from normal viewing.
+The default layout flows at the original width and spacing until its geometry or widget set changes. Edited layouts have 24 columns, or eight below 700 pixels. Medium and large screens can keep separate positions. Heights use 36 pixel rows. Narrow layouts stack automatically until edited. Both placement modes use per-widget minimum sizes, including padding and shortcut rows. Older undersized geometries are fitted into the current canvas when rendered. Notes and growing lists can still scroll when their content exceeds the available space. The grid engine is absent from normal viewing.
 
 ## Profile and privacy boundaries
 

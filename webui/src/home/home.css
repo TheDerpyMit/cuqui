@@ -57,6 +57,12 @@
 .home-item[data-type=search] { overflow: visible; }
 .home-item[data-type=search] .start-search-character { max-width: 42%; }
 .home-item[data-type=links] .start-links { flex: none; }
+.home-item[data-type=links] .start-links button { max-width: 100%; }
+.home-quote { margin: 0; width: 100%; display: grid; gap: 12px; }
+.home-quote blockquote { margin: 0; font-size: 1.12em; line-height: 1.42; text-wrap: pretty; }
+.home-quote figcaption { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.home-quote cite { font-size: .83em; font-style: normal; opacity: .78; }
+.home-quote button { flex: none; display: grid; place-items: center; }
 .home-item[data-custom=true] :is(.start-search input,.start-links button) { color: inherit; font: inherit; text-align: inherit; }
 .home-item[data-custom=true] :is(.start-links,.start-search) { gap: inherit; }
 .home-item[data-custom=true] .start-search { background: transparent; color: inherit; border-radius: inherit; }

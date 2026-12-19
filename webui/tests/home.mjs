@@ -19,7 +19,10 @@ import {
   commitFree,
   snapFree,
   gridFromFree,
+  gridMinimum,
+  widgetMinimum,
 } from '../src/home/model.ts';
+import { quotes, randomQuoteIndex } from '../src/home/quotes.ts';
 
 test('logo choices survive profile reload without exporting local media references', () => {
   const layout = factory();
@@ -88,7 +91,7 @@ test('import is inert, style and geometry values are bounded', () => {
   const i = safe.items[0];
   for (const k of ['city', 'media', 'endsAt']) assert.equal(i.data[k], undefined);
   assert.deepEqual(i.look, { radius: 96, opacity: 5 });
-  assert.deepEqual(shownPositions([i], 'md')[i.id], { x: 0, y: 0, w: 24, h: 2 });
+  assert.deepEqual(shownPositions([i], 'md')[i.id], { x: 0, y: 0, w: 24, h: gridMinimum(i, 'md').h });
 });
 
 test('all widgets fit at all breakpoints, even when imported into the same cell', () => {
@@ -102,6 +105,52 @@ test('all widgets fit at all breakpoints, even when imported into the same cell'
         assert.ok(a.x + a.w <= r.x || r.x + r.w <= a.x || a.y + a.h <= r.y || r.y + r.h <= a.y);
     }
   }
+});
+
+test('quotes are available in imported and persisted layouts, with non-repeating shuffle', () => {
+  assert.ok(kinds.includes('quote'));
+  const item = create('quote');
+  const layout = { ...factory(), items: [item], flow: false };
+  assert.equal(cleanLayout(layout, true).items[0].type, 'quote');
+  assert.ok(quotes.length >= 16);
+  for (let previous = -1; previous < quotes.length; previous++) {
+    for (const r of [0, 0.5, 0.99999]) {
+      const next = randomQuoteIndex(previous, () => r);
+      assert.ok(quotes[next]);
+      assert.notEqual(next, previous);
+    }
+  }
+});
+
+test('widget minimums repair old sizes and prevent tiny grid and free resizes', () => {
+  for (const width of [280, 699, 700, 1200, 1920]) {
+    const b = bucketOf(width);
+    for (const kind of kinds) {
+      for (const compact of [false, true]) {
+        const item = create(kind);
+        item.data.compact = compact;
+        item.positions[b] = { x: 7, y: 0, w: 2, h: 2 };
+        item.free = { [b]: { x: .95, y: 0, w: .05, h: 62, layer: 0 } };
+        const min = widgetMinimum(item, width, 16);
+        const grid = shownPositions([item], b, width, 16)[item.id];
+        const gm = gridMinimum(item, b, width, 16);
+        assert.ok(grid.w >= gm.w && grid.h >= gm.h);
+        assert.ok(grid.x + grid.w <= cols(b));
+        const box = freePositions([item], b, width, 16)[item.id];
+        assert.ok(box.w * width >= min.w - 1e-6 && box.h >= min.h);
+        assert.ok(box.x + box.w <= 1 + 1e-6);
+        const resized = moveFree(box, width, -2000, -2000, true, min);
+        assert.ok(resized.w * width >= min.w - 1e-6 && resized.h >= min.h);
+        const snapped = snapFree(resized, [], width, resized.h - 3, true, 7, min).box;
+        assert.ok(snapped.w * width >= min.w - 1e-6 && snapped.h >= min.h);
+      }
+    }
+  }
+  const links = create('links');
+  assert.ok(widgetMinimum(links, 1200, 5).h > 72);
+  assert.ok(widgetMinimum(links, 320, 16).h > widgetMinimum(links, 1200, 16).h);
+  links.data.compact = true;
+  assert.ok(widgetMinimum(links, 1200, 5).h < widgetMinimum(create('links'), 1200, 5).h);
 });
 
 test('small-screen edits do not overwrite desktop geometry or shared Space selection', () => {
@@ -213,7 +262,7 @@ test('free geometry is bounded and malformed imports cannot turn on the switch',
   const safe = cleanLayout(l, true);
   assert.equal(safe.freePlacement, false);
   const box = freePositions(safe.items, 'md').logo;
-  assert.deepEqual(box, { x: 0, y: 0, w: 1, h: 62, layer: 47 });
+  assert.deepEqual(box, { x: 0, y: 0, w: 1, h: widgetMinimum(safe.items[0], 1200).h, layer: 47 });
   assert.equal(moveFree(box, 800, 100, 0, false).x, 0);
   assert.equal(moveFree(box, 800, -2000, 0, true).w, 84 / 800);
 });
@@ -224,8 +273,9 @@ test('opening the default preset can preserve exact measured rects, and first gr
       logo: { x: 0.25, y: 270, w: 0.5, h: 72, layer: 0 },
       search: { x: 0.25, y: 368, w: 0.5, h: 56, layer: 1 },
     };
-  const grid = gridFromFree(measured, width, 'md', 'search');
-  assert.deepEqual(grid.logo, { x: 6, y: 8, w: 12, h: 2 });
+  const grid = gridFromFree(measured, width, 'md', 'search', factory().items);
+  // The search is prioritized, so the undersized logo cannot overlap it.
+  assert.deepEqual(grid.logo, { x: 6, y: 12, w: 12, h: 3 });
   assert.deepEqual(grid.search, { x: 6, y: 10, w: 12, h: 2 });
   assert.deepEqual(measured.logo, { x: 0.25, y: 270, w: 0.5, h: 72, layer: 0 });
 });

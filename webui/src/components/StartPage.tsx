@@ -329,7 +329,7 @@ export function StartPage({
                 }),
               };
             } else if (!next.flow && next.items.some((i) => !l.items.some((prev) => prev.id === i.id))) {
-              const seed = gridFromFree(preset, dimensions.width, bucket);
+              const seed = gridFromFree(preset, dimensions.width, bucket, undefined, next.items, shortcuts.length);
               next = {
                 ...next,
                 items: next.items.map((i) =>
@@ -355,7 +355,7 @@ export function StartPage({
     show(!editing);
     setEditing(!editing);
   }
-  const boxes = shownPositions(layout.items, bucket);
+  const boxes = shownPositions(layout.items, bucket, dimensions.width, shortcuts.length);
   function dropTile(event: DragEvent, index: number) {
     event.preventDefault();
     event.stopPropagation();
@@ -653,6 +653,8 @@ export function StartPage({
                 bucket={bucket}
                 editing={editing}
                 viewportHeight={dimensions.height}
+                width={dimensions.width}
+                shortcutCount={shortcuts.length}
                 selection={selection}
                 select={select}
                 render={render}
@@ -661,10 +663,10 @@ export function StartPage({
                   change((l) =>
                     l.freePlacement
                       ? Object.entries(changes).reduce(
-                          (next, [key, box]) => commitFree(next, bucket, key, box),
+                          (next, [key, box]) => commitFree(next, bucket, key, box, dimensions.width, shortcuts.length),
                           l,
                         )
-                      : commitPositions(l, bucket, gridFromFree(changes, dimensions.width, bucket, id)),
+                      : commitPositions(l, bucket, gridFromFree(changes, dimensions.width, bucket, id, l.items, shortcuts.length)),
                   )
                 }
               />
@@ -674,6 +676,8 @@ export function StartPage({
               <EditGrid
                 layout={layout}
                 bucket={bucket}
+                width={dimensions.width}
+                shortcutCount={shortcuts.length}
                 render={render}
                 select={select}
                 selection={selection}
@@ -718,9 +722,11 @@ export function StartPage({
                 initial={preset}
                 grid
                 viewportHeight={dimensions.height}
+                width={dimensions.width}
+                shortcutCount={shortcuts.length}
                 commit={(id, changes) =>
                   change((l) =>
-                    commitPositions(l, bucket, gridFromFree(changes, dimensions.width, bucket, id)),
+                    commitPositions(l, bucket, gridFromFree(changes, dimensions.width, bucket, id, l.items, shortcuts.length)),
                   )
                 }
               />

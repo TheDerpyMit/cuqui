@@ -136,5 +136,7 @@ export function WidgetPreview({ kind }: { kind: Kind }) {
       );
     case 'text':
       return <b>Hello!</b>;
+    case 'quote':
+      return <><span>“The readiness is all.”</span><small>— Shakespeare</small></>;
   }
 }

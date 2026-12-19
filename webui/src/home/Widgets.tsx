@@ -1,9 +1,10 @@
 // Torii widgets.js / widgets-more.js adapted to React lifecycle and Cuqui services.
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Folder, X } from 'lucide-react';
+import { ArrowLeft, Folder, RefreshCw, X } from 'lucide-react';
 import { WeatherTile } from '../components/WeatherTile';
 import { type Data, type Item, type Row, Widgets } from './model';
 import { usePhoto } from './profile';
+import { quotes, randomQuoteIndex } from './quotes';
 
 function useNow(seconds = false) {
   const [now, set] = useState(() => new Date());
@@ -330,6 +331,22 @@ function Picture({ item, revision }: { item: Item; revision: number }) {
     <>Choose a picture in Customize</>
   );
 }
+function Quote() {
+  const [index, setIndex] = useState(() => randomQuoteIndex());
+  const quote = quotes[index];
+  return (
+    <figure className="home-quote">
+      <blockquote aria-live="polite">“{quote.text}”</blockquote>
+      <figcaption>
+        <cite title={quote.work}>— {quote.author}</cite>
+        <button type="button" title="New quote" aria-label="Show another quote"
+          onClick={() => setIndex(old => randomQuoteIndex(old))}>
+          <RefreshCw size={15} aria-hidden="true" />
+        </button>
+      </figcaption>
+    </figure>
+  );
+}
 export default function Widget({
   item,
   patch,
@@ -343,6 +360,8 @@ export default function Widget({
 }) {
   const { type, data } = item;
   switch (type) {
+    case 'quote':
+      return <Quote />;
     case 'notes':
       return (
         <textarea
