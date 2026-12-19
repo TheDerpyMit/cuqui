@@ -255,21 +255,25 @@ test('saved effects migrate retired choices and can be reselected after a preset
   const between = (from, to) => src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from)));
   const values = new Map();
   const read = (key, fallback) => values.get(key) ?? fallback;
+  const contentWin = {}, doc = { documentURI: 'effects' };
   const api = vm.runInNewContext(
     between('const VALID_THEMES', 'const windowTimers') +
     between('const CUSTOM_THEMES_PREF', 'function normalizeShortcuts') +
-    ';({getAppearanceFromPrefs,' + between('    saveEffect(label', '    openDesigner(') +
+    between('const editorIds =', 'function attachWebUIBridge(') +
+    ';({getAppearanceFromPrefs,editorIds,' + between('    deleteCustom(', '    getState()') +
+    between('    saveEffect(label', '    openDesigner(') +
     between('    setAppearance(patch)', '    async setDefaultBrowser()') + '})',
     {
       Services: {
         prefs: {
           getStringPref: read, setStringPref: (key, value) => values.set(key, value),
+          clearUserPref: key => values.delete(key),
           getBoolPref: read, getIntPref: read, prefHasUserValue: () => false,
         },
         appinfo: { OS: 'WINNT' }, uuid: { generateUUID: () => 1 },
       },
       isHexColor: () => false, lightweightDefault: false, readFrostColor: () => '',
-      broadcastState: () => {}, pageUrl: page => page, doc: { documentURI: 'effects' },
+      broadcastState: () => {}, pageUrl: page => page, doc, contentWin,
     },
   );
   for (const old of ['aurora-drift', 'liquid-silk']) {
@@ -289,6 +293,18 @@ test('saved effects migrate retired choices and can be reselected after a preset
   assert.equal(api.getAppearanceFromPrefs().shader, 'fluid-warp');
   api.setAppearance({ shader: 'effect-1' });
   assert.equal(api.getAppearanceFromPrefs().shader, 'effect-1');
+  // Editing replaces the existing effect without creating a duplicate or changing its ID.
+  api.editorIds.set(contentWin, 'effect-1');
+  assert.ok(api.saveEffect('Tidal', 'vec3 effect(vec2 uv, float time) { return mid; }', image));
+  assert.equal(api.getAppearanceFromPrefs().effects.length, 1);
+  assert.equal(api.getAppearanceFromPrefs().effects[0].id, 'effect-1');
+  assert.ok(api.getAppearanceFromPrefs().effects[0].source.includes('return mid;'));
+  // Deletion is restricted to the theme selector and clears the active custom selection.
+  assert.equal(api.deleteCustom('effects', 'effect-1'), false);
+  doc.documentURI = 'theme';
+  assert.ok(api.deleteCustom('effects', 'effect-1'));
+  assert.equal(api.getAppearanceFromPrefs().effects.length, 0);
+  assert.equal(api.getAppearanceFromPrefs().shader, 'calm-mesh');
 });
 
 test('private home redirects only the built-in landing pages', () => {
@@ -412,7 +428,7 @@ test('normal navigation uses the originating tab and grants privileges only to e
   let resolveEngine;
   const api = vm.runInNewContext(
     src.slice(src.indexOf('function pageUrl('), src.indexOf('function detectLightweightMode(')) +
-    ';({' + src.slice(src.indexOf('    async navigate(input) {'), src.indexOf('    completeOnboarding()')) + '})',
+    ';({' + src.slice(src.indexOf('    async navigate(input) {'), src.indexOf('    async openMigration()')) + '})',
     {URL, CUQUI_WEBUI_BASE:base, doc, contentWin, homePrivate:()=>false, matchBang:()=>null,
       Services:{io:{newURI:uri},scriptSecurityManager:{getSystemPrincipal:()=> 'system',createNullPrincipal:attrs=>attrs}},
       ChromeUtils:{importESModule:()=>({SearchService:{getDefault:()=>new Promise(resolve=>{resolveEngine=resolve})}})}},
