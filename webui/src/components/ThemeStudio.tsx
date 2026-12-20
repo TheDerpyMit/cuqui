@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ArrowUpRight, Check, Plus } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowUpRight, Check, Plus, Palette, PanelTop, House, Layers, Gauge, Volume2, Download, Settings, ChevronRight } from 'lucide-react';
 import type { AppearancePatch, FirefoxThemeState, SavedTheme } from '../bridge/gecko';
 import { CustomActions, EffectGallery } from './Effects';
 import { UpdateSettings } from './UpdateSettings';
@@ -58,6 +58,23 @@ const SLEEP_OPTIONS: { label: string; ms: number }[] = [
   { label: 'Never', ms: 0 },
 ];
 
+const CATEGORIES = [
+  { id: 'appearance', label: 'Appearance', icon: Palette, group: 'Personalization' },
+  { id: 'layout', label: 'Layout & window', icon: PanelTop, group: 'Personalization' },
+  { id: 'new-tab', label: 'New tab', icon: House, group: 'Personalization' },
+  { id: 'spaces', label: 'Spaces', icon: Layers, group: 'Personalization' },
+  { id: 'sounds', label: 'Sounds', icon: Volume2, group: 'Personalization' },
+  { id: 'performance', label: 'Performance', icon: Gauge, group: 'Browser' },
+  { id: 'updates', label: 'Updates', icon: Download, group: 'Browser' },
+  { id: 'browser', label: 'General & privacy', icon: Settings, group: 'Browser' },
+] as const;
+type CategoryId = (typeof CATEGORIES)[number]['id'];
+
+function readCategory(): CategoryId {
+  const hash = window.location.hash.slice(1);
+  return CATEGORIES.find(item => item.id === hash)?.id ?? 'appearance';
+}
+
 export function ThemeStudio({
   themeId = 'midnight-atlas',
   onSelectTheme,
@@ -68,6 +85,7 @@ export function ThemeStudio({
   onSelectLayout,
   onToggleShaderPause,
   onReplayOnboarding,
+  geckoMode = false,
   spaces, activeSpace, onSelectSpace, onChangeSpaces, frameless,
   lightweight = false, smoothScroll = true, showSpaces, liveGlass, glassRadius = 14, glassFollowTheme = true, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
   firefoxTheme, preferCuquiTheme = true, savedThemes = [], customId,
@@ -78,6 +96,28 @@ export function ThemeStudio({
   onSleepBackgroundNow,
   onNavigate,
 }: ThemeStudioProps) {
+  const [selected, setSelected] = useState<CategoryId>(() => geckoMode ? readCategory() : 'appearance');
+  const content = useRef<HTMLDivElement>(null);
+  const categories = CATEGORIES.filter(item => {
+    if (item.id === 'spaces') return !!onChangeSpaces;
+    if (item.id === 'performance') return !!onSelectIdleSleepMs;
+    if (item.id === 'sounds' || item.id === 'updates') return geckoMode;
+    return true;
+  });
+  const category = categories.find(item => item.id === selected) ?? categories[0];
+  useEffect(() => {
+    if (!geckoMode) return;
+    const sync = () => setSelected(readCategory());
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, [geckoMode]);
+  useEffect(() => { if (content.current) content.current.scrollTop = 0; }, [category.id]);
+
+  const selectCategory = (id: CategoryId) => {
+    setSelected(id);
+    if (geckoMode && window.location.hash !== '#' + id) window.location.hash = id;
+  };
+
   const [sleepFeedback, setSleepFeedback] = useState<string | null>(null);
 
   const [sleepWorking, setSleepWorking] = useState(false);
@@ -96,10 +136,39 @@ export function ThemeStudio({
   };
 
   return (
-    <div className="preferences">
-      <div className="preferences-body">
-        <h1><img src={themeId === 'astolfo-blossom' ? './cuqui-astolfo.png' : './cuqui-icon.png'} alt="" width="54" height="54" />Cuqui settings</h1>
-        <h2>Appearance</h2>
+    <div className="preferences settings-layout">
+      <aside className="settings-sidebar">
+        <div className="settings-brand">
+          <img src={themeId === 'astolfo-blossom' ? './cuqui-astolfo.png' : './cuqui-icon.png'} alt="" width="36" height="36" />
+          <span>Cuqui <strong>Settings</strong></span>
+        </div>
+        <nav aria-label="Settings categories" className="settings-nav">
+          {['Personalization', 'Browser'].map(group => (
+            <div className="settings-nav-group" key={group}>
+              <span className="settings-nav-label">{group}</span>
+              {categories.filter(item => item.group === group).map(item => (
+                <button type="button" key={item.id} data-settings-category={item.id}
+                  aria-current={category.id === item.id ? 'page' : undefined}
+                  onClick={() => selectCategory(item.id)}>
+                  <item.icon size={18} strokeWidth={1.7} aria-hidden="true" />
+                  <span>{item.label}</span><ChevronRight size={14} className="settings-nav-chevron" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="settings-sidebar-footer">
+          <span className="settings-engine-dot" data-loaded={nativeRustLoaded} />
+          <div>Cuqui Browser<small>{nativeRustLoaded ? 'Native engine loaded' : 'Browser settings'}</small></div>
+        </div>
+      </aside>
+      <div className="settings-content" ref={content}>
+      <section className="preferences-body" key={category.id} aria-labelledby={category.id}>
+        <header className="settings-heading">
+          <h1 id={category.id}>{category.label}</h1>
+        </header>
+
+        {category.id === 'appearance' && <>
         {onNavigate && <button onClick={() => onNavigate('about:addons')}>
           Manage Firefox themes <ArrowUpRight size={16} />
         </button>}
@@ -153,6 +222,8 @@ export function ThemeStudio({
             ))}
           </div>
         )}
+        </>}
+        {category.id === 'layout' && <>
         <label>Tab layout
           <select value={layout} onChange={e => onSelectLayout(e.target.value as ChromeLayout)}>
             <option value="compact-top-bar">Top bar</option>
@@ -169,10 +240,6 @@ export function ThemeStudio({
         {onAppearance && <label>Smooth scrolling
           <input type="checkbox" role="switch" checked={smoothScroll}
             onChange={e => onAppearance({ smoothScroll: e.target.checked })} />
-        </label>}
-        {onAppearance && <label><span>Show Spaces in the toolbar<small>Ctrl + Alt + Left/Right switches Spaces. Ctrl + Alt + 1–6 selects a Space.</small></span>
-          <input type="checkbox" role="switch" checked={showSpaces}
-            onChange={e => onAppearance({ showSpaces: e.target.checked })} />
         </label>}
         {onAppearance && <label>Page corner radius
           <span className="window-transparency-control">
@@ -202,16 +269,23 @@ export function ThemeStudio({
             </span>
           </label>
         </>}
-        {showSpaces && <SpaceSettings {...{spaces, activeSpace, onSelectSpace, onChangeSpaces}} />}
-        <h2>New tab</h2>
+        </>}
+        {category.id === 'spaces' && <>
+        {onAppearance && <label><span>Show Spaces in the toolbar<small>Ctrl + Alt + Left/Right switches Spaces. Ctrl + Alt + 1–6 selects a Space.</small></span>
+          <input type="checkbox" role="switch" checked={showSpaces}
+            onChange={e => onAppearance({ showSpaces: e.target.checked })} />
+        </label>}
+          <SpaceSettings {...{spaces, activeSpace, onSelectSpace, onChangeSpaces}} />
+        </>}
+        {category.id === 'new-tab' && <>
         <EffectGallery themeId={themeId} shader={shader} effects={effects} select={onSelectShader}
           colors={firefoxTheme?.active || customId ? firefoxTheme?.shaderColors : undefined}
           paused={lightweight || shaderPaused} />
         <label><span>Animate background{lightweight && <small>Paused by lightweight mode</small>}</span>
           <input type="checkbox" role="switch" disabled={lightweight} checked={!lightweight && !shaderPaused} onChange={onToggleShaderPause} />
         </label>
-        {onSelectIdleSleepMs && <>
-          <h2>Performance</h2>
+        </>}
+        {category.id === 'performance' && onSelectIdleSleepMs && <>
           {onAppearance && <label>
             <span>Lightweight mode<small>Use a static background and reduce blur to save GPU work.</small></span>
             <input type="checkbox" role="switch" checked={lightweight}
@@ -226,14 +300,21 @@ export function ThemeStudio({
           <button disabled={sleepWorking} onClick={() => void handleSleepNow()}>{sleepWorking ? "Checking tabs..." : "Sleep background tabs now"}</button>
           <small role="status">{sleepFeedback}</small>
         </>}
-        <KeyboardSoundSettings />
-        <UpdateSettings windows={!!windows} />
-        <h2>Browser</h2>
+        {category.id === 'sounds' && <KeyboardSoundSettings />}
+        {category.id === 'updates' && <UpdateSettings windows={!!windows} />}
+        {category.id === 'browser' && <>
         {onNavigate && <button onClick={() => onNavigate('about:preferences')}>
           General settings <ArrowUpRight size={16} />
         </button>}
+        {onNavigate && <>
+          <button onClick={() => onNavigate('about:preferences#privacy')}>Privacy & security <ArrowUpRight size={16} /></button>
+          <button onClick={() => onNavigate('about:preferences#search')}>Search settings <ArrowUpRight size={16} /></button>
+          <button onClick={() => onNavigate('about:addons')}>Extensions and themes <ArrowUpRight size={16} /></button>
+        </>}
         <button onClick={onReplayOnboarding}>Run setup again <ArrowUpRight size={16} /></button>
-        <small>{rustVersion} ? {nativeRustLoaded ? 'Native engine loaded' : 'Preview'}</small>
+        <small>{rustVersion} · {nativeRustLoaded ? 'Native engine loaded' : 'Preview'}</small>
+        </>}
+      </section>
       </div>
     </div>
   );

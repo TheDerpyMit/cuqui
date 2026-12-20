@@ -70,7 +70,7 @@ function webNavigationURL(value) {
 
 function isTrustedNavigationTarget(url) {
   return ["start", "theme", "reading", "welcome"].some(page => url === pageUrl(page)) ||
-    ["about:addons", "about:preferences"].includes(url);
+    ["about:addons", "about:preferences", "about:preferences#privacy", "about:preferences#search"].includes(url);
 }
 
 function resolveInputToUrl(raw) {
@@ -83,7 +83,7 @@ function resolveInputToUrl(raw) {
   if (trimmed === "cuqui://reading") return pageUrl("reading");
   if (trimmed === "cuqui://welcome") return pageUrl("welcome");
 
-  if (["about:addons", "about:preferences"].includes(trimmed)) return trimmed;
+  if (["about:addons", "about:preferences", "about:preferences#privacy", "about:preferences#search"].includes(trimmed)) return trimmed;
   if (/^https?:/i.test(trimmed)) return webNavigationURL(trimmed);
 
   if (
@@ -1141,6 +1141,10 @@ function attachWebUIBridge(doc) {
       return Cu.cloneInto({ ...build, gecko: Services.appinfo.platformVersion }, contentWin);
     },
 
+    getUpdateState() {
+      return Cu.cloneInto(CuquiUpdates.getState(), contentWin);
+    },
+
     async prepareUpdate() {
       return Cu.cloneInto(await CuquiUpdates.prepare(), contentWin);
     },
@@ -1499,7 +1503,7 @@ function toggleWebUIPage(win, page) {
     return null;
   }
   const existing = Array.from(gBrowser.tabs).find(
-    (tab) => tab.linkedBrowser?.currentURI?.spec === target
+    (tab) => tab.linkedBrowser?.currentURI?.specIgnoringRef === target
   );
   if (existing) {
     gBrowser.removeTab(existing);
@@ -2396,9 +2400,21 @@ async function runSmokeTest(win) {
     }
     report.updateSettingsLinkWorks = Boolean(
       themeTab.linkedBrowser.contentDocument?.getElementById("updates") &&
+      themeTab.linkedBrowser.contentDocument?.querySelector('[data-settings-category="updates"][aria-current="page"]') &&
+      themeTab.linkedBrowser.contentDocument?.querySelector(".update-card") &&
       openOrFocusWebUIPage(win, "theme") === themeTab
     );
 
+    const appearanceLink = themeTab.linkedBrowser.contentDocument.querySelector('[data-settings-category="appearance"]');
+    if (!appearanceLink) throw new Error("Settings category navigation missing");
+    appearanceLink.click();
+    if (!await waitForTabReady(themeTab, tab => Boolean(
+      tab.linkedBrowser.contentDocument.querySelector(".theme-create") &&
+      tab.linkedBrowser.contentDocument.querySelector('[data-settings-category="appearance"][aria-current="page"]') &&
+      tab.linkedBrowser.currentURI?.spec === pageUrl("theme") + "#appearance"
+    ))) {
+      throw new Error("Appearance settings did not open from the sidebar");
+    }
     const designerButton = themeTab.linkedBrowser.contentDocument.querySelector(".theme-create")?.closest("button");
     if (!designerButton) throw new Error("Theme designer launcher missing");
     designerButton.click();

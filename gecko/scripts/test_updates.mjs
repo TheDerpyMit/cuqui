@@ -49,3 +49,119 @@ test("Windows alpha updater rejects invalid, incomplete or foreign installer met
   }
   assert.equal(findUpdate([{...release("162.0.2",12,1),draft:true}],installed),null);
 });
+
+
+function harness({ failDigest = false } = {}) {
+  let download, completeDownload, verifyDownload, exitInstaller;
+  const removed = [], launched = [], releases = [release("162.0.2", 12, 1)];
+  const verify = new Promise(resolve => { verifyDownload = resolve; });
+  const context = {
+    console: { error() {} }, AbortController, setTimeout, clearTimeout,
+    fetch: async () => ({ ok: true, json: async () => releases }),
+    Services: {
+      appinfo: { OS: "WINNT", XPCOMABI: "x86_64-msvc", version: "162.0.1", processID: 42 },
+      vc: { compare: (a,b) => a.localeCompare(b, undefined, { numeric: true }) },
+      dirsvc: { get: name => ({ path: "/mock/" + name }) },
+      prefs: { setBoolPref: (...args) => launched.push(args) },
+      startup: { quit: () => launched.push("quit") },
+    },
+    Ci: { nsIFile: {}, nsIProcess: {}, nsIAppStartup: {eAttemptQuit: 1} },
+    Cc: {
+      "@mozilla.org/file/local;1": { createInstance: () => ({ initWithPath() {} }) },
+      "@mozilla.org/process/util;1": { createInstance: () => ({
+        init() {}, runwAsync(args, length, observer) { launched.push([...args]); exitInstaller = observer; },
+      }) },
+    },
+    PathUtils: { tempDir: "/tmp", join: (...parts) => parts.join("/") },
+    IOUtils: {
+      exists: async () => true,
+      readJSON: async () => installed,
+      createUniqueDirectory: async () => "/tmp/cuqui-update",
+      stat: async () => ({ size: releases[0].assets[0].size }),
+      computeHexDigest: () => verify,
+      remove: async (...args) => { removed.push(args); },
+    },
+    ChromeUtils: { defineESModuleGetters(lazy) {
+      lazy.Downloads = { async createDownload({source, target}) {
+        assert.ok(source.startsWith("https://github.com/"));
+        assert.ok(target.endsWith("Cuqui-Setup.exe"));
+        download = { source: {}, currentBytes: 0, speed: 0, onchange: null,
+          start: () => new Promise(resolve => { completeDownload = resolve; }) };
+        return download;
+      } };
+    } },
+  };
+  const code = source.replace(/^import .*?;\n/m, "").replace("export const CuquiUpdates", "const CuquiUpdates");
+  const api = vm.runInNewContext(code + "\nCuquiUpdates", context);
+  const waitUntil = async status => {
+    for (let i = 0; i < 50; i++) {
+      if (api.getState().status === status) return;
+      await new Promise(resolve => setImmediate(resolve));
+    }
+    assert.fail("Expected " + status + ", got " + api.getState().status);
+  };
+  return { api, waitUntil, removed, launched, releases,
+    progress(bytes, speed) {
+      assert.equal(download.source.isPrivate, true);
+      download.currentBytes = bytes;
+      download.speed = speed;
+      download.onchange();
+    },
+    finishDownload() { completeDownload(); },
+    finishVerification() { verifyDownload((failDigest ? "b" : "a").repeat(64)); },
+    finishInstaller() { exitInstaller(); },
+  };
+}
+
+test("download status reflects real byte counts, persists across callers, and verifies before becoming ready", async () => {
+  const h = harness();
+  assert.equal(h.api.getState().status, "idle");
+  const promise = h.api.prepare();
+  assert.equal(h.api.getState().status, "checking");
+  await h.waitUntil("downloading");
+  assert.equal((await h.api.prepare()).status, "busy");
+  h.progress(45 * 1024 * 1024, 3 * 1024 * 1024);
+  const snapshot = h.api.getState();
+  assert.equal(snapshot.status, "downloading");
+  assert.equal(snapshot.downloadedBytes, 45 * 1024 * 1024);
+  assert.equal(snapshot.totalBytes, 90 * 1024 * 1024);
+  assert.equal(snapshot.bytesPerSecond, 3 * 1024 * 1024);
+  snapshot.downloadedBytes = 0;
+  assert.equal(h.api.getState().downloadedBytes, 45 * 1024 * 1024);
+  assert.ok(!("url" in snapshot) && !("installer" in snapshot) && !("digest" in snapshot));
+  h.finishDownload();
+  await h.waitUntil("verifying");
+  assert.equal((await h.api.install({ canQuitApplication: () => true })).status, "busy");
+  h.finishVerification();
+  assert.equal((await promise).status, "ready");
+  assert.equal((await h.api.prepare()).status, "ready");
+  assert.equal((await h.api.install({ canQuitApplication: () => false })).status, "ready");
+  const install = h.api.install({ canQuitApplication: () => true });
+  assert.equal(h.api.getState().status, "rechecking");
+  assert.equal((await install).status, "installing");
+  assert.equal(h.api.getState().status, "installing");
+  assert.ok(h.launched[0].includes("/SILENT"));
+  assert.ok(h.launched.includes("quit"));
+  h.finishInstaller();
+  assert.equal(h.api.getState().status, "error");
+});
+
+test("failed digest reports the verification phase and removes the untrusted installer", async () => {
+  const h = harness({ failDigest: true });
+  const promise = h.api.prepare();
+  await h.waitUntil("downloading");
+  h.finishDownload();
+  await h.waitUntil("verifying");
+  h.finishVerification();
+  assert.equal((await promise).status, "error");
+  assert.equal(h.api.getState().phase, "verifying");
+  assert.equal(h.removed.length, 1);
+  assert.equal((await h.api.install({ canQuitApplication: () => true })).status, "error");
+});
+
+test("no available upgrade finishes the check without a download", async () => {
+  const h = harness();
+  h.releases.length = 0;
+  assert.equal((await h.api.prepare()).status, "current");
+  assert.equal(h.api.getState().status, "current");
+});

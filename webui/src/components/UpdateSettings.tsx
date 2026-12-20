@@ -1,62 +1,152 @@
-import { useEffect, useState } from 'react';
-import type { CuquiUpdateResult } from '../bridge/gecko';
+import { useEffect, useRef, useState } from 'react';
+import { AlertCircle, Check, Download, RefreshCw, ShieldCheck } from 'lucide-react';
+import type { CuquiUpdateState } from '../bridge/gecko';
+import { ACTIVE_UPDATE_STAGES, UPDATE_STEPS, activeStep, downloadPercent, formatBytes, formatETA } from '../data/updateProgress';
+
+const IDLE: CuquiUpdateState = { status: 'idle' };
+
+function statusCopy(state: CuquiUpdateState): [string, string] {
+  switch (state.status) {
+    case 'checking': return ['Checking for updates', 'Looking for a newer Cuqui release on GitHub.'];
+    case 'downloading': return ['Downloading update', 'You can keep browsing while the installer downloads.'];
+    case 'verifying': return ['Verifying download', 'Checking the installer size and SHA-256 checksum.'];
+    case 'ready': return ['Ready to restart', state.portable
+      ? 'Restart to install Cuqui for your Windows account. Your profile will be kept.'
+      : 'The installer is verified. Restart Cuqui to apply the update and reopen your session.'];
+    case 'rechecking': return ['Preparing to install', 'Checking the staged installer once more before restarting.'];
+    case 'installing': return ['Installing update', 'Cuqui will close. Follow the Windows installer’s progress; Cuqui will reopen when it finishes.'];
+    case 'current': return ['You’re up to date', 'No newer Windows installer is available.'];
+    case 'unsupported': return ['Automatic updates unavailable', 'Automatic installation requires the Windows x64 build.'];
+    case 'error': return ['Couldn’t update Cuqui', state.phase === 'verifying' || state.phase === 'rechecking'
+      ? 'The installer failed verification. Download it again to retry.'
+      : state.phase === 'installing'
+        ? 'The installer did not complete. Check the installer window or try again.'
+        : 'The update could not be prepared. Check your connection and try again.'];
+    default: return ['Check for a new version', 'Get the latest published Cuqui build and security fixes.'];
+  }
+}
 
 export function UpdateSettings({ windows }: { windows: boolean }) {
-  const info = window.cuquiGecko?.buildInfo?.();
+  const bridge = window.cuquiGecko;
+  const info = bridge?.buildInfo?.();
   const month = info?.date && new Date(info.date).toLocaleDateString(undefined, {
     month: 'long', year: 'numeric', timeZone: 'UTC',
   });
-  const [result, setResult] = useState<CuquiUpdateResult>();
-  const [working, setWorking] = useState(false);
-  const ready = result?.status === 'ready';
+  const [state, setState] = useState<CuquiUpdateState>(() =>
+    windows ? (bridge?.getUpdateState?.() ?? IDLE) : { status: 'unsupported' });
+  const [requesting, setRequesting] = useState(false);
+  const inFlight = useRef(false);
 
   useEffect(() => {
-    const revealUpdates = () => {
-      if (window.location.hash === '#updates') {
-        document.getElementById('updates')?.scrollIntoView({ block: 'start' });
-      }
+    if (!bridge?.getUpdateState || !windows) return;
+    const refresh = () => {
+      if (document.hidden) return;
+      try {
+        const next = bridge.getUpdateState();
+        setState(prev => JSON.stringify(prev) === JSON.stringify(next) ? prev : next);
+      } catch { /* The privileged page may be closing during restart. */ }
     };
-    revealUpdates();
-    window.addEventListener('hashchange', revealUpdates);
-    return () => window.removeEventListener('hashchange', revealUpdates);
-  }, []);
+    refresh();
+    const timer = window.setInterval(refresh, 300);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [bridge, windows]);
+
+  const working = ACTIVE_UPDATE_STAGES.has(state.status) || requesting;
+  const ready = state.status === 'ready';
+  const percent = downloadPercent(state);
+  const step = activeStep(state);
+  const complete = ready || state.status === 'current';
+  const [title, message] = statusCopy(state);
 
   async function update() {
-    const bridge = window.cuquiGecko;
-    if (!bridge || working) return;
-    setWorking(true);
+    if (!bridge || working || inFlight.current) return;
+    inFlight.current = true;
+    setRequesting(true);
     try {
-      setResult(await (ready ? bridge.installUpdate() : bridge.prepareUpdate()));
+      // Invoke directly from the click to preserve Gecko's user-activation check.
+      const operation = ready ? bridge.installUpdate() : bridge.prepareUpdate();
+      const initial = bridge.getUpdateState?.();
+      if (initial) setState(initial);
+      const result = await operation;
+      const snapshot = bridge.getUpdateState?.();
+      if (snapshot && (result.status === 'busy' || result.status !== 'error' || snapshot.status === 'error')) {
+        setState(snapshot);
+      } else if (result.status !== 'busy') {
+        setState(result.status === 'ready' ? result : { status: result.status });
+      }
     } catch {
-      setResult({ status: 'error' });
+      setState({ status: 'error', phase: state.status });
     } finally {
-      setWorking(false);
+      inFlight.current = false;
+      setRequesting(false);
     }
   }
 
-  let message = 'Checks published Cuqui releases on GitHub.';
-  if (working) message = ready ? 'Starting the installer…' : 'Checking for updates and downloading if available…';
-  else if (result?.status === 'current') message = 'No newer Windows installer is available.';
-  else if (result?.status === 'unsupported') message = 'Automatic updates require the Windows x64 build.';
-  else if (result?.status === 'busy') message = 'An update is already in progress in another tab.';
-  else if (result?.status === 'error') message = 'Cuqui couldn’t prepare the update. Try again.';
-  else if (result?.status === 'installing') message = 'Cuqui will reopen after installation.';
-  else if (result?.status === 'ready') message = result.portable
-    ? `${result.tag} is ready. Restart to install Cuqui for your Windows account and keep your profile.`
-    : `${result.tag} is ready. Restart Cuqui to install it.`;
+  const downloaded = state.downloadedBytes ?? 0;
+  const total = state.totalBytes ?? 0;
+  const speed = state.bytesPerSecond ?? 0;
+  const eta = formatETA(total - downloaded, speed);
+  const StatusIcon = state.status === 'error' ? AlertCircle : complete ? ShieldCheck :
+    state.status === 'downloading' ? Download : RefreshCw;
 
   return <>
-    <h2 id="updates">Updates</h2>
-    {info && <dl className="build-versions">
-      <dt>Cuqui</dt><dd>{info.cuqui}</dd>
-      <dt>Gecko</dt><dd>{info.gecko}</dd>
-      <dt>Security fixes</dt><dd>{month && info.patch ? `${month} · Firefox ${info.patch}` : 'Unverified'}</dd>
-    </dl>}
-    {windows && <>
-    <button type="button" disabled={working || result?.status === 'unsupported'} onClick={() => void update()}>
-      {ready ? 'Restart and update' : 'Check for updates'}
-    </button>
-    <small role="status">{message}</small>
+    <div className="update-card" data-update-status={state.status}>
+      <div className="update-card-top">
+        <div className="update-status-icon"><StatusIcon size={24} strokeWidth={1.7} aria-hidden="true" /></div>
+        <div className="update-status-copy">
+          <h2>{title}</h2>
+          <p role="status" aria-live="polite">{message}</p>
+        </div>
+        {(state.version || state.tag) && <span className="update-version">{state.tag && <strong>{state.tag}</strong>}{state.version && <span>Gecko {state.version}</span>}</span>}
+      </div>
+      {(working || ready || step >= 0) && <>
+        <div className="update-transfer">
+          <div className="update-transfer-label">
+            <span>{state.status === 'downloading' ? `${formatBytes(downloaded)} of ${formatBytes(total)}` :
+              state.status === 'ready' ? 'Download verified' :
+              state.status === 'error' ? 'Update interrupted' :
+              state.status === 'installing' ? 'Opening installer' :
+              state.status === 'checking' ? 'Checking release metadata' : 'Verifying files'}</span>
+            {percent !== undefined ? <strong>{percent}%</strong> : ready ? <Check size={16} aria-label="Complete" /> : null}
+          </div>
+          {state.status !== 'error' && <div className="update-progress" role="progressbar"
+            aria-label={state.status === 'downloading' ? 'Update download' : title}
+            {...(percent !== undefined || ready ? { 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': ready ? 100 : percent } : {})}>
+            <span className={percent === undefined && !ready ? 'update-progress-indeterminate' : ''}
+              style={percent !== undefined || ready ? { width: `${ready ? 100 : percent}%` } : undefined} />
+          </div>}
+          {state.status === 'downloading' && <div className="update-transfer-detail">
+            <span>{speed > 0 ? `${formatBytes(speed)}/s` : 'Measuring transfer speed…'}</span>
+            {eta && <span>{eta}</span>}
+          </div>}
+        </div>
+        {step >= 0 && <ol className="update-steps" aria-label="Update stages">
+          {UPDATE_STEPS.map((label, index) => <li key={label}
+            data-step={index < step ? 'done' : index === step ? state.status === 'error' ? 'failed' : ready ? 'next' : 'active' : 'pending'}
+            aria-current={index === step ? 'step' : undefined}>
+            <span>{index < step ? <Check size={14} aria-label="Complete" /> : <span aria-hidden="true" />}</span>
+            {label}
+          </li>)}
+        </ol>}
+      </>}
+      {windows && <div className="update-card-actions">
+        <button type="button" className="update-primary" disabled={working || state.status === 'unsupported' || !bridge} onClick={() => void update()}>
+          {ready ? 'Restart and update' : working ? 'Updating…' : state.status === 'error' ? 'Try again' : 'Check for updates'}
+          {ready ? <RefreshCw size={15} /> : <Download size={15} />}
+        </button>
+      </div>}
+    </div>
+    {info && <>
+      <h2>Installed version</h2>
+      <dl className="build-versions">
+        <dt>Cuqui</dt><dd>{info.cuqui}</dd>
+        <dt>Gecko</dt><dd>{info.gecko}</dd>
+        <dt>Security fixes</dt><dd>{month && info.patch ? `${month} · Firefox ${info.patch}` : 'Unverified'}</dd>
+      </dl>
     </>}
   </>;
 }

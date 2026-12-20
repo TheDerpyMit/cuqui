@@ -102,3 +102,28 @@ begin
   if not Result then
     MsgBox('Cuqui is still running. Close it and try the update again.', mbError, MB_OK);
 end;
+
+{ The browser shows download and verification; the real Inno progress window
+  remains visible through installation, even after the browser has shut down. }
+procedure InitializeWizard;
+begin
+  if IsBrowserUpdate then
+    WizardForm.Caption := 'Updating Cuqui Browser';
+end;
+
+procedure CurInstallProgressChanged(CurProgress, MaxProgress: Integer);
+var
+  Percent: Integer;
+begin
+  if IsBrowserUpdate and (MaxProgress > 0) then
+  begin
+    Percent := Round(CurProgress * 100.0 / MaxProgress);
+    WizardForm.Caption := 'Updating Cuqui Browser (' + IntToStr(Percent) + '%)';
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if IsBrowserUpdate and (CurStep = ssPostInstall) then
+    WizardForm.Caption := 'Finishing Cuqui update';
+end;

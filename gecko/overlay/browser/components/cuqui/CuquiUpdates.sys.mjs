@@ -65,16 +65,39 @@ async function fetchReleases() {
 
 let preparedUpdate;
 let busy = false;
+let updateState = { status: "idle" };
+
+function publish(status, details = {}) {
+  updateState = { status, ...details };
+  return { ...updateState };
+}
+
+function metadata(update) {
+  return { tag: update.tag, version: update.version, totalBytes: update.size };
+}
+
+function ready(update) {
+  return publish("ready", {
+    ...metadata(update), downloadedBytes: update.size, portable: update.portable,
+  });
+}
 
 export const CuquiUpdates = {
+  // A process-wide snapshot survives closing the settings tab or selecting
+  // another category. Only display metadata is shared with the settings page.
+  getState() {
+    return { ...updateState };
+  },
+
   async prepare() {
     if (Services.appinfo.OS !== "WINNT" || !Services.appinfo.XPCOMABI.startsWith("x86_64-")) {
-      return { status: "unsupported" };
+      return publish("unsupported");
     }
     if (busy) return { status: "busy" };
-    if (preparedUpdate) return { status: "ready", tag: preparedUpdate.tag, portable: preparedUpdate.portable };
+    if (preparedUpdate) return ready(preparedUpdate);
 
     busy = true;
+    publish("checking");
     let workingDir;
     try {
       const appDir = Services.dirsvc.get("GreBinD", Ci.nsIFile).path;
@@ -90,22 +113,40 @@ export const CuquiUpdates = {
         }
       }
       const update = findUpdate(await fetchReleases(), installed);
-      if (!update) return { status: "current" };
+      if (!update) return publish("current");
 
       workingDir = await IOUtils.createUniqueDirectory(PathUtils.tempDir, "cuqui-update");
       const installer = PathUtils.join(workingDir, "Cuqui-Setup.exe");
-      await lazy.Downloads.fetch(update.url, installer, { isPrivate: true });
+      // Use the same private download as Downloads.fetch, with access to its
+      // byte counters. Do not add it to the user's downloads list or history.
+      const download = await lazy.Downloads.createDownload({ source: update.url, target: installer });
+      download.source.isPrivate = true;
+      const progress = () => {
+        const downloadedBytes = Math.max(0, Math.min(update.size, Number(download.currentBytes) || 0));
+        const bytesPerSecond = Math.max(0, Number(download.speed) || 0);
+        publish("downloading", { ...metadata(update), downloadedBytes, bytesPerSecond });
+      };
+      download.onchange = progress;
+      progress();
+      try {
+        await download.start();
+      } finally {
+        download.onchange = null;
+      }
+
+      publish("verifying", { ...metadata(update), downloadedBytes: update.size });
       const file = await IOUtils.stat(installer);
       if (file.size !== update.size ||
           (await IOUtils.computeHexDigest(installer, "sha256")).toLowerCase() !== update.digest) {
         throw new Error("The installer did not match the GitHub release checksum");
       }
       preparedUpdate = { ...update, installer, workingDir, portable: installed.run === 0 };
-      return { status: "ready", tag: update.tag, portable: preparedUpdate.portable };
+      return ready(preparedUpdate);
     } catch (error) {
+      const phase = updateState.status;
       console.error("Cuqui update check failed", error);
       if (workingDir) await IOUtils.remove(workingDir, { recursive: true }).catch(() => {});
-      return { status: "error" };
+      return publish("error", { phase });
     } finally {
       busy = false;
     }
@@ -114,11 +155,12 @@ export const CuquiUpdates = {
   async install(win) {
     if (!preparedUpdate || busy) return { status: busy ? "busy" : "error" };
     if (!win?.canQuitApplication("restart", "menuitem")) {
-      return { status: "ready", tag: preparedUpdate.tag, portable: preparedUpdate.portable };
+      return ready(preparedUpdate);
     }
 
     const update = preparedUpdate;
     busy = true;
+    publish("rechecking", { ...metadata(update), downloadedBytes: update.size });
     try {
       // Verify again before handing off to Windows in case the staged file changed.
       if ((await IOUtils.computeHexDigest(update.installer, "sha256")).toLowerCase() !== update.digest) {
@@ -130,20 +172,25 @@ export const CuquiUpdates = {
       process.init(file);
       const args = ["/SP-", "/SILENT", "/NORESTART", `/CUQUIUPDATEPID=${Services.appinfo.processID}`,
         `/CUQUIPROFILE=${Services.dirsvc.get("ProfD", Ci.nsIFile).path}`];
+      // Inno Setup owns the real installation progress after Cuqui exits.
+      const state = publish("installing", metadata(update));
       process.runwAsync(args, args.length, () => {
         busy = false;
         IOUtils.remove(update.workingDir, { recursive: true }).catch(() => {});
+        // This callback only runs if this browser process has not shut down.
+        if (updateState.status === "installing") publish("error", { phase: "installing" });
       });
       preparedUpdate = null;
       Services.prefs.setBoolPref("browser.sessionstore.resume_session_once", true);
       Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit);
-      return { status: "installing" };
+      return state;
     } catch (error) {
+      const phase = updateState.status;
       console.error("Cuqui could not launch the installer", error);
       preparedUpdate = null;
       busy = false;
       await IOUtils.remove(update.workingDir, { recursive: true }).catch(() => {});
-      return { status: "error" };
+      return publish("error", { phase });
     }
   },
 };

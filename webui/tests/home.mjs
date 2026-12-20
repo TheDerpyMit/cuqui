@@ -451,6 +451,11 @@ test('internal navigation is limited to known pages and validated web destinatio
   assert.equal(api.resolveInputToUrl('localhost:3000'), 'http://localhost:3000/');
   assert.equal(api.resolveInputToUrl('cuqui://theme'), base + '?page=theme');
   assert.equal(api.resolveInputToUrl('about:addons'), 'about:addons');
+  for (const category of ['about:preferences#privacy', 'about:preferences#search']) {
+    assert.equal(api.resolveInputToUrl(category), category);
+    assert.ok(api.isTrustedNavigationTarget(category));
+  }
+  assert.equal(api.resolveInputToUrl('about:preferences#unknown'), null);
   for (const input of ['file:///sample.txt', 'data:text/plain,example', 'about:config',
     base + '?page=theme', 'https://user:pass@example.org', 'https://']) {
     assert.equal(api.resolveInputToUrl(input), null, input);

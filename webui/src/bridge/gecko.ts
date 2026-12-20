@@ -8,6 +8,21 @@ export type CuquiUpdateResult =
   | { status: 'ready'; tag: string; portable: boolean }
   | { status: 'current' | 'unsupported' | 'busy' | 'error' | 'installing' };
 
+export type CuquiUpdateStage =
+  | 'idle' | 'checking' | 'downloading' | 'verifying' | 'ready'
+  | 'rechecking' | 'installing' | 'current' | 'unsupported' | 'error';
+
+export interface CuquiUpdateState {
+  status: CuquiUpdateStage;
+  tag?: string;
+  version?: string;
+  totalBytes?: number;
+  downloadedBytes?: number;
+  bytesPerSecond?: number;
+  portable?: boolean;
+  phase?: CuquiUpdateStage;
+}
+
 export interface CuquiKeyboardSettings {
   enabled: boolean;
   pack: string;
@@ -105,6 +120,7 @@ export interface CuquiGeckoBridge {
   setAppearance: (patch: AppearancePatch) => void;
   setDefaultBrowser: () => void;
   buildInfo: () => { alpha: boolean; cuqui: string; gecko: string; patch: string; date: string };
+  getUpdateState: () => CuquiUpdateState;
   prepareUpdate: () => Promise<CuquiUpdateResult>;
   installUpdate: () => Promise<CuquiUpdateResult>;
   getKeyboardSounds: () => CuquiKeyboardSettings;
