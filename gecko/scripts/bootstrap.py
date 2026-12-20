@@ -9,10 +9,14 @@ import os
 import tomllib
 import base64
 import platform
+import re
 import shutil
 import subprocess
 from pathlib import Path
 from package_checks import include_cuqui_package_files
+
+
+CUQUI_CHROME_MODULE = re.compile(r"\bCuquiChrome(?:[0-9a-f]{16})?\.sys\.mjs\b")
 
 
 def parse_version_file(path: Path) -> dict[str, str]:
@@ -564,7 +568,7 @@ def wire_upstream_hooks(src_dir: Path) -> None:
     # 2. browser/components/BrowserComponents.manifest
     manifest = src_dir / "browser" / "components" / "BrowserComponents.manifest"
     m_text = manifest.read_text(encoding="utf-8")
-    if "CuquiChrome.sys.mjs" not in m_text:
+    if not CUQUI_CHROME_MODULE.search(m_text):
         m_text = (
             m_text.rstrip()
             + "\n\n# Cuqui Browser components\n"
@@ -595,6 +599,28 @@ def wire_upstream_hooks(src_dir: Path) -> None:
     pkg_manifest.write_text(include_cuqui_package_files(pkg_text), encoding="utf-8")
 
     print("Wired Cuqui hooks into Firefox source tree cleanly.")
+
+
+def version_cuqui_chrome(src_dir: Path) -> Path:
+    # Artifact builds can share Gecko's build ID across Cuqui updates. Give
+    # changed bridge code its own module URL so cached bytecode cannot shadow it.
+    chrome = src_dir / "browser/components/cuqui/CuquiChrome.sys.mjs"
+    digest = hashlib.sha256(chrome.read_bytes()).hexdigest()[:16]
+    versioned = chrome.with_name(f"CuquiChrome{digest}.sys.mjs")
+    # Native settings must import the exact same packaged module as browser
+    # startup. Match prior versioned names as well when reusing a Gecko checkout.
+    for path in (
+        chrome.parent / "moz.build",
+        chrome.parent.parent / "BrowserComponents.manifest",
+        src_dir / "browser/components/preferences/config/about-firefox.mjs",
+    ):
+        source = path.read_text(encoding="utf-8")
+        updated, count = CUQUI_CHROME_MODULE.subn(versioned.name, source)
+        if not count:
+            raise RuntimeError(f"Cuqui chrome module reference missing in {path}")
+        path.write_text(updated, encoding="utf-8")
+    chrome.rename(versioned)
+    return versioned
 
 
 def bootstrap(skip_fetch: bool = False, skip_webui: bool = False) -> Path:
@@ -637,16 +663,7 @@ def bootstrap(skip_fetch: bool = False, skip_webui: bool = False) -> Path:
     apply_media_protection(src_dir)
     wire_upstream_hooks(src_dir)
 
-    # Artifact builds can share Gecko's build ID across Cuqui updates. Give
-    # changed bridge code its own module URL so cached bytecode cannot shadow it.
-    digest = hashlib.sha256(chrome.read_bytes()).hexdigest()[:16]
-    versioned = chrome.with_name(f"CuquiChrome{digest}.sys.mjs")
-    for path in (chrome.parent / "moz.build", chrome.parent.parent / "BrowserComponents.manifest"):
-        text = path.read_text(encoding="utf-8")
-        if chrome.name not in text:
-            raise RuntimeError(f"Cuqui startup registration missing in {path}")
-        path.write_text(text.replace(chrome.name, versioned.name), encoding="utf-8")
-    chrome.rename(versioned)
+    version_cuqui_chrome(src_dir)
     return src_dir
 
 

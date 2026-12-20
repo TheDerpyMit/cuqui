@@ -6,6 +6,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
+from bootstrap import version_cuqui_chrome
 from package_checks import include_cuqui_package_files, verify_windows_package_preferences
 
 
@@ -24,6 +25,45 @@ class PackageChecksTest(unittest.TestCase):
         self.assertEqual(include_cuqui_package_files(patched), patched)
         with self.assertRaisesRegex(RuntimeError, "firefox-branding.js"):
             include_cuqui_package_files(original.replace("firefox-branding.js", "renamed.js"))
+
+    def test_chrome_module_versioning_updates_native_settings_and_startup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            chrome = root / "browser/components/cuqui/CuquiChrome.sys.mjs"
+            manifest = root / "browser/components/BrowserComponents.manifest"
+            mozbuild = chrome.with_name("moz.build")
+            about = root / "browser/components/preferences/config/about-firefox.mjs"
+            chrome.parent.mkdir(parents=True)
+            about.parent.mkdir(parents=True)
+            chrome.write_text("export const CuquiChrome = {};", encoding="utf-8")
+            mozbuild.write_text('"CuquiChrome.sys.mjs"\n', encoding="utf-8")
+            manifest.write_text(
+                "category browser-window-delayed-startup moz-src:///browser/components/cuqui/CuquiChrome.sys.mjs CuquiChrome.init\n"
+                "category browser-window-unload-delayed-startup moz-src:///browser/components/cuqui/CuquiChrome.sys.mjs CuquiChrome.uninit\n",
+                encoding="utf-8",
+            )
+            about.write_text(
+                'ChromeUtils.importESModule("moz-src:///browser/components/cuqui/CuquiChrome.sys.mjs");\n',
+                encoding="utf-8",
+            )
+            first = version_cuqui_chrome(root)
+            self.assertTrue(first.is_file())
+            self.assertFalse(chrome.exists())
+            self.assertNotEqual(first.name, chrome.name)
+            for path in (mozbuild, manifest, about):
+                self.assertIn(first.name, path.read_text(encoding="utf-8"))
+                self.assertNotIn(chrome.name, path.read_text(encoding="utf-8"))
+            # Reused checkouts keep the previous native settings and startup paths.
+            first.unlink()
+            chrome.write_text("export const CuquiChrome = { changed: true };", encoding="utf-8")
+            mozbuild.write_text('"CuquiChrome.sys.mjs"\n', encoding="utf-8")
+            second = version_cuqui_chrome(root)
+            self.assertTrue(second.is_file())
+            self.assertNotEqual(first.name, second.name)
+            for path in (mozbuild, manifest, about):
+                self.assertIn(second.name, path.read_text(encoding="utf-8"))
+                self.assertNotIn(first.name, path.read_text(encoding="utf-8"))
+            self.assertEqual(manifest.read_text(encoding="utf-8").count(second.name), 2)
 
     def test_package_contains_current_preferences(self):
         with tempfile.TemporaryDirectory() as directory:
