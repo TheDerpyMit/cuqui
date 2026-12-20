@@ -60,11 +60,16 @@ jobs:
           npm --prefix webui run build
 
   windows-installer-check:
-    # Compile the real installer script independently of the long Gecko build.
+    # Check the Windows release tests and installer independently of the long Gecko build.
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Test WebUI and Gecko bridge on Windows
+        run: node --experimental-strip-types --test webui/tests/home.mjs gecko/scripts/test_media_protection.mjs gecko/scripts/test_updates.mjs gecko/scripts/test_windows_default.mjs webui/tests/update-progress.mjs
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

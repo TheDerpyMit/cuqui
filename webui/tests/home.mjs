@@ -167,7 +167,7 @@ test('small-screen edits do not overwrite desktop geometry or shared Space selec
 const src = readFileSync(
   new URL('../../gecko/overlay/browser/components/cuqui/CuquiChrome.sys.mjs', import.meta.url),
   'utf8',
-);
+).replace(/\r\n/g, '\n');
 function bridge(isPrivate) {
   const doc = { documentURI: 'chrome://cuqui/content/webui/index.html?page=start' };
   const contentWin = { document: doc, browsingContext: { usePrivateBrowsing: isPrivate, top: {} } };
@@ -613,7 +613,7 @@ test('native Updates opener uses a trusted route, reuses a settings tab and sele
   };
   const opener = vm.runInNewContext(
     src.slice(src.indexOf('function pageUrl('), src.indexOf('function isCuquiWebUIRoute(')) +
-    src.slice(src.indexOf('function openOrFocusWebUIPage('), src.indexOf('/**\n * Toggle a Cuqui WebUI page')) +
+    src.slice(src.indexOf('function openOrFocusWebUIPage('), src.indexOf('function toggleWebUIPage(')) +
     '\nopenOrFocusWebUIPage',
     { CUQUI_WEBUI_BASE: base.split('?')[0], Services: {
       io: { newURI: value => value },
