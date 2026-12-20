@@ -61,6 +61,11 @@ def main():
                 assert get_value(CLASSES + rf"\CuquiBrowser.{kind}\shell\open\command") == f'"{exe}" -osint -url "%1"'
             assert get_value(CLASSES + r"\CuquiBrowser.URL", "URL Protocol") == ""
             assert user_choices() == previous_choices, "Installer changed the user's defaults"
+            if "--verify-reinstall" in sys.argv[2:]:
+                # A later installer must retain a manually selected install folder.
+                subprocess.run([str(installer), *arguments], check=True, timeout=240)
+                assert get_value(CLASSES + r"\CuquiBrowser.URL\shell\open\command") == f'"{exe}" -osint -url "%1"'
+                assert user_choices() == previous_choices, "Reinstall changed the user's defaults"
         finally:
             uninstaller = directory / "unins000.exe"
             if uninstaller.is_file():

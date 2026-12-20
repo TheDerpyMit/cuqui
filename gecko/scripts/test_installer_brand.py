@@ -1,0 +1,72 @@
+"""Regression checks for the actual branding assets embedded in Inno Setup."""
+
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+import sys
+
+from PIL import Image
+
+from installer_brand import ORANGE, generate
+import build_windows_installer
+
+
+class InstallerBrandTests(unittest.TestCase):
+    def test_generated_artwork_uses_transparency_and_the_onboarding_wordmark(self):
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp)
+            generate(output)
+            expected = {
+                "installer-hero.png": (900, 420),
+                "installer-mark.png": (512, 512),
+                "installer-side.png": (328, 628),
+            }
+            for name, size in expected.items():
+                with Image.open(output / name) as image:
+                    self.assertEqual(image.size, size)
+                    self.assertEqual(image.mode, "RGBA")
+                    self.assertLessEqual(image.getpixel((0, 0))[3], 5)
+                    self.assertGreater(image.getchannel("A").getextrema()[1], 240)
+            with Image.open(output / "installer-hero.png") as hero:
+                colors = hero.crop((0, 264, 900, 420)).getcolors(900 * 156)
+                self.assertTrue(any(color == ORANGE for _, color in colors))
+            with Image.open(output / "cuqui-setup.ico") as icon:
+                sizes = icon.ico.sizes()
+                self.assertTrue(sizes.issuperset({(16, 16), (32, 32), (48, 48), (256, 256)}))
+
+    def test_build_embeds_branded_assets_and_only_defines_alpha_for_dev(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            package = root / "package with spaces"
+            package.mkdir()
+            (package / "cuqui.exe").write_bytes(b"test fixture")
+            compiler = root / "ISCC.exe"
+            compiler.touch()
+            output = root / "output"
+
+            def compile_installer(command, **kwargs):
+                self.assertEqual(command[0], str(compiler.resolve()))
+                self.assertTrue(kwargs["check"])
+                self.assertIn(f"/DPackageFolder={package.resolve()}", command)
+                brand = Path(next(arg.split("=", 1)[1] for arg in command if arg.startswith("/DBrandFolder=")))
+                for filename in ("installer-hero.png", "installer-mark.png", "installer-side.png", "cuqui-setup.ico"):
+                    self.assertTrue((brand / filename).is_file())
+                self.assertEqual("/DCuquiAlpha" in command, alpha)
+                (output / "Cuqui-Setup.exe").write_bytes(b"simulated compiler output")
+
+            for alpha in (False, True):
+                argv = [
+                    "build_windows_installer.py", "--package-folder", str(package), "--output-folder", str(output),
+                    "--version", "1.0.0", "--asset-name", "Cuqui-Setup", "--iscc", str(compiler),
+                ]
+                if alpha:
+                    argv.append("--alpha")
+                with patch.object(sys, "argv", argv), patch.object(
+                    build_windows_installer.subprocess, "run", side_effect=compile_installer
+                ):
+                    build_windows_installer.main()
+
+
+if __name__ == "__main__":
+    unittest.main()

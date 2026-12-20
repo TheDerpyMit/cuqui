@@ -5,7 +5,11 @@ AppVersion={#CuquiVersion}
 DefaultDirName={localappdata}\Programs\Cuqui Browser
 PrivilegesRequired=lowest
 ChangesAssociations=yes
-UsePreviousAppDir=no
+UsePreviousAppDir=yes
+DisableWelcomePage=no
+DisableDirPage=no
+DisableProgramGroupPage=yes
+DisableReadyPage=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
@@ -15,9 +19,16 @@ OutputDir={#OutputFolder}
 OutputBaseFilename={#AssetName}
 Compression=lzma2
 SolidCompression=yes
-WizardStyle=modern
+WizardStyle=modern dark
+WizardResizable=no
+SetupIconFile={#BrandFolder}\cuqui-setup.ico
+WizardImageFile={#BrandFolder}\installer-side.png
+WizardSmallImageFile={#BrandFolder}\installer-mark.png
 
 [Files]
+; Small UI assets come first so solid compression can extract them immediately.
+Source: "{#BrandFolder}\installer-hero.png"; Flags: dontcopy
+Source: "{#BrandFolder}\installer-mark.png"; Flags: dontcopy
 Source: "{#PackageFolder}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
@@ -103,27 +114,273 @@ begin
     MsgBox('Cuqui is still running. Close it and try the update again.', mbError, MB_OK);
 end;
 
-{ The browser shows download and verification; the real Inno progress window
-  remains visible through installation, even after the browser has shut down. }
+{ The installation engine, package, registry handlers, launch behavior and
+  silent switches remain Inno Setup's. Only the visible wizard is customized. }
+function StartUiTimer(hWnd: HWND; nIDEvent: UINT_PTR; uElapse: UINT; Callback: NativeInt): UINT_PTR;
+  external 'SetTimer@user32.dll stdcall';
+function StopUiTimer(hWnd: HWND; nIDEvent: UINT_PTR): Boolean;
+  external 'KillTimer@user32.dll stdcall';
+function QueryUiPreference(Action, Param: Cardinal; var Value: Integer; Flags: Cardinal): Boolean;
+  external 'SystemParametersInfoW@user32.dll stdcall';
+
+var
+  WelcomeHero, FinishHero, InstallMark, AnimatedHero: TBitmapImage;
+  PercentLabel: TNewStaticText;
+  AnimationTimer: UINT_PTR;
+  AnimationCallback: NativeInt;
+  AnimationFrame, HeroDestination, LastInstallPercent: Integer;
+
+function MotionEnabled: Boolean;
+var
+  Enabled: Integer;
+begin
+  Enabled := 0;
+  { SPI_GETCLIENTAREAANIMATION: respect Windows accessibility preferences. }
+  Result := QueryUiPreference($1042, 0, Enabled, 0) and (Enabled <> 0);
+end;
+
+procedure EndHeroAnimation(Snap: Boolean);
+begin
+  if AnimationTimer <> 0 then
+    StopUiTimer(0, AnimationTimer);
+  AnimationTimer := 0;
+  if Snap and (AnimatedHero <> nil) then
+    AnimatedHero.Top := HeroDestination;
+  AnimatedHero := nil;
+end;
+
+procedure HeroAnimationTick(Arg1: HWND; Arg2: UINT; TimerID: UINT_PTR; Tick: DWORD);
+var
+  Remaining: Integer;
+begin
+  if (TimerID <> AnimationTimer) or (AnimatedHero = nil) then
+    Exit;
+  Inc(AnimationFrame);
+  Remaining := 18 - AnimationFrame;
+  if Remaining <= 0 then
+    EndHeroAnimation(True)
+  else
+    AnimatedHero.Top := HeroDestination + (ScaleY(12) * Remaining * Remaining) div 324;
+end;
+
+procedure AnimateHero(Image: TBitmapImage);
+begin
+  EndHeroAnimation(True);
+  if WizardSilent or not MotionEnabled then
+    Exit;
+  AnimatedHero := Image;
+  HeroDestination := Image.Top;
+  AnimationFrame := 0;
+  if AnimationCallback = 0 then
+    AnimationCallback := CreateCallback(@HeroAnimationTick);
+  Image.Top := HeroDestination + ScaleY(12);
+  AnimationTimer := StartUiTimer(0, 0, 16, AnimationCallback);
+  if AnimationTimer = 0 then
+    EndHeroAnimation(True);
+end;
+
+function MakeArt(Parent: TWinControl; const FileName: String): TBitmapImage;
+begin
+  Result := TBitmapImage.Create(WizardForm);
+  Result.Parent := Parent;
+  Result.AutoSize := False;
+  Result.Stretch := True;
+  Result.PngImage.LoadFromFile(ExpandConstant('{tmp}\' + FileName));
+end;
+
+procedure PrepareLabel(LabelControl: TNewStaticText; FontSize: Integer; Bold: Boolean);
+begin
+  LabelControl.AutoSize := False;
+  LabelControl.WordWrap := True;
+  LabelControl.Alignment := taCenter;
+  LabelControl.Font.Size := FontSize;
+  if Bold then
+    LabelControl.Font.Style := [fsBold]
+  else
+    LabelControl.Font.Style := [];
+end;
+
+procedure LayoutHeroPage(Page: TNewNotebookPage; Hero: TBitmapImage;
+  Heading, Body: TNewStaticText; Finished: Boolean);
+var
+  W, H, ArtW, ArtH, Y, BlockHeight, Pad, LaunchSpace: Integer;
+begin
+  W := Page.ClientWidth;
+  H := Page.ClientHeight;
+  Pad := ScaleX(24);
+  ArtH := H * 40 div 100;
+  if Finished then
+    ArtH := H * 34 div 100;
+  ArtW := ArtH * 900 div 420;
+  if ArtW > W - 2 * Pad then
+  begin
+    ArtW := W - 2 * Pad;
+    ArtH := ArtW * 420 div 900;
+  end;
+  LaunchSpace := 0;
+  if Finished then
+    LaunchSpace := ScaleY(38);
+  BlockHeight := ArtH + ScaleY(12 + 34 + 47) + LaunchSpace;
+  Y := (H - BlockHeight) div 2;
+  if Y < ScaleY(4) then
+    Y := ScaleY(4);
+  Hero.SetBounds((W - ArtW) div 2, Y, ArtW, ArtH);
+  PrepareLabel(Heading, 18, True);
+  Heading.SetBounds(Pad, Y + ArtH + ScaleY(12), W - 2 * Pad, ScaleY(34));
+  PrepareLabel(Body, 10, False);
+  Body.SetBounds(Pad, Heading.Top + Heading.Height, W - 2 * Pad, ScaleY(47));
+  if Finished then
+  begin
+    { Keep Inno's real launch checkbox, including its checked state. }
+    WizardForm.RunList.SetBounds(W div 4, Body.Top + Body.Height, W div 2,
+      H - Body.Top - Body.Height);
+  end;
+end;
+
+procedure LayoutNavigation;
+var
+  W, FooterHeight, ButtonHeight, ButtonY: Integer;
+begin
+  W := WizardForm.ClientWidth;
+  FooterHeight := WizardForm.ClientHeight - WizardForm.Bevel.Top;
+  ButtonHeight := ScaleY(31);
+  ButtonY := WizardForm.Bevel.Top + (FooterHeight - ButtonHeight) div 2;
+  WizardForm.NextButton.SetBounds((W - ScaleX(126)) div 2, ButtonY, ScaleX(126), ButtonHeight);
+  WizardForm.BackButton.SetBounds(WizardForm.NextButton.Left - ScaleX(86), ButtonY, ScaleX(76), ButtonHeight);
+  WizardForm.CancelButton.SetBounds(W - ScaleX(88), ButtonY, ScaleX(76), ButtonHeight);
+end;
+
+procedure LayoutInstalling;
+var
+  W, H, ArtSize, ArtTop, StatusTop, PercentWidth: Integer;
+begin
+  W := WizardForm.InstallingPage.ClientWidth;
+  H := WizardForm.InstallingPage.ClientHeight;
+  ArtSize := H * 36 div 100;
+  if ArtSize > ScaleX(125) then
+    ArtSize := ScaleX(125);
+  ArtTop := (H - ArtSize - ScaleY(83)) div 2;
+  if ArtTop < ScaleY(3) then
+    ArtTop := ScaleY(3);
+  InstallMark.SetBounds((W - ArtSize) div 2, ArtTop, ArtSize, ArtSize);
+  StatusTop := ArtTop + ArtSize + ScaleY(15);
+  PercentWidth := ScaleX(54);
+
+  { The progress gauge and status text are owned and updated by Setup. }
+  WizardForm.StatusLabel.SetBounds(0, StatusTop, W - PercentWidth - ScaleX(8), ScaleY(18));
+  WizardForm.StatusLabel.Font.Style := [fsBold];
+  PercentLabel.SetBounds(W - PercentWidth, StatusTop, PercentWidth, ScaleY(18));
+  WizardForm.ProgressGauge.SetBounds(0, StatusTop + ScaleY(23), W, ScaleY(17));
+  WizardForm.FilenameLabel.SetBounds(0, StatusTop + ScaleY(48), W, ScaleY(17));
+end;
+
 procedure InitializeWizard;
 begin
+  LastInstallPercent := -1;
+  WizardForm.Caption := 'Cuqui Browser';
   if IsBrowserUpdate then
     WizardForm.Caption := 'Updating Cuqui Browser';
+  ExtractTemporaryFile('installer-hero.png');
+  ExtractTemporaryFile('installer-mark.png');
+  WelcomeHero := MakeArt(WizardForm.WelcomePage, 'installer-hero.png');
+  FinishHero := MakeArt(WizardForm.FinishedPage, 'installer-hero.png');
+  FinishHero.Visible := False;
+  InstallMark := MakeArt(WizardForm.InstallingPage, 'installer-mark.png');
+  PercentLabel := TNewStaticText.Create(WizardForm);
+  PercentLabel.Parent := WizardForm.InstallingPage;
+  PercentLabel.AutoSize := False;
+  PercentLabel.Alignment := taRightJustify;
+  PercentLabel.Font.Style := [fsBold];
+  PercentLabel.Font.Color := $3C88EE; { Cuqui orange, BGR }
+  PercentLabel.Caption := '0%';
+
+  WizardForm.WizardBitmapImage.Visible := False;
+  WizardForm.WelcomeLabel1.Caption := 'Install Cuqui Browser';
+#ifdef CuquiAlpha
+  WizardForm.WelcomeLabel2.Caption := 'Alpha development build. Install for your Windows account.';
+#else
+  WizardForm.WelcomeLabel2.Caption := 'Install for your Windows account. No administrator access is required.';
+#endif
+  LayoutHeroPage(WizardForm.WelcomePage, WelcomeHero, WizardForm.WelcomeLabel1,
+    WizardForm.WelcomeLabel2, False);
+  LayoutInstalling;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  EndHeroAnimation(True);
+  LayoutNavigation;
+  case CurPageID of
+    wpWelcome:
+      begin
+        WizardForm.NextButton.Caption := 'Continue';
+        LayoutHeroPage(WizardForm.WelcomePage, WelcomeHero, WizardForm.WelcomeLabel1,
+          WizardForm.WelcomeLabel2, False);
+        AnimateHero(WelcomeHero);
+      end;
+    wpSelectDir:
+      begin
+        WizardForm.PageNameLabel.Caption := 'Choose where to install Cuqui';
+        WizardForm.PageDescriptionLabel.Caption := 'Keep the default folder or choose a different location.';
+        WizardForm.SelectDirLabel.Caption := 'Cuqui will be installed for your Windows account.';
+        WizardForm.NextButton.Caption := 'Install Cuqui';
+      end;
+    wpInstalling:
+      begin
+        if IsBrowserUpdate then
+          WizardForm.PageNameLabel.Caption := 'Updating Cuqui Browser'
+        else
+          WizardForm.PageNameLabel.Caption := 'Installing Cuqui Browser';
+        WizardForm.PageDescriptionLabel.Caption := 'Please wait while Cuqui is installed.';
+        LayoutInstalling;
+        AnimateHero(InstallMark);
+      end;
+    wpFinished:
+      begin
+        { Preserve Setup's native reboot confirmation and error text when needed. }
+        if not WizardForm.YesRadio.Visible and not WizardForm.NoRadio.Visible then
+        begin
+          WizardForm.WizardBitmapImage2.Visible := False;
+          FinishHero.Visible := True;
+          WizardForm.FinishedHeadingLabel.Caption := 'Ready to browse';
+          WizardForm.FinishedLabel.Caption := 'Cuqui is installed. Launch it to complete your browser setup.';
+          LayoutHeroPage(WizardForm.FinishedPage, FinishHero, WizardForm.FinishedHeadingLabel,
+            WizardForm.FinishedLabel, True);
+          WizardForm.NextButton.Caption := 'Done';
+          AnimateHero(FinishHero);
+        end;
+      end;
+  end;
 end;
 
 procedure CurInstallProgressChanged(CurProgress, MaxProgress: Integer);
 var
   Percent: Integer;
+  Action: String;
 begin
-  if IsBrowserUpdate and (MaxProgress > 0) then
-  begin
-    Percent := Round(CurProgress * 100.0 / MaxProgress);
-    WizardForm.Caption := 'Updating Cuqui Browser (' + IntToStr(Percent) + '%)';
-  end;
+  if (MaxProgress <= 0) or (PercentLabel = nil) then
+    Exit;
+  Percent := Round(CurProgress * 100.0 / MaxProgress);
+  if Percent < 0 then Percent := 0;
+  if Percent > 100 then Percent := 100;
+  if Percent = LastInstallPercent then Exit;
+  LastInstallPercent := Percent;
+  PercentLabel.Caption := IntToStr(Percent) + '%';
+  if IsBrowserUpdate then Action := 'Updating' else Action := 'Installing';
+  WizardForm.Caption := Action + ' Cuqui Browser (' + IntToStr(Percent) + '%)';
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if IsBrowserUpdate and (CurStep = ssPostInstall) then
-    WizardForm.Caption := 'Finishing Cuqui update';
+  if CurStep = ssPostInstall then
+  begin
+    WizardForm.Caption := 'Finishing Cuqui installation';
+    WizardForm.StatusLabel.Caption := 'Finalizing installation...';
+  end;
+end;
+
+procedure DeinitializeSetup;
+begin
+  { May run even if InitializeWizard was never reached. }
+  EndHeroAnimation(False);
 end;

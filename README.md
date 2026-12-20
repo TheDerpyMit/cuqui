@@ -38,7 +38,7 @@ Type `!yt jazz`, `!gh cuqui`, or `!w astronomy` in the address bar or start page
 
 ## Try Cuqui
 
-Open [Releases](https://github.com/TheDerpyMit/cuqui/releases) and expand **Assets** to find the latest alpha for your platform. On Windows, extract the entire ZIP before launching Cuqui.
+Open [Releases](https://github.com/TheDerpyMit/cuqui/releases) and expand **Assets** to find the latest build for your platform. On Windows, run the Cuqui Setup executable for a guided install, or extract the entire portable ZIP before launching Cuqui.
 
 ### Update Cuqui on Windows
 
@@ -46,9 +46,19 @@ Open **Cuqui Settings → Updates → Check for updates**. When the download is 
 
 The first update from a portable ZIP installs Cuqui for your Windows account and reopens your current browser profile. Older builds need a one-time manual install to get the update button.
 
-For a more recent build, open a successful [desktop workflow run](https://github.com/TheDerpyMit/cuqui/actions/workflows/build-gecko.yml) and scroll to **Artifacts**. Builds target Windows, macOS, and Linux.
+For a more recent build, open a successful [desktop workflow run](https://github.com/TheDerpyMit/cuqui/actions/workflows/build-gecko.yml) and scroll to **Artifacts**. Builds target Windows, macOS, and Linux. Windows alpha runs also provide a branded `cuqui-alpha-setup-win64` installer artifact.
 
 The [Windows release workflow](https://github.com/TheDerpyMit/cuqui/actions/workflows/release-windows.yml) publishes the installer alongside the portable ZIP.
+
+To compile the Windows installer locally, install Inno Setup 6.6 or newer and Python Pillow. After extracting a Cuqui Windows build, run:
+
+```powershell
+python -m pip install pillow
+python gecko/scripts/build_windows_installer.py --package-folder "C:\path\to\cuqui" --output-folder "C:\path\to\output" --version 1.0.0 --asset-name Cuqui-Setup-win64
+```
+
+Use the Gecko version from `gecko/VERSION` in place of `1.0.0`. Add `--alpha` for a development installer. The compiler generates the branded assets from Cuqui's existing mascot and setup font; no WebView or extra runtime is required at installation time.
+
 
 > [!NOTE]
 > Cuqui is in alpha. If something breaks, please include your operating system, build version, and steps to reproduce it in your [bug report](https://github.com/TheDerpyMit/cuqui/issues/new).

@@ -118,8 +118,7 @@ jobs:
             attempt = [int]$env:GITHUB_RUN_ATTEMPT
           } | ConvertTo-Json -Compress | Set-Content (Join-Path $package cuqui-release.json) -Encoding utf8NoBOM
           $asset = "Cuqui-Setup-win64-$version-$env:GITHUB_RUN_NUMBER.$env:GITHUB_RUN_ATTEMPT"
-          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
-          & $compiler "/DCuquiVersion=$version" "/DPackageFolder=$package" "/DOutputFolder=$PWD" "/DAssetName=$asset" gecko/scripts/cuqui-windows.iss
+          python gecko/scripts/build_windows_installer.py --package-folder $package --output-folder $PWD --version $version --asset-name $asset
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "CUQUI_INSTALLER=$asset.exe" >> $env:GITHUB_ENV
       - name: Verify installer was created
