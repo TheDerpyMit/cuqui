@@ -8,6 +8,7 @@ AppName=Cuqui Browser
 AppVersion={#CuquiVersion}
 DefaultDirName={localappdata}\Programs\Cuqui Browser
 PrivilegesRequired=lowest
+; Leave SetupMutex unset: multiple welcome wizards may be open together.
 ChangesAssociations=yes
 UsePreviousAppDir=yes
 DisableWelcomePage=no
@@ -78,6 +79,44 @@ function WaitForSingleObject(Handle: THandle; Milliseconds: Cardinal): Cardinal;
   external 'WaitForSingleObject@kernel32.dll stdcall';
 function CloseHandle(Handle: THandle): Boolean;
   external 'CloseHandle@kernel32.dll stdcall';
+
+function CreateInstallMutex(Attributes: LongWord; InitialOwner: Boolean; Name: String): THandle;
+  external 'CreateMutexW@kernel32.dll stdcall';
+function ReleaseInstallMutex(Handle: THandle): Boolean;
+  external 'ReleaseMutex@kernel32.dll stdcall';
+
+var
+  InstallMutex: THandle;
+
+{ Acquire the lock only before changing files, registry or closing the browser.
+  All Cuqui installers in this Windows session share it, including silent updates. }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Lock: THandle;
+  WaitResult: Cardinal;
+begin
+  Result := '';
+  if InstallMutex <> 0 then
+    Exit;
+  Lock := CreateInstallMutex(0, False, 'Local\CuquiBrowser.Installation.4EF8C539');
+  if Lock = 0 then
+  begin
+    Result := 'Cuqui could not lock the installation. Please try again.';
+    Exit;
+  end;
+  WaitResult := WaitForSingleObject(Lock, 0);
+  if (WaitResult = 0) or (WaitResult = $80) then
+    InstallMutex := Lock
+  else
+  begin
+    CloseHandle(Lock);
+    if WaitResult = 258 then
+      Result := 'Another Cuqui installation is in progress. Finish or close it, then try again.'
+    else
+      Result := 'Cuqui could not lock the installation. Please try again.';
+    Log(Result);
+  end;
+end;
 
 function IsBrowserUpdate: Boolean;
 begin
@@ -307,6 +346,7 @@ begin
   LayoutHeroPage(WizardForm.WelcomePage, WelcomeHero, WizardForm.WelcomeLabel1,
     WizardForm.WelcomeLabel2, False);
   LayoutInstalling;
+  Log('Cuqui wizard initialized');
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
@@ -386,4 +426,10 @@ procedure DeinitializeSetup;
 begin
   { May run even if InitializeWizard was never reached. }
   EndHeroAnimation(False);
+  if InstallMutex <> 0 then
+  begin
+    ReleaseInstallMutex(InstallMutex);
+    CloseHandle(InstallMutex);
+    InstallMutex := 0;
+  end;
 end;

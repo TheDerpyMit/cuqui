@@ -8,7 +8,7 @@ import sys
 
 from PIL import Image
 
-from installer_brand import ORANGE, generate
+from installer_brand import ORANGE, PUBLIC, fit_logo, generate
 import build_windows_installer
 
 
@@ -34,6 +34,27 @@ class InstallerBrandTests(unittest.TestCase):
             with Image.open(output / "cuqui-setup.ico") as icon:
                 sizes = icon.ico.sizes()
                 self.assertTrue(sizes.issuperset({(16, 16), (32, 32), (48, 48), (256, 256)}))
+
+    def test_logo_has_no_background_glow(self):
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp)
+            generate(output)
+            with Image.open(PUBLIC / "cuqui-icon.png") as source:
+                logo = source.convert("RGBA")
+            # The visible alpha outside the logo must be exactly zero.
+            for name, size, center, logo_size, crop_height in (
+                ("installer-hero.png", (900, 420), (450, 135), 238, 264),
+                ("installer-mark.png", (512, 512), (256, 256), 366, 512),
+                ("installer-side.png", (328, 628), (164, 300), 176, 628),
+            ):
+                expected = Image.new("L", size)
+                fitted = fit_logo(logo, logo_size)
+                expected.paste(fitted.getchannel("A"),
+                               (center[0] - fitted.width // 2, center[1] - fitted.height // 2))
+                box = (0, 0, size[0], crop_height)
+                with Image.open(output / name) as image:
+                    self.assertEqual(image.getchannel("A").crop(box).tobytes(),
+                                     expected.crop(box).tobytes(), name)
 
     def test_build_embeds_branded_assets_and_only_defines_alpha_for_dev(self):
         with tempfile.TemporaryDirectory() as temp:
