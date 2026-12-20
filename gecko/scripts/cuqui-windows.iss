@@ -116,9 +116,10 @@ end;
 
 { The installation engine, package, registry handlers, launch behavior and
   silent switches remain Inno Setup's. Only the visible wizard is customized. }
-function StartUiTimer(hWnd: HWND; nIDEvent: UINT_PTR; uElapse: UINT; Callback: NativeInt): UINT_PTR;
+{ Inno Setup 6 runs its wizard in a 32-bit process even in 64-bit install mode. }
+function StartUiTimer(hWnd, nIDEvent, uElapse, Callback: LongWord): LongWord;
   external 'SetTimer@user32.dll stdcall';
-function StopUiTimer(hWnd: HWND; nIDEvent: UINT_PTR): Boolean;
+function StopUiTimer(hWnd, nIDEvent: LongWord): LongWord;
   external 'KillTimer@user32.dll stdcall';
 function QueryUiPreference(Action, Param: Cardinal; var Value: Integer; Flags: Cardinal): Boolean;
   external 'SystemParametersInfoW@user32.dll stdcall';
@@ -126,8 +127,7 @@ function QueryUiPreference(Action, Param: Cardinal; var Value: Integer; Flags: C
 var
   WelcomeHero, FinishHero, InstallMark, AnimatedHero: TBitmapImage;
   PercentLabel: TNewStaticText;
-  AnimationTimer: UINT_PTR;
-  AnimationCallback: NativeInt;
+  AnimationTimer, AnimationCallback: LongWord;
   AnimationFrame, HeroDestination, LastInstallPercent: Integer;
 
 function MotionEnabled: Boolean;
@@ -149,7 +149,7 @@ begin
   AnimatedHero := nil;
 end;
 
-procedure HeroAnimationTick(Arg1: HWND; Arg2: UINT; TimerID: UINT_PTR; Tick: DWORD);
+procedure HeroAnimationTick(Arg1, Arg2, TimerID, Tick: LongWord);
 var
   Remaining: Integer;
 begin
