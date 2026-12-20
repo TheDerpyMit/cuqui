@@ -1,13 +1,8 @@
 import { flushSync } from 'react-dom';
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { lazy, useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { MotionConfig } from 'motion/react';
-import { BrowserShell } from './components/BrowserShell';
-import { CommandPalette } from './components/CommandPalette';
-import { OnboardingFlow } from './components/OnboardingFlow';
-import { QuietReader } from './components/QuietReader';
 import { ShaderBackdrop } from './components/ShaderBackdrop';
 import { StartPage } from './components/StartPage';
-import { ThemeStudio } from './components/ThemeStudio';
 import {
   AppearancePatch,
   CuquiGeckoState,
@@ -34,6 +29,12 @@ import {
   THEMES,
   ThemeId,
 } from './data/themes';
+
+const BrowserShell = lazy(() => import('./components/BrowserShell').then(m => ({ default: m.BrowserShell })));
+const CommandPalette = lazy(() => import('./components/CommandPalette').then(m => ({ default: m.CommandPalette })));
+const OnboardingFlow = lazy(() => import('./components/OnboardingFlow').then(m => ({ default: m.OnboardingFlow })));
+const QuietReader = lazy(() => import('./components/QuietReader').then(m => ({ default: m.QuietReader })));
+const ThemeStudio = lazy(() => import('./components/ThemeStudio').then(m => ({ default: m.ThemeStudio })));
 
 function transitionTheme(apply: () => void) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-lightweight')) {
@@ -110,13 +111,15 @@ export function App() {
     else if (geckoPage === 'reading') document.title = 'Quiet Reader';
   }, [geckoPage]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!geckoPage) return;
 
     let unsubscribe: (() => void) | undefined;
-    const attach = () => {
+    const attach = (event?: Event) => {
       if (!window.cuquiGecko) return;
-      syncFromState(window.cuquiGecko.getState());
+      // The start page already read this state in its initializer. Subscribe
+      // before paint, and resync if the host replaces the bridge.
+      if (event || geckoPage !== 'start') syncFromState(window.cuquiGecko.getState());
       unsubscribe?.();
       unsubscribe = window.cuquiGecko.onStateChange(syncFromState);
     };

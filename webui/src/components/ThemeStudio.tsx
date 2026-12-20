@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Check, Plus, Palette, PanelTop, House, Layers, Gauge, Volume2, Download, Settings, ChevronRight } from 'lucide-react';
 import type { AppearancePatch, FirefoxThemeState, SavedTheme } from '../bridge/gecko';
 import { CustomActions, EffectGallery } from './Effects';
@@ -111,11 +111,11 @@ export function ThemeStudio({
     window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);
   }, [geckoMode]);
-  useEffect(() => { if (content.current) content.current.scrollTop = 0; }, [category.id]);
+  useLayoutEffect(() => { if (content.current) content.current.scrollTop = 0; }, [category.id]);
 
   const selectCategory = (id: CategoryId) => {
     setSelected(id);
-    if (geckoMode && window.location.hash !== '#' + id) window.location.hash = id;
+    if (geckoMode && window.location.hash !== '#' + id) window.history.pushState(null, '', '#' + id);
   };
 
   const [sleepFeedback, setSleepFeedback] = useState<string | null>(null);

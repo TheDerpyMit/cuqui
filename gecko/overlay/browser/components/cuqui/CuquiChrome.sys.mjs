@@ -675,7 +675,6 @@ function buildStateSnapshot(win) {
     spaces: CuquiSpaces.getSpaces(),
     shortcuts: getShortcuts(),
     activeSpace: win ? CuquiSpaces.getActiveSpace(win) : "personal",
-    isDefaultBrowser: isDefaultBrowser(),
     nativeRustLoaded: CuquiNative.isNativeLoaded(),
     rustVersion: CuquiNative.version(),
     idleSleepMs: Services.prefs.getIntPref("cuqui.idleSleepMs", 300000),
@@ -865,17 +864,6 @@ function applyLayoutToWindow(win, layout) {
       syncToolbarButtons(win);
     }
   }, 100);
-}
-
-function isDefaultBrowser() {
-  try {
-    const { ShellService } = ChromeUtils.importESModule(
-      "moz-src:///browser/components/shell/ShellService.sys.mjs"
-    );
-    return Boolean(ShellService.isDefaultBrowser());
-  } catch {
-    return false;
-  }
 }
 
 function broadcastState(spaceWindow = null) {

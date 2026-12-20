@@ -76,7 +76,6 @@ export interface CuquiGeckoState {
   activeSpace: SpaceKey;
   spaces: CuquiSpace[];
   shortcuts: QuickShortcut[];
-  isDefaultBrowser: boolean;
   nativeRustLoaded: boolean;
   rustVersion: string;
   idleSleepMs: number;
@@ -184,7 +183,6 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   activeSpace: 'personal',
   spaces: [...DEFAULT_SPACES],
   shortcuts: [],
-  isDefaultBrowser: false,
   nativeRustLoaded: false,
   rustVersion: 'cuqui-core 0.1.0',
   idleSleepMs: 300_000,

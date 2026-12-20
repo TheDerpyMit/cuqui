@@ -103,7 +103,10 @@ export function usePhoto(id?: string, legacy?: string, revision = 0) {
   const [photo, setPhoto] = useState<{ key: string; url: string }>();
   const source = id ? mediaKey(id) : legacy;
   useEffect(() => {
-    if (!source) return;
+    if (!source) {
+      setPhoto(undefined);
+      return;
+    }
     let live = true,
       url = '';
     void wallpaperRequest<Blob>('readonly', (s) => s.get(source))
@@ -111,9 +114,9 @@ export function usePhoto(id?: string, legacy?: string, revision = 0) {
         if (live && file instanceof Blob) {
           url = URL.createObjectURL(file);
           setPhoto({ key: source, url });
-        }
+        } else if (live) setPhoto(undefined);
       })
-      .catch(() => {});
+      .catch(() => { if (live) setPhoto(undefined); });
     return () => {
       live = false;
       if (url) URL.revokeObjectURL(url);

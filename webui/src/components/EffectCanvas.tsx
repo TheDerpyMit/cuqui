@@ -43,6 +43,8 @@ export function EffectCanvas({
   const key = colors.join(',');
   useEffect(() => {
     const canvas = ref.current!;
+    // Keep the theme visible if WebGL is unavailable or compilation fails.
+    canvas.style.visibility = 'hidden';
     const gl = canvas.getContext('webgl2', {
       alpha: false,
       preserveDrawingBuffer: !!onResult,
@@ -102,8 +104,11 @@ export function EffectCanvas({
         const w = Math.max(1, canvas.clientWidth),
           h = Math.max(1, canvas.clientHeight);
         const scale = Math.min(1, Math.sqrt(800000 / (w * h)));
-        canvas.width = Math.max(1, Math.round(w * scale));
-        canvas.height = Math.max(1, Math.round(h * scale));
+        const width = Math.max(1, Math.round(w * scale));
+        const height = Math.max(1, Math.round(h * scale));
+        if (canvas.width === width && canvas.height === height && last !== -100) return;
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.uniform2f(pos, canvas.width, canvas.height);
         last = -100;
@@ -112,6 +117,7 @@ export function EffectCanvas({
       observer = new ResizeObserver(resize);
       observer.observe(canvas);
       resize();
+      canvas.style.visibility = 'visible';
       const tick = (now: number) => {
         draw(now);
         frame = requestAnimationFrame(tick);

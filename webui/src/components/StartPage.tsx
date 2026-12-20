@@ -116,7 +116,7 @@ function SearchBox({
 }) {
   const searchCharacter = searchBarCharacters[themeId];
   const [query, setQuery] = useState('');
-  const bang = window.cuquiGecko?.bangHint?.(query);
+  const bang = query.trim() ? window.cuquiGecko?.bangHint?.(query) : null;
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const trimmed = query.trim();
@@ -251,7 +251,8 @@ export function StartPage({
       const size = { width: root.width, height };
       setDimensions((old) => (old.width === size.width && old.height === size.height ? old : size));
       if (root.width > 0) setBucket(bucketOf(root.width));
-      if (!flow || root.width <= 0) return;
+      // The flowing preset needs individual widget rectangles only while editing.
+      if (!editing || !flow || root.width <= 0) return;
       const next: Record<string, FreeBox> = {};
       const elements = host.querySelectorAll<HTMLElement>('[data-flow-slot]');
       const group = host.querySelector('.start-content')?.getBoundingClientRect();
@@ -281,10 +282,12 @@ export function StartPage({
     const ro = new ResizeObserver(measure);
     ro.observe(container);
     ro.observe(host);
-    for (const el of host.querySelectorAll('[data-flow-slot]')) ro.observe(el);
+    if (editing && flow) {
+      for (const el of host.querySelectorAll('[data-flow-slot]')) ro.observe(el);
+    }
     measure();
     return () => ro.disconnect();
-  }, [flow, layout.id, slotSignature, shortcuts.length]);
+  }, [editing, flow, layout.id, slotSignature, shortcuts.length]);
   const bg = layout.bg;
   const wallpaper = usePhoto(bg.media, !isolated && bg.mode === 'theme' ? themeId : undefined, mediaRevision);
   const image =

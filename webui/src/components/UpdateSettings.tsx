@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Check, Download, RefreshCw, ShieldCheck } from 'lucide-react';
 import type { CuquiUpdateState } from '../bridge/gecko';
 import { ACTIVE_UPDATE_STAGES, UPDATE_STEPS, activeStep, downloadPercent, formatBytes, formatETA } from '../data/updateProgress';
@@ -28,7 +28,7 @@ function statusCopy(state: CuquiUpdateState): [string, string] {
 
 export function UpdateSettings({ windows }: { windows: boolean }) {
   const bridge = window.cuquiGecko;
-  const info = bridge?.buildInfo?.();
+  const info = useMemo(() => bridge?.buildInfo?.(), [bridge]);
   const month = info?.date && new Date(info.date).toLocaleDateString(undefined, {
     month: 'long', year: 'numeric', timeZone: 'UTC',
   });
@@ -39,21 +39,24 @@ export function UpdateSettings({ windows }: { windows: boolean }) {
 
   useEffect(() => {
     if (!bridge?.getUpdateState || !windows) return;
+    let timer: number | undefined;
     const refresh = () => {
+      window.clearTimeout(timer);
       if (document.hidden) return;
       try {
         const next = bridge.getUpdateState();
         setState(prev => JSON.stringify(prev) === JSON.stringify(next) ? prev : next);
+        // Keep cross-window updates visible without polling idle pages at download speed.
+        timer = window.setTimeout(refresh, ACTIVE_UPDATE_STAGES.has(next.status) ? 300 : 5000);
       } catch { /* The privileged page may be closing during restart. */ }
     };
     refresh();
-    const timer = window.setInterval(refresh, 300);
     document.addEventListener('visibilitychange', refresh);
     return () => {
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [bridge, windows]);
+  }, [bridge, windows, requesting]);
 
   const working = ACTIVE_UPDATE_STAGES.has(state.status) || requesting;
   const ready = state.status === 'ready';

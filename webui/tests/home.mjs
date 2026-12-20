@@ -546,3 +546,47 @@ test('untrusted documents and subframes are rejected before bridge attachment', 
   const manifest = readFileSync(new URL('../../gecko/overlay/browser/components/cuqui/jar.mn',import.meta.url),'utf8');
   assert.ok(!manifest.includes('contentaccessible=yes'));
 });
+
+
+test('concurrent dashboard reads share one connection, close after completion and retry failures', async () => {
+  const { wallpaperRequest } = await import('../src/data/startWallpaper.ts');
+  let opens = 0, closes = 0;
+  const transactions = [];
+  const previous = globalThis.indexedDB;
+  globalThis.indexedDB = { open() {
+    opens++;
+    const request = { result: {
+      close() { closes++; },
+      transaction() {
+        const tx = { objectStore: () => ({}) };
+        transactions.push(tx);
+        return tx;
+      },
+    }};
+    queueMicrotask(() => opens === 2 ? request.onerror() : request.onsuccess());
+    return request;
+  }};
+  const read = value => wallpaperRequest('readonly', () => ({result: value}));
+  try {
+    const first = read('profile'), second = read('wallpaper');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(opens, 1);
+    assert.equal(transactions.length, 2);
+    transactions[0].oncomplete();
+    assert.equal(await first, 'profile');
+    assert.equal(closes, 0);
+    transactions[1].oncomplete();
+    assert.equal(await second, 'wallpaper');
+    assert.equal(closes, 1);
+    await assert.rejects(read('unavailable'));
+    const retry = read('retry');
+    await new Promise(resolve => setImmediate(resolve));
+    transactions[2].oncomplete();
+    assert.equal(await retry, 'retry');
+    assert.equal(opens, 3);
+    assert.equal(closes, 2);
+  } finally {
+    if (previous === undefined) delete globalThis.indexedDB;
+    else globalThis.indexedDB = previous;
+  }
+});

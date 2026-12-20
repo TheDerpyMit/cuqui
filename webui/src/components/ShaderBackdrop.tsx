@@ -67,8 +67,8 @@ export function ShaderBackdrop({ themeId, mood, paused, colors, source }: Shader
           background: colors && `linear-gradient(145deg, ${colors.join(', ')})`,
         }}
       />
-      <WebGLErrorBoundary fallback={null}>
-        {source ? (
+      <WebGLErrorBoundary key={source ? 'custom' : mood} fallback={null}>
+        {documentHidden ? null : source ? (
           <div style={{ position: 'absolute', inset: 0 }}>
             <EffectCanvas
               source={source}
