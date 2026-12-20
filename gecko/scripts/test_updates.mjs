@@ -51,7 +51,7 @@ test("Windows alpha updater rejects invalid, incomplete or foreign installer met
 });
 
 
-function harness({ failDigest = false } = {}) {
+function harness({ failDigest = false, sourceText = source } = {}) {
   let download, completeDownload, verifyDownload, exitInstaller;
   const removed = [], launched = [], releases = [release("162.0.2", 12, 1)];
   const verify = new Promise(resolve => { verifyDownload = resolve; });
@@ -91,7 +91,7 @@ function harness({ failDigest = false } = {}) {
       } };
     } },
   };
-  const code = source.replace(/^import .*?;\n/m, "").replace("export const CuquiUpdates", "const CuquiUpdates");
+  const code = sourceText.replace(/^import .*?;\r?\n/m, "").replace("export const CuquiUpdates", "const CuquiUpdates");
   const api = vm.runInNewContext(code + "\nCuquiUpdates", context);
   const waitUntil = async status => {
     for (let i = 0; i < 50; i++) {
@@ -112,6 +112,13 @@ function harness({ failDigest = false } = {}) {
     finishInstaller() { exitInstaller(); },
   };
 }
+
+test("updater harness loads source with both LF and CRLF line endings", () => {
+  for (const ending of ["\n", "\r\n"]) {
+    const h = harness({ sourceText: source.replace(/\r?\n/g, ending) });
+    assert.equal(h.api.getState().status, "idle");
+  }
+});
 
 test("download status reflects real byte counts, persists across callers, and verifies before becoming ready", async () => {
   const h = harness();
