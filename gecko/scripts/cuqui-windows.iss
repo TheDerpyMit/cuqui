@@ -1,3 +1,7 @@
+#if Ver < 0x06070100
+  #error "Cuqui's installer requires Inno Setup 6.7.1 or newer."
+#endif
+
 [Setup]
 AppId={{4EF8C539-35F3-4C53-9FAB-3245F0D9AC34}
 AppName=Cuqui Browser
@@ -20,7 +24,6 @@ OutputBaseFilename={#AssetName}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern dark
-WizardResizable=no
 SetupIconFile={#BrandFolder}\cuqui-setup.ico
 WizardImageFile={#BrandFolder}\installer-side.png
 WizardSmallImageFile={#BrandFolder}\installer-mark.png

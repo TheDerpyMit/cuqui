@@ -50,7 +50,7 @@ For a more recent build, open a successful [desktop workflow run](https://github
 
 The [Windows release workflow](https://github.com/TheDerpyMit/cuqui/actions/workflows/release-windows.yml) publishes the installer alongside the portable ZIP.
 
-To compile the Windows installer locally, install Inno Setup 6.6 or newer and Python Pillow. After extracting a Cuqui Windows build, run:
+To compile the Windows installer locally, install Inno Setup 6.7.1 or newer and Python Pillow. After extracting a Cuqui Windows build, run:
 
 ```powershell
 python -m pip install pillow

@@ -1,4 +1,4 @@
-"""Compile the branded, per-user Cuqui Windows installer with Inno Setup 6.6+."""
+"""Compile the branded, per-user Cuqui Windows installer with Inno Setup 6.7.1+."""
 
 from __future__ import annotations
 
