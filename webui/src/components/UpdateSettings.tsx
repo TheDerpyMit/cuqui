@@ -28,12 +28,17 @@ function statusCopy(state: CuquiUpdateState): [string, string] {
 
 export function UpdateSettings({ windows }: { windows: boolean }) {
   const bridge = window.cuquiGecko;
-  const info = useMemo(() => bridge?.buildInfo?.(), [bridge]);
+  const info = useMemo(() => {
+    try { return bridge?.buildInfo?.(); } catch { return undefined; }
+  }, [bridge]);
   const month = info?.date && new Date(info.date).toLocaleDateString(undefined, {
     month: 'long', year: 'numeric', timeZone: 'UTC',
   });
-  const [state, setState] = useState<CuquiUpdateState>(() =>
-    windows ? (bridge?.getUpdateState?.() ?? IDLE) : { status: 'unsupported' });
+  const [state, setState] = useState<CuquiUpdateState>(() => {
+    if (!windows) return { status: 'unsupported' };
+    try { return bridge?.getUpdateState?.() ?? IDLE; }
+    catch { return { status: 'error' }; }
+  });
   const [requesting, setRequesting] = useState(false);
   const inFlight = useRef(false);
 
@@ -48,7 +53,10 @@ export function UpdateSettings({ windows }: { windows: boolean }) {
         setState(prev => JSON.stringify(prev) === JSON.stringify(next) ? prev : next);
         // Keep cross-window updates visible without polling idle pages at download speed.
         timer = window.setTimeout(refresh, ACTIVE_UPDATE_STAGES.has(next.status) ? 300 : 5000);
-      } catch { /* The privileged page may be closing during restart. */ }
+      } catch {
+        setState({ status: 'error' });
+        timer = window.setTimeout(refresh, 5000);
+      }
     };
     refresh();
     document.addEventListener('visibilitychange', refresh);

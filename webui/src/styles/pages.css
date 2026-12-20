@@ -866,3 +866,31 @@
   .settings-sidebar-footer { display: none; }
   .update-card-actions button { width: 100%; }
 }
+
+/* Loading and recovery state for privileged routes and lazy imports. */
+.route-status {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  box-sizing: border-box;
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  text-align: center;
+}
+.route-status h1 { margin: 0; font-size: 20px; font-weight: 600; }
+.route-status p { margin: 0; color: var(--ink-secondary); font-size: 14px; }
+.route-status button {
+  padding: 9px 18px;
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-control);
+  background: var(--glass-card);
+  color: var(--ink-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.route-status button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 3px; }

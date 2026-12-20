@@ -590,3 +590,46 @@ test('concurrent dashboard reads share one connection, close after completion an
     else globalThis.indexedDB = previous;
   }
 });
+
+test('native Updates opener uses a trusted route, reuses a settings tab and selects its category', () => {
+  const base = 'chrome://cuqui/content/webui/index.html?page=theme';
+  const tabs = [];
+  const loads = [];
+  const principal = {};
+  const makeTab = spec => ({
+    linkedBrowser: {
+      currentURI: { spec, specIgnoringRef: spec.split('#')[0] },
+      loadURI(uri, options) {
+        assert.equal(options.triggeringPrincipal, principal);
+        loads.push(uri);
+        this.currentURI = { spec: uri, specIgnoringRef: uri.split('#')[0] };
+      },
+    },
+  });
+  const gBrowser = {
+    tabs,
+    addTrustedTab(url) { const tab = makeTab(url); tabs.push(tab); return tab; },
+    showTab(tab) { assert.ok(tabs.includes(tab)); },
+  };
+  const opener = vm.runInNewContext(
+    src.slice(src.indexOf('function pageUrl('), src.indexOf('function isCuquiWebUIRoute(')) +
+    src.slice(src.indexOf('function openOrFocusWebUIPage('), src.indexOf('/**\n * Toggle a Cuqui WebUI page')) +
+    '\nopenOrFocusWebUIPage',
+    { CUQUI_WEBUI_BASE: base.split('?')[0], Services: {
+      io: { newURI: value => value },
+      scriptSecurityManager: { getSystemPrincipal: () => principal },
+    } },
+  );
+  const win = { gBrowser };
+  const tab = opener(win, 'theme', '#updates');
+  assert.equal(tab.linkedBrowser.currentURI.spec, base + '#updates');
+  assert.equal(gBrowser.selectedTab, tab);
+  assert.equal(tabs.length, 1);
+  tab.linkedBrowser.currentURI.spec = base + '#appearance';
+  assert.equal(opener(win, 'theme', '#updates'), tab);
+  assert.deepEqual(loads, [base + '#updates']);
+  assert.equal(opener(win, 'theme'), tab);
+  assert.equal(opener(win, 'theme', '#updates'), tab);
+  assert.equal(loads.length, 1);
+  assert.equal(tabs.length, 1);
+});

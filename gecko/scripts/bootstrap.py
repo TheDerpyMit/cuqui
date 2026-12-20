@@ -349,6 +349,28 @@ def apply_native_settings_overrides(src_dir: Path) -> None:
     source = about.read_text(encoding="utf-8")
     url = "chrome://cuqui/content/webui/index.html?page=theme#updates"
     marker = 'id: "cuquiOpenUpdates",'
+    legacy_control = f'''        control: "moz-box-link",
+        l10nId: "cuqui-open-updates",
+        controlAttrs: {{
+          href: "{url}",
+        }},'''
+    control = '''        control: "moz-box-button",
+        l10nId: "cuqui-open-updates",'''
+    legacy_handler = f'''  onUserClick: event => {{
+    event.preventDefault();
+    window.browsingContext.topChromeWindow.switchToTabHavingURI(
+      "{url}",
+      true,
+      {{ ignoreFragment: "whenComparingAndReplace" }}
+    );
+  }},'''
+    handler = '''  onUserClick: () => {
+    const { CuquiChrome } = ChromeUtils.importESModule(
+      "moz-src:///browser/components/cuqui/CuquiChrome.sys.mjs"
+    );
+    CuquiChrome.openUpdates(window.browsingContext.topChromeWindow);
+  },'''
+    original = source
     if marker not in source:
         group_start = source.index("  updates: {", source.index("SettingGroupManager.registerGroups({"))
         group_end = source.index("  support: {", group_start)
@@ -360,30 +382,23 @@ def apply_native_settings_overrides(src_dir: Path) -> None:
     items: [
       {{
         id: "cuquiOpenUpdates",
-        control: "moz-box-link",
-        l10nId: "cuqui-open-updates",
-        controlAttrs: {{
-          href: "{url}",
-        }},
+{control}
       }},
     ],
   }},
 '''
         setting = f'''Preferences.addSetting({{
   id: "cuquiOpenUpdates",
-  onUserClick: event => {{
-    event.preventDefault();
-    window.browsingContext.topChromeWindow.switchToTabHavingURI(
-      "{url}",
-      true,
-      {{ ignoreFragment: "whenComparingAndReplace" }}
-    );
-  }},
+{handler}
 }});
 
 '''
         source = source[:group_start] + group + source[group_end:]
         source = source.replace("SettingGroupManager.registerGroups({", setting + "SettingGroupManager.registerGroups({", 1)
+    else:
+        # Migrate existing Gecko checkouts containing the old moz-box-link.
+        source = source.replace(legacy_control, control).replace(legacy_handler, handler)
+    if source != original:
         about.write_text(source, encoding="utf-8")
 
     localization = src_dir / "browser/locales/en-US/browser/preferences/preferences.ftl"

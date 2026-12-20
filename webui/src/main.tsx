@@ -1,4 +1,4 @@
-import { lazy, StrictMode, Suspense } from 'react';
+import { Component, lazy, StrictMode, Suspense, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles/tokens.css';
 import './styles/glass.css';
@@ -13,23 +13,61 @@ const ThemeDesigner = lazy(() => import('./components/ThemeDesigner').then(m => 
 const root = createRoot(document.getElementById('root')!);
 const page = new URLSearchParams(location.search).get('page');
 const start = page === 'start';
-function mount() {
-  if (page === 'effects' && window.cuquiGecko) {
-    document.title = window.cuquiGecko.editingId() ? 'Edit background effect' : 'Create a background effect';
-    root.render(<Suspense fallback={null}><EffectDesigner bridge={window.cuquiGecko} /></Suspense>);
-    return;
-  }
-  if (page === 'designer' && window.cuquiGecko) {
-    document.title = window.cuquiGecko.editingId() ? 'Edit theme' : 'Create a theme';
-    root.render(<Suspense fallback={null}><ThemeDesigner bridge={window.cuquiGecko} /></Suspense>);
-    return;
-  }
-  const isolated = start && window.cuquiGecko?.homePrivate();
-  root.render(<Suspense fallback={null}><StrictMode>{isolated ? <PrivateStart /> : <App />}</StrictMode></Suspense>);
+const pageName = page === 'theme' ? 'Cuqui settings' : 'Cuqui';
+
+function RouteStatus({ failed = false }: { failed?: boolean }) {
+  return <div className="route-status" role={failed ? 'alert' : 'status'}>
+    <h1>{failed ? `Couldn't open ${pageName}` : `Loading ${pageName}…`}</h1>
+    {failed && <>
+      <p>Try reloading the page to reconnect to the browser.</p>
+      <button type="button" onClick={() => location.reload()}>Reload page</button>
+    </>}
+  </div>;
 }
 
-// Delayed Gecko startup can attach the bridge after this module loads.
-// Wait for its privacy decision before opening the dashboard database.
+class RouteErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    return this.state.failed ? <RouteStatus failed /> : this.props.children;
+  }
+}
+
+let bridgeTimeout: number | undefined;
+
+function mount() {
+  window.removeEventListener('cuqui-gecko-ready', onBridgeReady);
+  window.clearTimeout(bridgeTimeout);
+  const bridge = window.cuquiGecko;
+  let view: ReactNode;
+  try {
+    if (page === 'effects' && bridge) {
+      document.title = bridge.editingId() ? 'Edit background effect' : 'Create a background effect';
+      view = <EffectDesigner bridge={bridge} />;
+    } else if (page === 'designer' && bridge) {
+      document.title = bridge.editingId() ? 'Edit theme' : 'Create a theme';
+      view = <ThemeDesigner bridge={bridge} />;
+    } else {
+      const isolated = start && bridge?.homePrivate();
+      view = <StrictMode>{isolated ? <PrivateStart /> : <App />}</StrictMode>;
+    }
+  } catch (error) {
+    console.error('Cuqui could not initialize the page', error);
+    root.render(<RouteStatus failed />);
+    return;
+  }
+  root.render(<RouteErrorBoundary><Suspense fallback={<RouteStatus />}>{view}</Suspense></RouteErrorBoundary>);
+}
+
+function onBridgeReady() {
+  if (window.cuquiGecko) mount();
+}
+
+// Keep private start pages isolated until Gecko provides the privacy decision.
+// Every privileged route displays a retry state if the bridge cannot connect.
 if ((start || page === 'theme' || page === 'welcome' || page === 'designer' || page === 'effects') && location.protocol === 'chrome:' && !window.cuquiGecko) {
-  window.addEventListener('cuqui-gecko-ready', mount, { once: true });
+  window.addEventListener('cuqui-gecko-ready', onBridgeReady);
+  root.render(<RouteStatus />);
+  bridgeTimeout = window.setTimeout(() => root.render(<RouteStatus failed />), 5000);
+  onBridgeReady();
 } else mount();

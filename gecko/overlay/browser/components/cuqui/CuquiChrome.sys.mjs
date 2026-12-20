@@ -1462,18 +1462,24 @@ function routeHome(browser) {
   });
 }
 
-function openOrFocusWebUIPage(win, page) {
-  const target = pageUrl(page);
+function openOrFocusWebUIPage(win, page, fragment = "") {
+  const base = pageUrl(page);
+  const target = base + fragment;
   const gBrowser = win?.gBrowser;
   if (!gBrowser) {
     return null;
   }
   const existing = Array.from(gBrowser.tabs).find(
-    (tab) => tab.linkedBrowser?.currentURI?.specIgnoringRef === target
+    (tab) => tab.linkedBrowser?.currentURI?.specIgnoringRef === base
   );
   if (existing) {
     gBrowser.showTab(existing);
     gBrowser.selectedTab = existing;
+    if (fragment && existing.linkedBrowser.currentURI.spec !== target) {
+      existing.linkedBrowser.loadURI(Services.io.newURI(target), {
+        triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+      });
+    }
     return existing;
   }
   const tab = gBrowser.addTrustedTab(target);
@@ -2374,24 +2380,42 @@ async function runSmokeTest(win) {
     setLayout(win, "vertical-sidebar");
     await waitFrames(win, 250);
 
-    const themeTab = win.gBrowser.addTrustedTab(pageUrl("theme") + "#updates");
-    win.gBrowser.selectedTab = themeTab;
-    await waitForTabReady(themeTab, (tab) => {
-      const doc = tab.linkedBrowser?.contentDocument;
-      return (
-        doc?.getElementById("root")?.getAttribute("data-cuqui-ready") === "true"
-      );
-    });
+    // Exercise the actual About Cuqui button instead of opening its URL directly.
+    Services.prefs.setBoolPref("browser.settings-redesign.enabled", true);
+    const prefsTab = win.gBrowser.addTrustedTab("about:preferences#about");
+    win.gBrowser.selectedTab = prefsTab;
+    let link;
+    const findUpdateButton = root => {
+      if (!root) return null;
+      const match = root.querySelector('moz-box-button[data-l10n-id="cuqui-open-updates"], moz-box-button#cuquiOpenUpdates, moz-box-button[label="Open Cuqui Settings for updates"]');
+      if (match) return match;
+      for (const element of root.querySelectorAll("*")) {
+        if (!element.shadowRoot) continue;
+        const found = findUpdateButton(element.shadowRoot);
+        if (found) return found;
+      }
+      return null;
+    };
+    if (!await waitForTabReady(prefsTab, tab => {
+      link = findUpdateButton(tab.linkedBrowser.contentDocument);
+      return Boolean(link?.shadowRoot?.querySelector("button"));
+    })) throw new Error("Native Cuqui Updates button did not render");
 
-    if (themeTab.linkedBrowser.currentURI?.spec !== pageUrl("theme") + "#updates" || win.gURLBar.value !== "") {
-      throw new Error("Cuqui settings should have an empty address bar");
+    link.shadowRoot.querySelector("button").click();
+    const updatesReady = tab => {
+      const doc = tab?.linkedBrowser?.contentDocument;
+      return tab !== prefsTab &&
+        tab?.linkedBrowser?.currentURI?.spec === pageUrl("theme") + "#updates" &&
+        doc?.querySelector('[data-settings-category="updates"][aria-current="page"]') &&
+        doc.querySelector(".update-card");
+    };
+    if (!await waitForTabReady(prefsTab, () => updatesReady(win.gBrowser.selectedTab))) {
+      throw new Error("Native Cuqui Updates button did not open the update settings");
     }
-    report.updateSettingsLinkWorks = Boolean(
-      themeTab.linkedBrowser.contentDocument?.getElementById("updates") &&
-      themeTab.linkedBrowser.contentDocument?.querySelector('[data-settings-category="updates"][aria-current="page"]') &&
-      themeTab.linkedBrowser.contentDocument?.querySelector(".update-card") &&
-      openOrFocusWebUIPage(win, "theme") === themeTab
-    );
+    const themeTab = win.gBrowser.selectedTab;
+    if (win.gURLBar.value !== "" || openOrFocusWebUIPage(win, "theme") !== themeTab) {
+      throw new Error("Cuqui settings should reuse its tab and have an empty address bar");
+    }
 
     const appearanceLink = themeTab.linkedBrowser.contentDocument.querySelector('[data-settings-category="appearance"]');
     if (!appearanceLink) throw new Error("Settings category navigation missing");
@@ -2402,6 +2426,20 @@ async function runSmokeTest(win) {
       tab.linkedBrowser.currentURI?.spec === pageUrl("theme") + "#appearance"
     ))) {
       throw new Error("Appearance settings did not open from the sidebar");
+    }
+    win.gBrowser.selectedTab = prefsTab;
+    const tabCount = win.gBrowser.tabs.length;
+    link.shadowRoot.querySelector("button").click();
+    if (!await waitForTabReady(themeTab, tab => win.gBrowser.selectedTab === tab && updatesReady(tab)) ||
+        win.gBrowser.tabs.length !== tabCount) {
+      throw new Error("Native Updates button did not reuse settings at the Updates category");
+    }
+    report.updateSettingsLinkWorks = true;
+    win.gBrowser.removeTab(prefsTab);
+    themeTab.linkedBrowser.contentDocument.querySelector('[data-settings-category="appearance"]').click();
+    if (!await waitForTabReady(themeTab, tab =>
+      tab.linkedBrowser.contentDocument.querySelector(".theme-create"))) {
+      throw new Error("Appearance could not be reopened after Updates");
     }
     const designerButton = themeTab.linkedBrowser.contentDocument.querySelector(".theme-create")?.closest("button");
     if (!designerButton) throw new Error("Theme designer launcher missing");
@@ -2617,6 +2655,10 @@ function trackCloseCorner(win) {
 }
 
 export const CuquiChrome = {
+  openUpdates(win) {
+    return openOrFocusWebUIPage(win, "theme", "#updates");
+  },
+
   init(win) {
     if (!win || win.closed) {
       return;
@@ -2636,9 +2678,18 @@ export const CuquiChrome = {
       const doc = event.target;
       if (doc?.documentURI?.startsWith(CUQUI_WEBUI_BASE)) attachWebUIBridge(doc);
     };
+    const connectSelectedPage = () => {
+      const doc = win.gBrowser.selectedBrowser?.contentDocument;
+      if (doc?.documentURI?.startsWith(CUQUI_WEBUI_BASE)) attachWebUIBridge(doc);
+    };
     win.gBrowser.addEventListener("DOMContentLoaded", connectPage, true);
-    win.__cuquiRemovePageListener = () =>
+    win.gBrowser.addEventListener("pageshow", connectPage, true);
+    win.gBrowser.tabContainer.addEventListener("TabSelect", connectSelectedPage);
+    win.__cuquiRemovePageListener = () => {
       win.gBrowser.removeEventListener("DOMContentLoaded", connectPage, true);
+      win.gBrowser.removeEventListener("pageshow", connectPage, true);
+      win.gBrowser.tabContainer.removeEventListener("TabSelect", connectSelectedPage);
+    };
     // The home page may have loaded before delayed startup installed the observer.
     for (const browser of win.gBrowser.browsers) {
       routeHome(browser);
