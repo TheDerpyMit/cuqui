@@ -20,6 +20,7 @@ MOZ_SRC_FILES += [
     "CuquiSpaces.sys.mjs",
     "CuquiTypingEvent.sys.mjs",
     "CuquiUpdates.sys.mjs",
+    "CuquiWindowsDefault.sys.mjs",
 ]
 
 JS_PREFERENCE_FILES += [

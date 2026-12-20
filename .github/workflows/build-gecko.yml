@@ -47,8 +47,8 @@ jobs:
         run: cargo test --workspace
       - name: Test media protection and tab discarding
         run: node --test gecko/scripts/test_media_protection.mjs
-      - name: Test Windows update metadata
-        run: node --test gecko/scripts/test_updates.mjs
+      - name: Test Windows update metadata and default app registration
+        run: node --test gecko/scripts/test_updates.mjs gecko/scripts/test_windows_default.mjs
       - name: Test browser package manifest and preferences
         run: python3 -m unittest discover -s gecko/scripts -p test_package_checks.py
       - name: Test new tab layout and widget positions

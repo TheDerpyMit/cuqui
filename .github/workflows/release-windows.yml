@@ -60,7 +60,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm --prefix webui audit --audit-level=high
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node --experimental-strip-types --test webui/tests/home.mjs gecko/scripts/test_media_protection.mjs gecko/scripts/test_updates.mjs
+          node --experimental-strip-types --test webui/tests/home.mjs gecko/scripts/test_media_protection.mjs gecko/scripts/test_updates.mjs gecko/scripts/test_windows_default.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm --prefix webui run build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -127,6 +127,9 @@ jobs:
         run: |
           if (-not (Test-Path -LiteralPath $env:CUQUI_INSTALLER)) { throw "Windows installer missing" }
           if ((Get-Item -LiteralPath $env:CUQUI_INSTALLER).Length -lt 50MB) { throw "Installer unexpectedly small" }
+      - name: Verify Windows default-browser registration and uninstall
+        shell: pwsh
+        run: python gecko/scripts/verify_windows_installer.py $env:CUQUI_INSTALLER
       - name: Stage official release files
         uses: actions/upload-artifact@v4
         with:

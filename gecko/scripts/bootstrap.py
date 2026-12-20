@@ -297,6 +297,28 @@ def apply_native_settings_overrides(src_dir: Path) -> None:
             raise RuntimeError(f"Settings patch anchor missing or ambiguous in {path}: {old!r}")
         path.write_text(source.replace(old, new, 1), encoding="utf-8")
 
+    # Windows artifact builds use our per-user Inno installer, not Firefox's
+    # uninstall/helper.exe. Let Windows apply the user's choice through Settings.
+    replace_once(
+        "browser/components/shell/ShellService.sys.mjs",
+        "    // On Windows, our best chance is to set UserChoice, so try that first.",
+        """    if (AppConstants.platform == "win") {
+      const { requestWindowsDefaultBrowser } = ChromeUtils.importESModule(
+        "moz-src:///browser/components/cuqui/CuquiWindowsDefault.sys.mjs"
+      );
+      try {
+        requestWindowsDefaultBrowser();
+      } catch (error) {
+        Services.prompt.alert(null, "Cuqui Browser",
+          "Could not register Cuqui or open Windows Default Apps. Reinstall Cuqui, then try Settings > Apps > Default apps.");
+        throw error;
+      }
+      return;
+    }
+
+    // Non-Windows platforms retain the upstream shell path.""",
+    )
+
     preferences = "browser/components/preferences/preferences.js"
     # Omit these groups at registration time so they do not render or appear
     # in settings search. The icon feature and data reporting prefs are also
