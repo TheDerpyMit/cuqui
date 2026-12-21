@@ -133,20 +133,17 @@ jobs:
       - name: Build & Package Cuqui Browser (Gecko Artifact Mode)
         if: runner.os != 'Windows'
         run: python gecko/scripts/build.py --mode artifact --package
-      - name: Install MozillaBuild (Windows)
+      - name: Fetch Firefox and install MozillaBuild in parallel
         if: runner.os == 'Windows'
         shell: pwsh
-        run: |
-          Invoke-WebRequest https://ftp.mozilla.org/pub/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe -OutFile mb.exe
-          $installer = Start-Process -FilePath .\mb.exe -ArgumentList '/S' -Wait -PassThru
-          if ($installer.ExitCode -ne 0) { throw "MozillaBuild installer exited with $($installer.ExitCode)" }
+        run: ./gecko/scripts/prepare_windows.ps1
       - name: Build & Package Cuqui Browser (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $env:MOZILLABUILD = 'C:\mozilla-build'
           $env:PATH = "C:\mozilla-build\msys2\usr\bin;C:\mozilla-build\bin;$env:USERPROFILE\.cargo\bin;" + $env:PATH
-          python gecko/scripts/build.py --mode artifact --package
+          python gecko/scripts/build.py --mode artifact --package --skip-fetch
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           $zip = Get-ChildItem gecko/obj-artifact/dist/*.win64.zip |

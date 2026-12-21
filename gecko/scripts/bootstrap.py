@@ -679,7 +679,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Bootstrap Cuqui Browser on Firefox/Gecko.")
     parser.add_argument("--skip-fetch", action="store_true", help="Do not fetch from GitHub.")
     parser.add_argument("--skip-webui", action="store_true", help="Reuse existing webui/dist.")
+    parser.add_argument("--checkout-only", action="store_true", help="Prepare Firefox before building Cuqui.")
     args = parser.parse_args()
+
+    if args.checkout_only:
+        gecko = Path(__file__).resolve().parents[1]
+        version = parse_version_file(gecko / "VERSION")
+        ensure_firefox_checkout(gecko / "src/firefox", version["FIREFOX_REPO"],
+                                version["FIREFOX_COMMIT"], args.skip_fetch)
+        return 0
 
     src_dir = bootstrap(skip_fetch=args.skip_fetch, skip_webui=args.skip_webui)
     print(f"\nBootstrap complete. Firefox + Cuqui tree ready at: {src_dir}")
