@@ -183,6 +183,14 @@ test("matching Windows release uses the Gecko platform version and skips downloa
   assert.equal((await h.api.prepare()).status, "current");
 });
 
+test("portable release compares its embedded run even without an installer marker", async () => {
+  const h = harness();
+  h.context.IOUtils.exists = async () => false;
+  h.releases[0] = release("162.0.1", 27, 2);
+  const result = await h.api.prepare({ engine: "162.0.1", releaseRun: 27, attempt: 2 });
+  assert.equal(result.status, "current");
+});
+
 test("failed checks never confirm the installed release and can be retried", async () => {
   const h = harness();
   const fetch = h.context.fetch;

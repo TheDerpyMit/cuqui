@@ -6,11 +6,33 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from bootstrap import version_cuqui_chrome
+from bootstrap import build_metadata, version_cuqui_chrome
+from firefox_release import patch_level
 from package_checks import include_cuqui_package_files, verify_windows_package_preferences
 
 
 class PackageChecksTest(unittest.TestCase):
+    def test_release_identity(self):
+        info = {"FIREFOX_VERSION": "162.0.2", "SECURITY_VERSION": "162.0.1",
+                "SECURITY_DATE": "2026-12-10"}
+        env = {"GITHUB_RUN_NUMBER": "27", "GITHUB_RUN_ATTEMPT": "2"}
+        self.assertEqual(build_metadata(info, env)["releaseRun"], 0)
+        env["CUQUI_RELEASE_TAG"] = "v0.2.4-alpha"
+        build = build_metadata(info, env)
+        self.assertEqual(build["cuqui"], "v0.2.4-alpha (build 27.2)")
+        self.assertEqual((build["releaseRun"], build["attempt"]), (27, 2))
+        self.assertEqual((build["engine"], build["patch"], build["date"]),
+                         ("162.0.2", "162.0.1", "2026-12-10"))
+        env["CUQUI_RELEASE_TAG"] = "main"
+        with self.assertRaises(ValueError):
+            build_metadata(info, env)
+
+    def test_latest_included_security_release(self):
+        notices = "Fixed in Firefox 162.0.3< Fixed in Firefox 162.0.1< Fixed in Firefox 162<"
+        releases = {"firefox-162.0.1": {"date": "2026-12-10"}}
+        self.assertEqual(patch_level("162.0.2", notices, releases), ("162.0.1", "2026-12-10"))
+        self.assertEqual(patch_level("162.0.2", "", releases), ("", ""))
+
     def test_manifest_includes_cuqui_files_idempotently(self):
         original = (
             "@BINPATH@/@DLL_PREFIX@xul@DLL_SUFFIX@\n"

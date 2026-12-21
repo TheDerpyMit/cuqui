@@ -105,7 +105,7 @@ export const CuquiUpdates = {
     return { ...updateState };
   },
 
-  async prepare() {
+  async prepare(build = {}) {
     if (Services.appinfo.OS !== "WINNT" || !Services.appinfo.XPCOMABI.startsWith("x86_64-")) {
       return publish("unsupported");
     }
@@ -127,6 +127,13 @@ export const CuquiUpdates = {
           installed.run = stamp.run;
           installed.attempt = stamp.attempt;
         }
+      }
+      const portable = installed.run === 0;
+      // Portable ZIPs have no installer marker. Only release workflow runs
+      // share the sequence used by published Windows installer names.
+      if (build.engine === installed.version && build.releaseRun > 0) {
+        installed.run = build.releaseRun;
+        installed.attempt = build.attempt;
       }
       const update = findUpdate(await fetchReleases(), installed);
       if (!update) return publish("current");
@@ -156,7 +163,7 @@ export const CuquiUpdates = {
           (await IOUtils.computeHexDigest(installer, "sha256")).toLowerCase() !== update.digest) {
         throw new Error("The installer did not match the GitHub release checksum");
       }
-      preparedUpdate = { ...update, installer, workingDir, portable: installed.run === 0 };
+      preparedUpdate = { ...update, installer, workingDir, portable };
       return ready(preparedUpdate);
     } catch (error) {
       const phase = updateState.status;

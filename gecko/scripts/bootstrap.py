@@ -6,7 +6,6 @@ import argparse
 import hashlib
 import json
 import os
-import tomllib
 import base64
 import platform
 import re
@@ -623,6 +622,20 @@ def version_cuqui_chrome(src_dir: Path) -> Path:
     return versioned
 
 
+def build_metadata(info, env):
+    tag = env.get("CUQUI_RELEASE_TAG", "")
+    if tag and not re.fullmatch(r"v[0-9]+(?:\.[0-9]+){1,3}(?:-[A-Za-z0-9.-]+)?", tag):
+        raise ValueError("Invalid Cuqui release tag")
+    run = int(env.get("GITHUB_RUN_NUMBER", "0"))
+    attempt = int(env.get("GITHUB_RUN_ATTEMPT", "1"))
+    version = tag or ("Development" if run else "Local build")
+    if run:
+        version += f" (build {run}.{attempt})"
+    return dict(alpha=env.get("CUQUI_ALPHA", "1") != "0", cuqui=version,
+                releaseRun=run if tag else 0, attempt=attempt, engine=info["FIREFOX_VERSION"],
+                patch=info.get("SECURITY_VERSION", ""), date=info.get("SECURITY_DATE", ""))
+
+
 def bootstrap(skip_fetch: bool = False, skip_webui: bool = False) -> Path:
     repo_root = Path(__file__).resolve().parent.parent.parent
     gecko_dir = repo_root / "gecko"
@@ -646,12 +659,7 @@ def bootstrap(skip_fetch: bool = False, skip_webui: bool = False) -> Path:
     apply_branding_overlay(repo_root, src_dir)
     apply_browser_labels(src_dir)
     apply_cuqui_component_overlay(repo_root, src_dir)
-    workspace = tomllib.loads((repo_root / "Cargo.toml").read_text(encoding="utf-8"))
-    version = workspace["workspace"]["package"]["version"]
-    if os.getenv("GITHUB_RUN_NUMBER"):
-        version += f" (build {os.environ['GITHUB_RUN_NUMBER']}.{os.getenv('GITHUB_RUN_ATTEMPT', '1')})"
-    metadata = dict(alpha=os.getenv("CUQUI_ALPHA", "1") != "0", cuqui=version, patch=version_info.get("SECURITY_VERSION", ""),
-                    date=version_info.get("SECURITY_DATE", ""))
+    metadata = build_metadata(version_info, os.environ)
     chrome = src_dir / "browser/components/cuqui/CuquiChrome.sys.mjs"
     marker = "/* CUQUI_BUILD */ {}"
     source = chrome.read_text(encoding="utf-8")

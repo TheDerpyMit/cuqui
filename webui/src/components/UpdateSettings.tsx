@@ -39,8 +39,8 @@ export function UpdateSettings({ windows }: { windows: boolean }) {
   const info = useMemo(() => {
     try { return bridge?.buildInfo?.(); } catch { return undefined; }
   }, [bridge]);
-  const month = info?.date && new Date(info.date).toLocaleDateString(undefined, {
-    month: 'long', year: 'numeric', timeZone: 'UTC',
+  const patchDate = info?.date && new Date(info.date).toLocaleDateString(undefined, {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
   });
   const [state, setState] = useState<CuquiUpdateState>(() => {
     if (!windows) return { status: 'unsupported' };
@@ -177,7 +177,7 @@ export function UpdateSettings({ windows }: { windows: boolean }) {
       <dl className="build-versions">
         <dt>Cuqui</dt><dd>{info.cuqui}</dd>
         <dt>Gecko</dt><dd>{info.gecko}</dd>
-        <dt>Security fixes</dt><dd>{month && info.patch ? `${month} · Firefox ${info.patch}` : 'Unverified'}</dd>
+        <dt>Security fixes</dt><dd>{patchDate && info.patch ? `${patchDate} · Firefox ${info.patch}` : 'Unverified'}</dd>
       </dl>
     </>}
   </>;

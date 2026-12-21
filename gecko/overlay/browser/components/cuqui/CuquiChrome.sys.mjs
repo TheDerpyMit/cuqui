@@ -1126,7 +1126,10 @@ function attachWebUIBridge(doc) {
 
     buildInfo() {
       const build = BUILD;
-      return Cu.cloneInto({ ...build, gecko: Services.appinfo.platformVersion }, contentWin);
+      const gecko = Services.appinfo.platformVersion;
+      const verified = build.engine === gecko;
+      return Cu.cloneInto({ ...build, gecko, patch: verified ? build.patch : "",
+        date: verified ? build.date : "" }, contentWin);
     },
 
     getUpdateState() {
@@ -1134,7 +1137,7 @@ function attachWebUIBridge(doc) {
     },
 
     async prepareUpdate() {
-      return Cu.cloneInto(await CuquiUpdates.prepare(), contentWin);
+      return Cu.cloneInto(await CuquiUpdates.prepare(BUILD), contentWin);
     },
 
     getKeyboardSounds() {
@@ -2115,7 +2118,7 @@ async function captureWindowPng(win, outFile) {
 
 // Only invoked by benchmark.py in an isolated smoke-test process.
 async function runBenchmark(win) {
-  const report = { metrics: {}, gecko: Services.appinfo.version, build: BUILD.cuqui };
+  const report = { metrics: {}, gecko: Services.appinfo.platformVersion, build: BUILD.cuqui };
   const { metrics } = report;
   const browser = win.gBrowser;
   const now = () => win.performance.now();
