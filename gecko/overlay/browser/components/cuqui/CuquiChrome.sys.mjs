@@ -62,15 +62,25 @@ function cursorCSS(icons) {
     }
     return `url("${url}") ${x} ${y}`;
   });
+  // A rule on the root alone loses to any cursor declared on a descendant.
+  // Inherit at user priority so nested icons follow their button or editor.
   return `
-    :root, body, #navigator-toolbox { cursor: ${normal}, auto !important; }
-    :any-link, button:enabled, summary, [role="button"], toolbarbutton, .tabbrowser-tab,
-    input:is([type="button"], [type="submit"], [type="checkbox"], [type="radio"]):enabled {
+    *, *::before, *::after { cursor: inherit !important; }
+    :root { cursor: ${normal}, auto !important; }
+    :any-link, button:enabled, summary, select:enabled, label[for], toolbarbutton,
+    .tabbrowser-tab, menu, menuitem, [onclick], [role="button"], [role="link"],
+    [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"],
+    input:is([type="button"], [type="submit"], [type="reset"], [type="image"],
+      [type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"]):enabled {
       cursor: ${link}, pointer !important;
     }
     textarea, input:is(:not([type]), [type="text"], [type="search"], [type="email"],
       [type="password"], [type="tel"], [type="url"], [type="number"]),
-    [contenteditable="true"], #urlbar-input { cursor: ${text}, text !important; }
+    [contenteditable]:not([contenteditable="false"]), [role="textbox"], #urlbar-input {
+      cursor: ${text}, text !important;
+    }
+    :disabled, [aria-disabled="true"] { cursor: ${normal}, default !important; }
+    splitter, .split-view-splitter, [role="separator"] { cursor: revert !important; }
   `;
 }
 
@@ -2586,12 +2596,24 @@ async function runSmokeTest(win) {
       throw new Error("Appearance settings did not open from the sidebar");
     }
     const cursorDoc = themeTab.linkedBrowser.contentDocument;
+    const checkWebCursor = async expected => {
+      if (!httpTab) throw new Error("Missing HTTP cursor test page");
+      win.gBrowser.selectedTab = httpTab;
+      try {
+        if (!await waitForTabReady(httpTab, tab =>
+          tab.linkedBrowser.contentTitle === "Cuqui cursor " + expected
+        )) throw new Error("HTTP cursor check failed for " + expected + ": " + httpTab.linkedBrowser.contentTitle);
+      } finally {
+        win.gBrowser.selectedTab = themeTab;
+      }
+    };
     const cursorBefore = win.getComputedStyle(win.document.documentElement).cursor;
     cursorDoc.querySelector('[data-cursor="Ember"]').click();
     if (!await waitForTabReady(themeTab, () =>
       win.getComputedStyle(win.document.documentElement).cursor.includes("data:image/png") &&
       cursorDoc.defaultView.getComputedStyle(cursorDoc.querySelector('[data-cursor="Ember"]')).cursor.includes("data:image/png")
     )) throw new Error("Custom cursor did not reach browser chrome and settings");
+    await checkWebCursor("preset");
     // Build a PNG-backed Windows CUR with a known hotspot from the wallpaper fixture.
     const cursorWin = cursorDoc.defaultView;
     const header = new Uint8Array([0, 0, 2, 0, 1, 0, 16, 16, 0, 0, 3, 0, 4, 0,
@@ -2613,10 +2635,12 @@ async function runSmokeTest(win) {
       const icon = readCursors().icons[0];
       return icon.x === 6 && icon.y === 8 && icon.url === cursorPreview.src;
     })) throw new Error("Cursor hotspot was not scaled with the image");
+    await checkWebCursor("custom");
     cursorDoc.querySelector('[data-cursor="System"]').click();
     if (!await waitForTabReady(themeTab, () =>
       win.getComputedStyle(win.document.documentElement).cursor === cursorBefore
     )) throw new Error("System cursor was not restored");
+    await checkWebCursor("system");
     win.gBrowser.selectedTab = prefsTab;
     const tabCount = win.gBrowser.tabs.length;
     clickUpdates();

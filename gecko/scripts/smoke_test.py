@@ -54,6 +54,9 @@ def start_test_server() -> tuple[socketserver.TCPServer, dict[str, int], int]:
                 body = (
                     b"<!doctype html><html><head><title>Cuqui Smoke Test</title></head>"
                     b"<body><h1>Cuqui Gecko Test</h1>"
+                    b'<style>* { cursor: crosshair !important }</style>'
+                    b'<a href="#test"><span>Link</span></a><button><b>Button</b></button>'
+                    b'<input type="text"><iframe srcdoc="<p style=cursor:wait!important>Frame</p>"></iframe>'
                     b'<script src="/ok.js"></script>'
                     b"</body></html>"
                 )
@@ -67,7 +70,29 @@ def start_test_server() -> tuple[socketserver.TCPServer, dict[str, int], int]:
             if path == "/ok.js":
                 with lock:
                     counts["ok_hits"] += 1
-                body = b"window.__cuquiOk = true;"
+                body = b"""
+                  window.__cuquiOk = true;
+                  function checkCursor() {
+                    const frame = document.querySelector("iframe").contentDocument?.querySelector("p");
+                    if (!frame || document.hidden) return;
+                    const cursors = ["h1", "a span", "button b", "input"].map(
+                      selector => getComputedStyle(document.querySelector(selector)).cursor
+                    );
+                    cursors.push(frame.ownerDocument.defaultView.getComputedStyle(frame).cursor);
+                    const [normal, link, button, text, nested] = cursors;
+                    let result = "pending";
+                    if (cursors.slice(0, 4).every(c => c === "crosshair") && nested === "wait") {
+                      result = "system";
+                    } else if (cursors.every(c => c.includes("data:image/png")) &&
+                               nested === normal && button === link && link.endsWith("pointer") &&
+                               text.endsWith("text") && normal.endsWith("auto")) {
+                      result = normal.includes(" 6 8,") ? "custom" : "preset";
+                    }
+                    const title = "Cuqui cursor " + result;
+                    if (document.title !== title) document.title = title;
+                  }
+                  setInterval(checkCursor, 100);
+                """
                 self.send_response(200)
                 self.send_header("Content-Type", "application/javascript")
                 self.send_header("Content-Length", str(len(body)))
