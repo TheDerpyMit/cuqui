@@ -1,9 +1,10 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { Check, Code2, Pause, Play, Plus, Search } from 'lucide-react';
 import type { CuquiGeckoBridge } from '../bridge/gecko';
 import { getThemeMeta, SHADER_MOODS, type SavedEffect, type ShaderMood, type ThemeId } from '../data/themes';
 import { ShaderBackdrop } from './ShaderBackdrop';
 import { EffectCanvas, type Palette } from './EffectCanvas';
+import './designer.css';
 import './effects.css';
 
 const example = `vec3 effect(vec2 uv, float time) {
@@ -148,6 +149,8 @@ export function EffectDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
     initial.customId || initial.firefoxTheme?.active ? initial.firefoxTheme.shaderColors : meta.meshColors;
   const editing = initial.effects?.find(e => e.id === bridge.editingId());
   const [name, setName] = useState(editing?.label ?? '');
+  const [showSample, setShowSample] = useState(true);
+  const gutter = useRef<HTMLPreElement>(null);
   const [draft, setDraft] = useState(editing?.source ?? example);
   const [compiled, setCompiled] = useState(editing?.source ?? example);
   const [result, setResult] = useState({ source: '', error: '' });
@@ -187,7 +190,11 @@ export function EffectDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
     <main className="designer effect-designer">
       <section className="effect-stage" style={{ background: colors[0] }}>
         <EffectCanvas colors={colors} source={compiled} paused={paused} onResult={report} />
-        <Sample />
+        {showSample && <Sample />}
+        <button className="effect-overlay-toggle" type="button" aria-pressed={showSample}
+          onClick={() => setShowSample(!showSample)}>
+          {showSample ? 'Hide search bar' : 'Show search bar'}
+        </button>
         <button
           type="button"
           aria-label={paused ? 'Play preview' : 'Pause preview'}
@@ -216,26 +223,37 @@ export function EffectDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
           />
         </label>
         <div className="effect-code-head">
-          <label htmlFor="fragment">Fragment GLSL</label>
-          <button type="button" onClick={() => setDraft(example)}>
-            Reset example
+          <label htmlFor="fragment"><Code2 size={16} /> Fragment shader</label>
+          <button type="button" onClick={() => setDraft(editing?.source ?? example)}>
+            {editing ? 'Revert changes' : 'Reset example'}
           </button>
         </div>
-        <textarea
-          id="fragment"
-          maxLength={8192}
-          value={draft}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoComplete="off"
-          onChange={(e) => setDraft(e.target.value)}
-        />
-        <small>
-          Use a loop-free vec3 effect(vec2 uv, float time). UV runs from 0 to 1. Time is in seconds.
-          Resolution is available as vec2 resolution.
+        <div className="effect-source">
+          <pre aria-hidden="true" ref={gutter}>
+            {draft.split('\n').map((_, i) => i + 1).join('\n')}
+          </pre>
+          <textarea
+            id="fragment"
+            maxLength={8192}
+            value={draft}
+            wrap="off"
+            spellCheck={false}
+            autoCapitalize="off"
+            autoComplete="off"
+            aria-invalid={!pending && !!error}
+            aria-describedby="shader-help shader-status"
+            onScroll={e => {
+              if (gutter.current) gutter.current.scrollTop = e.currentTarget.scrollTop;
+            }}
+            onChange={e => setDraft(e.target.value)}
+          />
+        </div>
+        <small id="shader-help">
+          Return an RGB color from <code>vec3 effect(vec2 uv, float time)</code> without loops.
+          UV spans 0 to 1, time is in seconds and resolution is in pixels.
         </small>
-        <output role="status" data-error={(!pending && !!error) || !!message}>
-          {message || (pending ? 'Compiling…' : error || 'Ready to save')}
+        <output id="shader-status" role="status" data-error={(!pending && !!error) || !!message}>
+          {message || (pending ? 'Compiling…' : error || (name.trim() ? 'Ready to save' : 'Enter a name to save your effect.'))}
         </output>
         <footer>
           <button type="button" onClick={() => window.close()}>
