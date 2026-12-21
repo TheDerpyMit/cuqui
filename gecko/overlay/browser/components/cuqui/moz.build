@@ -18,6 +18,8 @@ MOZ_SRC_FILES += [
     "CuquiResources.sys.mjs",
     "CuquiSearch.sys.mjs",
     "CuquiSpaces.sys.mjs",
+    "CuquiSpotify.sys.mjs",
+    "CuquiSpotifyChild.sys.mjs",
     "CuquiTypingEvent.sys.mjs",
     "CuquiUpdates.sys.mjs",
     "CuquiWindowsDefault.sys.mjs",

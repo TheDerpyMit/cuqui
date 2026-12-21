@@ -12,6 +12,7 @@ import { CuquiNative } from "moz-src:///browser/components/cuqui/CuquiNative.sys
 import { CuquiAddons } from "moz-src:///browser/components/cuqui/CuquiAddons.sys.mjs";
 import { attachBangs, matchBang } from "moz-src:///browser/components/cuqui/CuquiBangs.sys.mjs";
 import { CuquiBrowserEffects } from "moz-src:///browser/components/cuqui/CuquiBrowserEffects.sys.mjs";
+import { registerSpotify } from "moz-src:///browser/components/cuqui/CuquiSpotify.sys.mjs";
 import { CuquiKeyboard } from "moz-src:///browser/components/cuqui/CuquiKeyboard.sys.mjs";
 import { CuquiResources } from "moz-src:///browser/components/cuqui/CuquiResources.sys.mjs";
 import { toggleQuickSearch } from "moz-src:///browser/components/cuqui/CuquiSearch.sys.mjs";
@@ -732,6 +733,7 @@ function buildStateSnapshot(win) {
     activeSpace: win ? CuquiSpaces.getActiveSpace(win) : "personal",
     nativeRustLoaded: CuquiNative.isNativeLoaded(),
     rustVersion: CuquiNative.version(),
+    spotifyAdBlock: Services.prefs.getBoolPref("cuqui.spotifyAdBlock", false),
     idleSleepMs: Services.prefs.getIntPref("cuqui.idleSleepMs", 300000),
   };
 }
@@ -1243,6 +1245,14 @@ function attachWebUIBridge(doc) {
           win?.gBrowser?.selectedBrowser?.contentWindow !== contentWin ||
           !contentWin.windowUtils.isHandlingUserInput) return false;
       return CuquiBrowserEffects.preview(win, action);
+    },
+
+    setSpotifyAdBlock(enabled) {
+      if (typeof enabled !== "boolean" || doc.documentURI.split("#")[0] !== pageUrl("theme") ||
+          getChromeWin()?.gBrowser?.selectedBrowser?.contentWindow !== contentWin ||
+          !contentWin.windowUtils.isHandlingUserInput) return;
+      Services.prefs.setBoolPref("cuqui.spotifyAdBlock", enabled);
+      broadcastState();
     },
 
     getBrowserSounds() {
@@ -2985,6 +2995,7 @@ export const CuquiChrome = {
       }
       cursorsLoaded = true;
     }
+    try { registerSpotify(); } catch (error) { console.warn("Cuqui Spotify unavailable", error); }
     CuquiKeyboard.init(win);
     CuquiResources.init(win);
     CuquiBrowserEffects.init(win);

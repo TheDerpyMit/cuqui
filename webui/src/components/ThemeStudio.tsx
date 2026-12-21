@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Check, Plus, Palette, PanelTop, House, Layers, Gauge, Volume2, Download, Settings, ChevronRight } from 'lucide-react';
 import type { AppearancePatch, FirefoxThemeState, SavedTheme } from '../bridge/gecko';
 import { CustomActions, EffectGallery } from './Effects';
+import { LayoutPicker, GlassPreview } from './WindowPreviews';
 import { CursorSettings } from './CursorSettings';
 import { UpdateSettings } from './UpdateSettings';
 import { KeyboardSoundSettings } from './KeyboardSoundSettings';
@@ -46,6 +47,7 @@ interface ThemeStudioProps extends SpaceProps {
   onAppearance?: (patch: AppearancePatch) => void;
   nativeRustLoaded?: boolean;
   rustVersion?: string;
+  spotifyAdBlock?: boolean;
   idleSleepMs?: number;
   onSelectIdleSleepMs?: (ms: number) => void;
   onNavigate?: (url: string) => void;
@@ -85,6 +87,7 @@ export function ThemeStudio({
   firefoxTheme, preferCuquiTheme = true, savedThemes = [], customId,
   nativeRustLoaded = false,
   rustVersion = 'cuqui-core 0.1.0',
+  spotifyAdBlock = false,
   idleSleepMs = 300_000,
   onSelectIdleSleepMs,
   onNavigate,
@@ -212,13 +215,7 @@ export function ThemeStudio({
         {window.cuquiGecko?.getCursors && <CursorSettings />}
         </>}
         {category.id === 'layout' && <>
-        <label>Tab layout
-          <select value={layout} onChange={e => onSelectLayout(e.target.value as ChromeLayout)}>
-            <option value="compact-top-bar">Top bar</option>
-            <option value="vertical-sidebar">Sidebar</option>
-            <option value="collapsed-sidebar">Compact sidebar</option>
-          </select>
-        </label>
+        <LayoutPicker layout={layout} select={onSelectLayout} />
         {onAppearance && <>
           <label>Frameless mode (Ctrl + Alt + F)
             <input type="checkbox" role="switch" checked={frameless}
@@ -236,11 +233,15 @@ export function ThemeStudio({
             <span aria-hidden="true">{glassRadius}px</span>
           </span>
         </label>}
-        {windows && onAppearance && <label>
+        {windows && onAppearance && <div className="glass-choice">
+          <label>
           <span>Live Glass<small>Blur the desktop behind the frame. Enable Transparency effects in Windows.</small></span>
           <input type="checkbox" role="switch" checked={!!liveGlass}
             onChange={e => onAppearance({ liveGlass: e.target.checked })} />
-        </label>}
+          </label>
+          <GlassPreview layout={layout} enabled={!!liveGlass} radius={glassRadius}
+            color={glassFollowTheme ? 'var(--bg-canvas-mid)' : frostColor} tint={frostTint} />
+        </div>}
         {windows && onAppearance && liveGlass && <>
           <label>Follow browser theme
             <input type="checkbox" role="switch" checked={glassFollowTheme}
@@ -284,6 +285,11 @@ export function ThemeStudio({
         {category.id === 'sounds' && <KeyboardSoundSettings />}
         {category.id === 'updates' && <UpdateSettings windows={!!windows} />}
         {category.id === 'browser' && <>
+          {geckoMode && <label>
+            <span>Spotify AD-Block<small>Hide display ads and mute detected ads on open.spotify.com. Ads may still play silently. Embedded players are excluded.</small></span>
+            <input type="checkbox" role="switch" aria-label="Spotify AD-Block" checked={spotifyAdBlock}
+              onChange={event => window.cuquiGecko?.setSpotifyAdBlock(event.target.checked)} />
+          </label>}
         {onNavigate && <button onClick={() => onNavigate('about:preferences')}>
           General settings <ArrowUpRight size={16} />
         </button>}

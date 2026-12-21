@@ -20,6 +20,7 @@ export const Widgets = {
   habits: ['Habits', 7, 6],
   pic: ['Picture', 6, 6],
   text: ['Floating text', 6, 3],
+  custom: ['Custom widget', 8, 6],
   quote: ['Quotes', 10, 6],
 } as const;
 export type Kind = keyof typeof Widgets;
@@ -65,6 +66,8 @@ export type Look = Partial<
 >;
 export type Row = { label: string; done: boolean; days: string[] };
 export type Data = {
+  apiAllowed?: boolean;
+  counts?: number[];
   text?: string;
   date?: string;
   media?: string;
@@ -136,7 +139,7 @@ const minimums: Record<Kind, [number, number]> = {
   clock: [150, 48], analog: [96, 96], calendar: [178, 196],
   weather: [242, 188], notes: [136, 80], todo: [170, 104],
   pomodoro: [180, 128], countdown: [172, 68], habits: [208, 128],
-  pic: [84, 84], text: [84, 40], quote: [245, 152],
+  pic: [84, 84], text: [84, 40], quote: [245, 152], custom: [160, 100],
 };
 export type Minimum = { w: number; h: number };
 const defaultWidth = (bucket: Bucket) => bucket === 'sm' ? 600 : bucket === 'md' ? 1200 : 1600;
@@ -434,6 +437,10 @@ export function cleanLayout(raw: unknown, imported = false): Layout {
     const i = create(v.type as Kind, v.id);
     i.look = fillDefaults(v.look);
     i.data = cleanData(v.data, imported);
+    if (i.type === 'custom' && obj(v.data)) {
+      i.data.apiAllowed = !imported && v.data.apiAllowed === true && v.data.text === i.data.text;
+      if (Array.isArray(v.data.counts)) i.data.counts = v.data.counts.slice(0,16).map(n => Number.isSafeInteger(n) ? n : 0);
+    }
     if (obj(v.free))
       for (const b of ['sm', 'md', 'lg'] as const) {
         const p = v.free[b];

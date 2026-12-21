@@ -1,0 +1,80 @@
+.layout-choices, .preferences .glass-choice {
+  margin-block: 6px;
+  padding: 16px;
+  background: var(--bg-canvas-mid);
+  border: 1px solid var(--border-glass-subtle);
+  border-radius: 14px;
+  container-type: inline-size;
+}
+.layout-choices > strong { font-size: 14px; font-weight: 550; }
+.layout-choices > div {
+  display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 14px;
+}
+.preferences .layout-choices button {
+  min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px; align-content: start;
+  color: var(--ink-primary); background: var(--glass-inset);
+  border: 1px solid var(--border-glass); border-radius: 12px;
+}
+.preferences .layout-choices button:hover { background: var(--glass-hover); }
+.preferences .layout-choices button[aria-pressed=true] {
+  border-color: var(--accent-primary);
+  background: color-mix(in srgb, var(--accent-primary) 10%, transparent);
+  box-shadow: inset 0 0 0 1px var(--accent-primary);
+}
+.layout-caption {
+  display: flex; align-items: center; justify-content: space-between; gap: 4px;
+  text-align: start; font-size: 13px; font-weight: 550;
+}
+.layout-caption svg { color: var(--accent-primary); flex: none; }
+.mini-window {
+  display: flex; gap: 6px; padding: 7px; height: clamp(84px, 15cqi, 116px);
+  border: 1px solid var(--border-glass); border-radius: 9px; background: var(--bg-canvas);
+  color: var(--ink-secondary); box-sizing: border-box; overflow: hidden;
+}
+.mini-window[data-layout=compact-top-bar] { flex-direction: column; }
+.mini-tabs { display: flex; flex-direction: column; gap: 4px; width: 33%; }
+.mini-tabs > span {
+  display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 4px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.mini-tabs i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.mini-tabs > span::after { content: ''; height: 3px; flex: 1; border-radius: 3px; background: currentColor; opacity: .45; }
+.mini-tabs > span:first-child { color: var(--accent-primary); background: color-mix(in srgb, currentColor 23%, transparent); }
+[data-layout=compact-top-bar] .mini-tabs { width: 90%; flex-direction: row; }
+[data-layout=compact-top-bar] .mini-tabs > span { flex: 1; }
+[data-layout=collapsed-sidebar] .mini-tabs { width: 16px; }
+[data-layout=collapsed-sidebar] .mini-tabs > span::after { display: none; }
+.mini-document {
+  flex: 1; min-width: 0; padding: 10px; display: grid; align-content: center; gap: 5px;
+  background: var(--bg-canvas-mid); border: 1px solid var(--border-glass-subtle);
+}
+.mini-document span { height: 3px; border-radius: 4px; background: currentColor; opacity: .18; }
+.mini-document span:first-child { width: 42%; height: 5px; opacity: .4; }
+.mini-document span:last-child { width: 70%; }
+.preferences .glass-choice { display: block; }
+.preferences .glass-choice > label { padding: 0; border: 0; margin: 0; }
+.glass-sample {
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; margin-top: 14px; padding: 17px 12% 0;
+  overflow: hidden; border-radius: 10px;
+  background: radial-gradient(ellipse at 68% 130%, #fba34f 0 26%, transparent 27%),
+    linear-gradient(130deg, transparent 36%, #fb9080 36% 52%, transparent 52%),
+    linear-gradient(35deg, #453186, #9382eb 48%, #ffbf99);
+}
+.glass-frame {
+  width: min(100%, 365px); border: 1px solid #ffffff65; border-bottom: 0;
+  border-radius: 13px 13px 0 0; box-shadow: 0 8px 28px #20153555;
+}
+.glass-sample[data-glass=true] .glass-frame { backdrop-filter: blur(13px) saturate(1.25); }
+.glass-frame .mini-window { height: 112px; padding: 12px; background: transparent; border: none; }
+.glass-frame .mini-document { background: var(--bg-canvas); }
+@container (max-width: 450px) {
+  .layout-choices > div { grid-template-columns: 1fr; gap: 7px; }
+  .preferences .layout-choices button { grid-template-columns: 100px 1fr; align-items: center; padding: 8px; }
+  .layout-choices .mini-window { height: 72px; padding: 5px; }
+  .mini-tabs > span { padding: 4px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .layout-choices button, .glass-frame, .mini-document {
+    transition: background-color 200ms ease, border-color 200ms ease, border-radius 180ms ease, backdrop-filter 240ms ease;
+  }
+}

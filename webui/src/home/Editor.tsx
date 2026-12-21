@@ -1,3 +1,4 @@
+import { WidgetStudio } from './WidgetStudio';
 import { useLayoutEffect, useRef, useState, type RefObject, type CSSProperties, type ReactNode } from 'react';
 import { Copy, Trash2, X, Plus, GripVertical } from 'lucide-react';
 import {
@@ -168,6 +169,7 @@ export default function Editor({
   const [error, message] = useState('');
   const [confirm, ask] = useState('');
   const item = layout.items.find((i) => i.id === selected);
+  const [studio, setStudio] = useState<'add' | 'edit' | null>(null);
   const full = layout.items.length >= 48;
   const pinned = !!profile.spaces[space];
   function mutate(fn: (i: Item) => Item, files?: Files) {
@@ -285,6 +287,12 @@ export default function Editor({
   }, [panelPosition]);
   return (
     <aside ref={panel} className="home-panel" aria-label="Customize new tab">
+      {studio && <WidgetStudio initial={studio === 'edit' ? item?.data : undefined}
+        close={() => setStudio(null)} save={value => {
+          if (studio === 'add') add({...create('custom'), data:value});
+          else if (item?.type === 'custom') data(value);
+          setStudio(null);
+        }} />}
       <header>
         <div
           className="home-panel-grip"
@@ -391,6 +399,7 @@ export default function Editor({
             </button>
             {danger('Remove widget')}
           </div>
+          {item.type === 'custom' && <button type="button" onClick={() => setStudio('edit')}>Edit widget code</button>}
           {item.type === 'links' && (
             <>
               <label>
@@ -630,8 +639,9 @@ export default function Editor({
             ))}
           </details>
           <strong>Add widget</strong>
+          <button type="button" disabled={full} className="kit-add" onClick={() => setStudio('add')}><Plus size={15} /> Add Custom Widgets</button>
           <div className="home-library">
-            {kinds.map((k) => (
+            {kinds.filter(k => k !== 'custom').map((k) => (
               <button key={k} disabled={full} onClick={() => add(create(k))}>
                 <span className="widget-sample" aria-hidden="true">
                   <WidgetPreview kind={k} />

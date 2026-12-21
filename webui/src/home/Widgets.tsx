@@ -1,3 +1,4 @@
+import { CustomWidget } from './WidgetStudio';
 // Torii widgets.js / widgets-more.js adapted to React lifecycle and Cuqui services.
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Folder, RefreshCw, X } from 'lucide-react';
@@ -360,6 +361,7 @@ export default function Widget({
 }) {
   const { type, data } = item;
   switch (type) {
+    case 'custom': return <CustomWidget data={data} patch={patch} />;
     case 'quote':
       return <Quote />;
     case 'notes':
