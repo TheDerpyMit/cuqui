@@ -520,6 +520,84 @@ def wire_upstream_hooks(src_dir: Path) -> None:
         )
         browser_action.write_text(source.replace(anchor, unpinned_default), encoding="utf-8")
 
+    # Import extensions from any Chromium-based browser profile folder and
+    # complete staged installs immediately instead of leaving them pending.
+    chrome_migrator = src_dir / "browser/components/migration/ChromeProfileMigrator.sys.mjs"
+    source = chrome_migrator.read_text(encoding="utf-8")
+    cuqui_addons_import = '  CuquiAddons: "moz-src:///browser/components/cuqui/CuquiAddons.sys.mjs",'
+    if cuqui_addons_import not in source:
+        import_anchor = '  FileUtils: "resource://gre/modules/FileUtils.sys.mjs",'
+        if source.count(import_anchor) != 1:
+            raise RuntimeError(f"Migration import anchor missing in {chrome_migrator}")
+        source = source.replace(import_anchor, import_anchor + "\n" + cuqui_addons_import, 1)
+    old_call = "          GetExtensionsResource(aProfile.id, this.constructor.key),"
+    new_call = "          GetExtensionsResource(profileFolder, this.constructor.key),"
+    if new_call not in source:
+        if source.count(old_call) != 1:
+            raise RuntimeError(f"GetExtensionsResource call missing in {chrome_migrator}")
+        source = source.replace(old_call, new_call, 1)
+    old_fn = """async function GetExtensionsResource(aProfileId, aBrowserKey = "chrome") {
+  if (
+    !Services.prefs.getBoolPref(
+      "browser.migrate.chrome.extensions.enabled",
+      false
+    )
+  ) {
+    return null;
+  }
+  let extensions = await lazy.ChromeMigrationUtils.getExtensionList(aProfileId);
+  if (!extensions.length || aBrowserKey !== "chrome") {
+    return null;
+  }"""
+    new_fn = """async function GetExtensionsResource(aProfileFolder, aBrowserKey = "chrome") {
+  if (
+    !Services.prefs.getBoolPref(
+      "browser.migrate.chrome.extensions.enabled",
+      false
+    )
+  ) {
+    return null;
+  }
+  let extensions = await lazy.CuquiAddons.listChromiumExtensions(aProfileFolder);
+  if (!extensions.length) {
+    return null;
+  }"""
+    if new_fn not in source:
+        if source.count(old_fn) != 1:
+            raise RuntimeError(f"GetExtensionsResource implementation missing in {chrome_migrator}")
+        source = source.replace(old_fn, new_fn, 1)
+    chrome_migrator.write_text(source, encoding="utf-8")
+
+    migration_utils = src_dir / "browser/components/migration/MigrationUtils.sys.mjs"
+    source = migration_utils.read_text(encoding="utf-8")
+    if cuqui_addons_import not in source:
+        import_anchor = '  AMBrowserExtensionsImport: "resource://gre/modules/AddonManager.sys.mjs",'
+        if source.count(import_anchor) != 1:
+            raise RuntimeError(f"MigrationUtils import anchor missing in {migration_utils}")
+        source = source.replace(import_anchor, import_anchor + "\n" + cuqui_addons_import, 1)
+    old_stage = """    try {
+      const result = await lazy.AMBrowserExtensionsImport.stageInstalls(
+        migratorKey,
+        extensionIDs
+      );
+      importedAddonIDs = result.importedAddonIDs;
+    } catch (e) {
+      console.error(`Failed to import extensions: ${e}`);
+    }"""
+    new_stage = """    try {
+      importedAddonIDs = await lazy.CuquiAddons.importBrowserExtensions(
+        migratorKey,
+        extensionIDs
+      );
+    } catch (e) {
+      console.error(`Failed to import extensions: ${e}`);
+    }"""
+    if new_stage not in source:
+        if source.count(old_stage) != 1:
+            raise RuntimeError(f"installExtensionsWrapper hook missing in {migration_utils}")
+        source = source.replace(old_stage, new_stage, 1)
+    migration_utils.write_text(source, encoding="utf-8")
+
     # Pick a single Cuqui startup page before Gecko creates any tabs.
     handler = src_dir / "browser/components/BrowserContentHandler.sys.mjs"
     source = handler.read_text(encoding="utf-8")
