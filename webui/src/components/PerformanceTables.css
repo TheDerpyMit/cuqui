@@ -1,0 +1,57 @@
+.performance-profiler { display: grid; gap: 14px; margin-top: 20px; }
+.performance-toolbar, .performance-table-card > header, .performance-timeout {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+}
+.performance-toolbar h3, .performance-table-card h4 { margin: 0; font-weight: 650; }
+.performance-toolbar h3 { font-size: 17px; }
+.performance-table-card h4 { font-size: 14px; }
+.performance-table-card, .performance-timeout {
+  background: var(--bg-canvas-mid);
+  border: 1px solid var(--border-glass); border-radius: 14px;
+}
+.performance-timeout { margin: 8px 0; padding: 14px 16px; }
+.performance-timeout-controls { display: flex; align-items: center; gap: 6px; }
+.performance-timeout-controls input { width: 85px; min-width: 0; }
+.performance-timeout-controls select { max-width: none; }
+.preferences .performance-timeout-controls input,
+.preferences .performance-timeout-controls select,
+.preferences .performance-timeout-controls button {
+  border: 1px solid var(--border-glass); border-radius: 8px;
+  background: var(--glass-inset); color: var(--ink-primary); padding: 7px 9px;
+}
+.preferences .performance-timeout-controls button:enabled { color: var(--accent-primary); }
+.performance-table-card { overflow: hidden; }
+.performance-table-card > header { padding: 13px 15px; }
+.performance-table-card > header small { margin: 0; }
+.preferences .performance-sort, .preferences .performance-search {
+  display: inline-flex; align-items: center; width: auto; padding: 5px 8px; gap: 6px;
+  border: 1px solid var(--border-glass); border-radius: 8px; color: var(--ink-secondary);
+}
+.preferences .performance-sort select { max-width: none; border: 0; padding: 2px; }
+.performance-search input { width: 110px; min-width: 0; background: transparent; color: var(--ink-primary); }
+.performance-scroll { max-height: 390px; overflow: auto; }
+.performance-scroll table { width: 100%; min-width: 420px; border-collapse: separate; border-spacing: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.performance-scroll :is(th,td) { padding: 10px 12px; text-align: end; border-top: 1px solid var(--border-glass-subtle); white-space: nowrap; }
+.performance-scroll th:first-child { text-align: start; }
+.performance-scroll thead { position: sticky; top: 0; z-index: 1; }
+.performance-scroll thead th, .performance-scroll tfoot th, .performance-scroll tfoot td {
+  background: var(--bg-canvas-mid); font-weight: 650; color: var(--ink-secondary);
+}
+.performance-scroll tfoot { position: sticky; bottom: 0; z-index: 1; }
+.performance-scroll tbody tr:hover { background: var(--glass-hover); }
+.performance-tab-title { min-width: 130px; max-width: 220px; }
+.performance-tab-title strong, .performance-tab-title small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.performance-tab-title small { font-weight: 400; font-size: 11px; }
+.performance-tab-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 5px; }
+.preferences .performance-tab-actions button {
+  display: inline-flex; align-items: center; gap: 4px; padding: 5px 7px;
+  border: 1px solid var(--border-glass); border-radius: 7px; font-size: 11px;
+}
+.preferences .performance-tab-actions button:disabled,
+.preferences .performance-timeout-controls button:disabled { opacity: .4; cursor: not-allowed; }
+.preferences .performance-tab-actions .performance-danger { color: #d86d68; border-color: currentColor; }
+.performance-tab-count { color: var(--ink-secondary); font-weight: 400; }
+.performance-table-card .performance-note, .performance-feedback { padding: 0 15px; line-height: 1.5; }
+.performance-table-card .performance-note { padding-block: 10px; margin: 0; }
+.performance-feedback { font-size: 12px; color: var(--accent-primary); margin: 0; }
+.performance-feedback:not(:empty) { padding-bottom: 12px; }

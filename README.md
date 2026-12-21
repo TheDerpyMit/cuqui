@@ -42,7 +42,7 @@ Open [Releases](https://github.com/TheDerpyMit/cuqui/releases) and expand **Asse
 
 ### Update Cuqui on Windows
 
-Open **Cuqui Settings → Updates → Check for updates**. When the download is ready, choose **Restart and update**. Cuqui checks the installer against the SHA-256 digest on its published GitHub release before running it.
+Open **Cuqui Settings → Updates → Check for updates**. Choose **Download update** or **Not now**. After verification, choose **Restart and update**. Cuqui checks the installer against the SHA-256 digest on its published GitHub release before running it.
 
 The first update from a portable ZIP installs Cuqui for your Windows account and reopens your current browser profile. Older builds need a one-time manual install to get the update button.
 

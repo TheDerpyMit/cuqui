@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { CuquiGeckoBridge } from '../bridge/gecko';
+import type { CuquiPerformanceSnapshot } from '../bridge/gecko';
+import { PerformanceTables, SleepTimeout } from './PerformanceTables';
 
 function Gauge({ title, value, limit, max, unit }: {
   title: string; value: number; limit: number; max: number; unit: string;
@@ -24,12 +25,14 @@ function Gauge({ title, value, limit, max, unit }: {
   </div>;
 }
 
-export function ResourcePanel({ windows }: { windows?: boolean }) {
-  const [usage, setUsage] = useState<Awaited<ReturnType<CuquiGeckoBridge['resources']>>>();
+export function ResourcePanel({ windows, idleSleepMs, onSelectIdleSleepMs }: {
+  windows?: boolean; idleSleepMs: number; onSelectIdleSleepMs: (ms: number) => void;
+}) {
+  const [usage, setUsage] = useState<CuquiPerformanceSnapshot>();
   const [error, setError] = useState(false);
   const bridge = window.cuquiGecko;
   useEffect(() => {
-    if (!bridge?.resources) return;
+    if (!bridge?.performanceProfile) return;
     let active = true;
     let pending = false;
     let timer: number;
@@ -38,7 +41,7 @@ export function ResourcePanel({ windows }: { windows?: boolean }) {
       if (document.hidden || pending) return;
       pending = true;
       try {
-        const next = await bridge.resources();
+        const next = await bridge.performanceProfile();
         if (active) { setUsage(next); setError(false); }
       } catch {
         if (active) setError(true);
@@ -55,8 +58,11 @@ export function ResourcePanel({ windows }: { windows?: boolean }) {
       document.removeEventListener('visibilitychange', refresh);
     };
   }, [bridge]);
-  if (!bridge?.resources) return null;
-  if (!usage) return <small>{error ? 'Usage unavailable' : 'Measuring browser usage…'}</small>;
+  if (!bridge?.performanceProfile) return <small>Performance profiling requires the native Cuqui browser.</small>;
+  if (!usage) return <>
+    <SleepTimeout value={idleSleepMs} onSave={onSelectIdleSleepMs} />
+    <small role="status">{error ? 'Usage unavailable. Retrying…' : 'Measuring browser usage…'}</small>
+  </>;
   async function apply(patch: { cpuLimit?: number; ramLimit?: number }) {
     try {
       const next = await bridge!.resources(patch);
@@ -81,6 +87,8 @@ export function ResourcePanel({ windows }: { windows?: boolean }) {
         {[10, 20, 25, 30, 40, 50, 60, 75, 90].map(n => <option key={n} value={n}>{n}%</option>)}
       </select>
     </label>}
-    {(error || usage.cpuStatus) && <small role="status">{usage.cpuStatus || 'Usage unavailable'}</small>}
+    <SleepTimeout value={idleSleepMs} onSave={onSelectIdleSleepMs} />
+    {(error || usage.cpuStatus) && <small role="status">{usage.cpuStatus || 'Usage unavailable; showing the last reading.'}</small>}
+    <PerformanceTables profile={usage} />
   </>;
 }

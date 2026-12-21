@@ -123,9 +123,13 @@ test("updater harness loads source with both LF and CRLF line endings", () => {
 test("download status reflects real byte counts, persists across callers, and verifies before becoming ready", async () => {
   const h = harness();
   assert.equal(h.api.getState().status, "idle");
-  const promise = h.api.prepare();
+  const check = h.api.prepare();
   assert.equal(h.api.getState().status, "checking");
+  const result = await check;
+  assert.equal(result.status, "available");
+  const promise = h.api.download(result.offer);
   await h.waitUntil("downloading");
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal((await h.api.prepare()).status, "busy");
   h.progress(45 * 1024 * 1024, 3 * 1024 * 1024);
   const snapshot = h.api.getState();
@@ -155,8 +159,13 @@ test("download status reflects real byte counts, persists across callers, and ve
 
 test("failed digest reports the verification phase and removes the untrusted installer", async () => {
   const h = harness({ failDigest: true });
-  const promise = h.api.prepare();
+  const check = h.api.prepare();
+  assert.equal(h.api.getState().status, "checking");
+  const result = await check;
+  assert.equal(result.status, "available");
+  const promise = h.api.download(result.offer);
   await h.waitUntil("downloading");
+  await new Promise(resolve => setImmediate(resolve));
   h.finishDownload();
   await h.waitUntil("verifying");
   h.finishVerification();
@@ -202,4 +211,18 @@ test("failed checks never confirm the installed release and can be retried", asy
   h.context.fetch = fetch;
   h.releases[0] = release("162.0.1", 10, 1);
   assert.equal((await h.api.prepare()).status, "current");
+});
+
+test("checking and stale approvals never stage or launch an installer", async () => {
+  const h = harness();
+  let staged = 0;
+  h.context.IOUtils.createUniqueDirectory = async () => { staged++; };
+  const first = await h.api.prepare();
+  const second = await h.api.prepare();
+  assert.equal(second.status, "available");
+  assert.notEqual(first.offer, second.offer);
+  await h.api.download(first.offer);
+  assert.equal(staged, 0);
+  assert.equal(h.launched.length, 0);
+  assert.equal(h.api.getState().status, "available");
 });

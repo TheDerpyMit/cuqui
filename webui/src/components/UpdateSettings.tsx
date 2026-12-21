@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { AlertCircle, Check, Download, RefreshCw, ShieldCheck } from 'lucide-react';
 import type { CuquiUpdateState } from '../bridge/gecko';
 import { ACTIVE_UPDATE_STAGES, UPDATE_STEPS, activeStep, downloadPercent, formatBytes, formatETA } from '../data/updateProgress';
@@ -7,6 +8,7 @@ const IDLE: CuquiUpdateState = { status: 'idle' };
 
 function statusCopy(state: CuquiUpdateState): [string, string] {
   switch (state.status) {
+    case 'available': return ['Update available', `Download the ${formatBytes(state.totalBytes ?? 0)} installer now or come back later.`];
     case 'checking': return ['Checking for updates', 'Looking for a newer Cuqui release on GitHub.'];
     case 'downloading': return ['Downloading update', 'You can keep browsing while the installer downloads.'];
     case 'verifying': return ['Verifying download', 'Checking the installer size and SHA-256 checksum.'];
@@ -80,12 +82,15 @@ export function UpdateSettings({ windows }: { windows: boolean }) {
     };
   }, [bridge, windows, requesting]);
 
+  const reduced = useReducedMotion();
+  const [deferred, setDeferred] = useState<number>();
+  const available = state.status === 'available' && state.offer !== deferred;
   const working = ACTIVE_UPDATE_STAGES.has(state.status) || requesting;
   const ready = state.status === 'ready';
   const percent = downloadPercent(state);
   const step = activeStep(state);
   const complete = ready || state.status === 'current';
-  const [title, message] = statusCopy(state);
+  const [title, message] = statusCopy(state.status === 'available' && !available ? IDLE : state);
 
   async function update() {
     if (!bridge || working || inFlight.current) return;
@@ -94,7 +99,8 @@ export function UpdateSettings({ windows }: { windows: boolean }) {
     setRequesting(true);
     try {
       // Invoke directly from the click to preserve Gecko's user-activation check.
-      const operation = ready ? bridge.installUpdate() : bridge.prepareUpdate();
+      const operation = ready ? bridge.installUpdate() :
+        available && state.offer !== undefined ? bridge.downloadUpdate(state.offer) : bridge.prepareUpdate();
       const initial = bridge.getUpdateState?.();
       if (initial) setState(initial);
       const result = await operation;
@@ -127,15 +133,20 @@ export function UpdateSettings({ windows }: { windows: boolean }) {
       </div>
     )}
     <div className="update-card" data-update-status={state.status}>
-      <div className="update-card-top">
+      <motion.div className="update-card-top" key={title}
+        initial={reduced ? false : { opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .22 }}>
         <div className="update-status-icon"><StatusIcon size={24} strokeWidth={1.7} aria-hidden="true" /></div>
         <div className="update-status-copy">
           <h2>{title}</h2>
           <p role="status" aria-live="polite">{message}</p>
         </div>
-        {(state.version || state.tag) && <span className="update-version">{state.tag && <strong>{state.tag}</strong>}{state.version && <span>Gecko {state.version}</span>}</span>}
-      </div>
-      {(working || ready || step >= 0) && <>
+        {(state.status !== 'available' || available) && (state.version || state.tag) && <span className="update-version">{state.tag && <strong>{state.tag}</strong>}{state.version && <span>Gecko {state.version}</span>}</span>}
+      </motion.div>
+      <AnimatePresence initial={false}>
+      {(ready || step >= 0) && <motion.div className="update-detail-wrap" key="progress"
+        initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }}
+        exit={{ height: 0, opacity: 0 }} transition={{ duration: reduced ? 0 : .28, ease: 'easeInOut' }}
+        style={{ overflow: 'hidden', display: 'grid', gap: 16 }}>
         <div className="update-transfer">
           <div className="update-transfer-label">
             <span>{state.status === 'downloading' ? `${formatBytes(downloaded)} of ${formatBytes(total)}` :
@@ -164,10 +175,12 @@ export function UpdateSettings({ windows }: { windows: boolean }) {
             {label}
           </li>)}
         </ol>}
-      </>}
+      </motion.div>}
+      </AnimatePresence>
       {windows && <div className="update-card-actions">
+        {available && <button type="button" disabled={working} onClick={() => setDeferred(state.offer)}>Not now</button>}
         <button type="button" className="update-primary" disabled={working || state.status === 'unsupported' || !bridge} onClick={() => void update()}>
-          {ready ? 'Restart and update' : working ? 'Updating…' : state.status === 'error' ? 'Try again' : 'Check for updates'}
+          {ready ? 'Restart and update' : working ? (state.status === 'checking' ? 'Checking…' : 'Updating…') : available ? 'Download update' : state.status === 'error' ? 'Try again' : 'Check for updates'}
           {ready ? <RefreshCw size={15} /> : <Download size={15} />}
         </button>
       </div>}

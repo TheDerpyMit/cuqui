@@ -79,6 +79,8 @@ async function fetchReleases() {
   }
 }
 
+let offeredUpdate;
+let offerId = 0;
 let preparedUpdate;
 let busy = false;
 let updateState = { status: "idle" };
@@ -113,8 +115,8 @@ export const CuquiUpdates = {
     if (preparedUpdate) return ready(preparedUpdate);
 
     busy = true;
+    offeredUpdate = null;
     publish("checking");
-    let workingDir;
     try {
       const appDir = Services.dirsvc.get("GreBinD", Ci.nsIFile).path;
       const marker = PathUtils.join(appDir, "cuqui-release.json");
@@ -138,6 +140,24 @@ export const CuquiUpdates = {
       const update = findUpdate(await fetchReleases(), installed);
       if (!update) return publish("current");
 
+      offeredUpdate = { ...update, portable };
+      return publish("available", { ...metadata(update), offer: ++offerId, portable });
+    } catch (error) {
+      return publish("error", { phase: "checking", httpStatus: error?.httpStatus });
+    } finally {
+      busy = false;
+    }
+  },
+
+  async download(offer) {
+    if (busy) return { status: "busy" };
+    if (!offeredUpdate || offer !== offerId) return { ...updateState };
+    const update = offeredUpdate;
+    offeredUpdate = null;
+    busy = true;
+    publish("downloading", { ...metadata(update), downloadedBytes: 0 });
+    let workingDir;
+    try {
       workingDir = await IOUtils.createUniqueDirectory(PathUtils.tempDir, "cuqui-update");
       const installer = PathUtils.join(workingDir, "Cuqui-Setup.exe");
       // Use the same private download as Downloads.fetch, with access to its
@@ -163,11 +183,11 @@ export const CuquiUpdates = {
           (await IOUtils.computeHexDigest(installer, "sha256")).toLowerCase() !== update.digest) {
         throw new Error("The installer did not match the GitHub release checksum");
       }
-      preparedUpdate = { ...update, installer, workingDir, portable };
+      preparedUpdate = { ...update, installer, workingDir };
       return ready(preparedUpdate);
     } catch (error) {
       const phase = updateState.status;
-      console.error("Cuqui update check failed", error);
+      console.error("Cuqui update download failed", error);
       if (workingDir) await IOUtils.remove(workingDir, { recursive: true }).catch(() => {});
       return publish("error", { phase, httpStatus: error?.httpStatus });
     } finally {

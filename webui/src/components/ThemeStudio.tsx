@@ -48,16 +48,9 @@ interface ThemeStudioProps extends SpaceProps {
   rustVersion?: string;
   idleSleepMs?: number;
   onSelectIdleSleepMs?: (ms: number) => void;
-  onSleepBackgroundNow?: () => Promise<number>;
   onNavigate?: (url: string) => void;
 }
 
-const SLEEP_OPTIONS: { label: string; ms: number }[] = [
-  { label: '1 min', ms: 60_000 },
-  { label: '5 min', ms: 300_000 },
-  { label: '15 min', ms: 900_000 },
-  { label: 'Never', ms: 0 },
-];
 
 const CATEGORIES = [
   { id: 'appearance', label: 'Appearance', icon: Palette, group: 'Personalization' },
@@ -94,7 +87,6 @@ export function ThemeStudio({
   rustVersion = 'cuqui-core 0.1.0',
   idleSleepMs = 300_000,
   onSelectIdleSleepMs,
-  onSleepBackgroundNow,
   onNavigate,
 }: ThemeStudioProps) {
   const [selected, setSelected] = useState<CategoryId>(() => geckoMode ? readCategory() : 'appearance');
@@ -128,23 +120,6 @@ export function ThemeStudio({
   const selectCategory = (id: CategoryId) => {
     setSelected(id);
     if (geckoMode && window.location.hash !== '#' + id) window.history.pushState(null, '', '#' + id);
-  };
-
-  const [sleepFeedback, setSleepFeedback] = useState<string | null>(null);
-
-  const [sleepWorking, setSleepWorking] = useState(false);
-  const handleSleepNow = async () => {
-    if (!onSleepBackgroundNow || sleepWorking) return;
-    setSleepWorking(true);
-    setSleepFeedback('Checking background tabs for playing media...');
-    try {
-      const count = await onSleepBackgroundNow();
-      setSleepFeedback(count > 0 ? `Slept ${count} idle tab${count === 1 ? '' : 's'}` : 'No eligible idle tabs. Playing media stays active.');
-    } catch {
-      setSleepFeedback('Could not check background tabs.');
-    } finally {
-      setSleepWorking(false);
-    }
   };
 
   return (
@@ -304,14 +279,7 @@ export function ThemeStudio({
             <input type="checkbox" role="switch" checked={lightweight}
               onChange={event => onAppearance({ lightweight: event.target.checked })} />
           </label>}
-          <ResourcePanel windows={windows} />
-          <label>Sleep inactive tabs after
-            <select value={idleSleepMs} onChange={e => onSelectIdleSleepMs(Number(e.target.value))}>
-              {SLEEP_OPTIONS.map(item => <option key={item.ms} value={item.ms}>{item.label}</option>)}
-            </select>
-          </label>
-          <button disabled={sleepWorking} onClick={() => void handleSleepNow()}>{sleepWorking ? "Checking tabs..." : "Sleep background tabs now"}</button>
-          <small role="status">{sleepFeedback}</small>
+          <ResourcePanel windows={windows} idleSleepMs={idleSleepMs} onSelectIdleSleepMs={onSelectIdleSleepMs} />
         </>}
         {category.id === 'sounds' && <KeyboardSoundSettings />}
         {category.id === 'updates' && <UpdateSettings windows={!!windows} />}

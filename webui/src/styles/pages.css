@@ -936,3 +936,12 @@
 .browser-clip label:focus-within { outline: 2px solid var(--accent-primary); }
 .browser-clip input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .browser-clips [role=status]:not(:empty) { margin-top: 10px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .update-card[data-update-status="checking"] .update-status-icon svg {
+    animation: cuqui-check-spin 1.1s linear infinite;
+  }
+  @keyframes cuqui-check-spin { to { transform: rotate(360deg); } }
+}
+.update-card-actions { flex-wrap: wrap; }
+.update-card-actions button:not(.update-primary) { padding: 10px 16px; border-radius: 10px; }

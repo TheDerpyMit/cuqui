@@ -5,15 +5,17 @@ export type SpaceKey = string;
 export type GeckoPageMode = 'start' | 'theme' | 'welcome' | 'reading';
 
 export type CuquiUpdateResult =
+  | { status: 'available'; offer: number }
   | { status: 'ready'; tag: string; portable: boolean }
   | { status: 'current' | 'unsupported' | 'busy' | 'error' | 'installing' };
 
 export type CuquiUpdateStage =
-  | 'idle' | 'checking' | 'downloading' | 'verifying' | 'ready'
+  | 'idle' | 'available' | 'checking' | 'downloading' | 'verifying' | 'ready'
   | 'rechecking' | 'installing' | 'current' | 'unsupported' | 'error';
 
 export interface CuquiUpdateState {
   status: CuquiUpdateStage;
+  offer?: number;
   tag?: string;
   version?: string;
   totalBytes?: number;
@@ -102,6 +104,39 @@ export interface AppearancePatch {
   onboardingCompleted?: boolean;
 }
 
+export interface CuquiProcessUsage {
+  pid: number;
+  type: string;
+  ram: number;
+  cpu: number | null;
+}
+
+export interface CuquiTabUsage {
+  id: string;
+  title: string;
+  site: string;
+  state: 'active' | 'idle' | 'sleeping' | 'protected' | 'pinned' | 'unavailable';
+  otherWindow: boolean;
+  space: string;
+  ram: number | null;
+  cpu: number | null;
+  shared: boolean;
+  canSleep: boolean;
+  canTerminate: boolean;
+}
+
+export interface CuquiPerformanceSnapshot {
+  cpu: number;
+  ram: number;
+  cpuLimit: number;
+  ramLimit: number;
+  cpuStatus: string;
+  processes: CuquiProcessUsage[];
+  tabs: CuquiTabUsage[];
+}
+
+export type CuquiTabActionStatus = 'slept' | 'closed' | 'close-requested' | 'protected' | 'busy' | 'missing' | 'invalid' | 'error';
+
 export interface CuquiGeckoBridge {
   resources: (patch?: { cpuLimit?: number; ramLimit?: number }) => Promise<{
     cpu: number; ram: number; cpuLimit: number; ramLimit: number; cpuStatus: string;
@@ -121,6 +156,7 @@ export interface CuquiGeckoBridge {
   setDefaultBrowser: () => void;
   buildInfo: () => { alpha: boolean; cuqui: string; gecko: string; patch: string; date: string };
   getUpdateState: () => CuquiUpdateState;
+  downloadUpdate: (offer: number) => Promise<CuquiUpdateResult>;
   prepareUpdate: () => Promise<CuquiUpdateResult>;
   installUpdate: () => Promise<CuquiUpdateResult>;
   getCursors: () => string;
@@ -134,7 +170,8 @@ export interface CuquiGeckoBridge {
   setKeyboardSounds: (patch: KeyboardSoundsPatch) => CuquiKeyboardSettings;
   previewKeyboardSound: () => void;
   setIdleSleepMs: (ms: number) => void;
-  sleepBackgroundTabsNow: () => Promise<number>;
+  performanceProfile: () => Promise<CuquiPerformanceSnapshot>;
+  managePerformanceTab: (id: string, action: 'sleep' | 'terminate') => Promise<{ status: CuquiTabActionStatus }>;
   switchSpace: (space: SpaceKey) => void;
   setSpaces: (spaces: CuquiSpace[]) => void;
   homePrivate: () => boolean;

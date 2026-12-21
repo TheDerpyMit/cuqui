@@ -1191,6 +1191,16 @@ function attachWebUIBridge(doc) {
       return Cu.cloneInto(CuquiUpdates.getState(), contentWin);
     },
 
+    async downloadUpdate(offer) {
+      const win = getChromeWin();
+      if (win?.gBrowser?.selectedBrowser?.contentWindow !== contentWin ||
+          ![pageUrl("theme"), pageUrl("theme") + "#updates"].includes(contentWin.location.href) ||
+          !contentWin.windowUtils.isHandlingUserInput) {
+        return Cu.cloneInto({ status: "error" }, contentWin);
+      }
+      return Cu.cloneInto(await CuquiUpdates.download(offer), contentWin);
+    },
+
     async prepareUpdate() {
       return Cu.cloneInto(await CuquiUpdates.prepare(BUILD), contentWin);
     },
@@ -1266,14 +1276,27 @@ function attachWebUIBridge(doc) {
     },
 
     setIdleSleepMs(ms) {
-      const value = Math.max(0, Number(ms) || 0);
-      Services.prefs.setIntPref("cuqui.idleSleepMs", value);
+      if (!Number.isInteger(ms) || ms < 0 || ms > 604800000 || (ms > 0 && ms < 1000)) return;
+      Services.prefs.setIntPref("cuqui.idleSleepMs", ms);
       broadcastState();
     },
 
-    async sleepBackgroundTabsNow() {
+    async performanceProfile() {
       const win = getChromeWin();
-      return CuquiSpaces.sleepBackgroundTabsNow(win);
+      if (!win?.gBrowser || contentWin.location.href.split("#")[0] !== pageUrl("theme")) {
+        throw new Error("Only available in Cuqui Settings");
+      }
+      return Cu.cloneInto(await CuquiResources.profile(win), contentWin);
+    },
+
+    async managePerformanceTab(id, action) {
+      const win = getChromeWin();
+      if (win?.gBrowser?.selectedBrowser?.contentWindow !== contentWin ||
+          contentWin.location.href.split("#")[0] !== pageUrl("theme") ||
+          !contentWin.windowUtils.isHandlingUserInput) {
+        return Cu.cloneInto({ status: "protected" }, contentWin);
+      }
+      return Cu.cloneInto(await CuquiResources.manageTab(win, id, action), contentWin);
     },
 
     switchSpace(spaceId) {
