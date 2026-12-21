@@ -228,6 +228,7 @@ def main() -> int:
         assert report.get("tabDiscarded") is True, "Idle/background tab discarding failed"
         assert report.get("chromeCssLoaded") is True, "cuqui-chrome.css not loaded (--cuqui-accent missing)"
         assert report.get("controlsVisible") is True, "Cuqui toolbar controls not visible in #nav-bar"
+        assert report.get("toolbarButtonsWork") is True, "Cuqui toolbar buttons did not execute commands"
 
         if args.screenshots_dir:
             assert 0 < report.get("railCollapsedWidth", 999) < 110, (

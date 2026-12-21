@@ -187,7 +187,7 @@ export class CuquiKeyboardParent extends JSWindowActorParent {
   receiveMessage(message) {
     if (message.name !== "CuquiKeyboard:Sound" || !["press", "release"].includes(message.data)) return;
     const browser = this.browsingContext.top.embedderElement;
-    const win = browser?.ownerGlobal;
+    const win = browser?.documentGlobal || browser?.ownerDocument?.defaultView;
     if (win && win.gBrowser?.selectedBrowser === browser && Services.focus.activeWindow === win) {
       void play(win, message.data);
     }

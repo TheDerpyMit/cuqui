@@ -1716,11 +1716,15 @@ function registerCuquiWidgets() {
     "moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs"
   );
   const defaults = { defaultArea: CustomizableUI.AREA_NAVBAR, removable: true };
+  const widgetWindow = node => node?.documentGlobal || node?.ownerDocument?.defaultView;
   function button(id, label, tooltiptext, run) {
     CustomizableUI.createWidget({
       ...defaults, id, label, tooltiptext,
       onCreated(node) { node.classList.add("cuqui-icon-btn"); },
-      onCommand(event) { run(event.target.ownerGlobal); },
+      onCommand(event) {
+        const win = widgetWindow(event.target) || event.view;
+        if (win) run(win);
+      },
     });
   }
   button("cuqui-quick-search", "Quick search", "Quick search (Ctrl/⌘ + K)",
@@ -1738,11 +1742,12 @@ function registerCuquiWidgets() {
   button("cuqui-theme-btn", "Cuqui Settings", "Open Cuqui Settings", win => toggleWebUIPage(win, "theme"));
   CustomizableUI.addListener({
     onWidgetBeforeDOMChange(node) {
-      if (node?.id === "cuqui-spaces-widget") syncSpaceBarPlacement(node.ownerGlobal, "compact-top-bar");
+      if (node?.id === "cuqui-spaces-widget") syncSpaceBarPlacement(widgetWindow(node), "compact-top-bar");
     },
     onWidgetAfterDOMChange(node) {
       if (node?.id !== "cuqui-spaces-widget" || !node.isConnected) return;
-      const win = node.ownerGlobal;
+      const win = widgetWindow(node);
+      if (!win) return;
       refreshSpaceBar(win);
       syncSpaceBarPlacement(win, win.document.documentElement.dataset.cuquiLayout);
     },
@@ -2315,6 +2320,7 @@ async function runSmokeTest(win) {
     rustVersion: CuquiNative.version(),
     chromeCssLoaded: false,
     controlsVisible: false,
+    toolbarButtonsWork: false,
     railCollapsedWidth: 0,
     topbarSidebarHidden: false,
     welcomeWindowVisible: false,
@@ -2350,6 +2356,23 @@ async function runSmokeTest(win) {
       const item = win.document.getElementById(id);
       return item?.getAttribute("removable") === "true" && item.getBoundingClientRect().width > 0;
     });
+    const triggerButton = id => win.document.getElementById(id)?.doCommand();
+    const initialLayout = Services.prefs.getStringPref("cuqui.layout", "compact-top-bar");
+    triggerButton("cuqui-quick-search");
+    const quickSearchOpened = Boolean(win.document.getElementById("cuqui-search")?.open);
+    triggerButton("cuqui-quick-search");
+    await waitFrames(win, 200);
+    const quickSearchClosed = !win.document.getElementById("cuqui-search")?.open;
+    triggerButton("cuqui-layout-btn");
+    const layoutCycled = Services.prefs.getStringPref("cuqui.layout", "compact-top-bar") !== initialLayout;
+    setLayout(win, initialLayout);
+    const tabsBeforeTheme = win.gBrowser.tabs.length;
+    triggerButton("cuqui-theme-btn");
+    const themeBtnOpened = win.gBrowser.tabs.length === tabsBeforeTheme + 1;
+    if (themeBtnOpened) {
+      win.gBrowser.removeTab(win.gBrowser.selectedTab);
+    }
+    report.toolbarButtonsWork = quickSearchOpened && quickSearchClosed && layoutCycled && themeBtnOpened;
 
     // The middle-click autoscroll indicator uses Gecko's own arrow artwork.
     // GTK disables rounded popups when the display has no alpha support (as in Xvfb).
