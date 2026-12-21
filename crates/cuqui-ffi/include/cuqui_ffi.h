@@ -10,16 +10,6 @@ extern "C" {
 
 typedef struct CuquiRuntime CuquiRuntime;
 
-// Adblock & tracker filtering
-bool cuqui_should_block_url(const char* url);
-bool cuqui_should_block_request(const char* url, const char* first_party_host);
-uint64_t cuqui_adblock_blocked_count(void);
-void cuqui_adblock_set_enabled(bool enabled);
-bool cuqui_adblock_is_enabled(void);
-void cuqui_adblock_set_site_allowed(const char* host, bool allowed);
-bool cuqui_adblock_is_site_allowed(const char* host);
-bool cuqui_adblock_add_custom_host(const char* host);
-
 // Core defaults & version
 uint64_t cuqui_default_idle_sleep_ms(void);
 const char* cuqui_version(void);

@@ -2139,7 +2139,6 @@ async function runSmokeTest(win) {
     splitViewCreated: false,
     tabDiscarded: false,
     discardedCount: 0,
-    adblockBlockedCount: 0,
     screenshots: [],
     error: null,
   };
@@ -2360,7 +2359,7 @@ async function runSmokeTest(win) {
       report.screenshots.push(p1);
     }
 
-    // 2. Load local HTTP test page & exercise live Rust Necko adblocking
+    // 2. Load local HTTP test page
     let httpTab = null;
     if (testUrl) {
       httpTab = win.gBrowser.addTrustedTab(testUrl);

@@ -1,9 +1,0 @@
-[package]
-name = "cuqui-adblock"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
-
-[dependencies]
-# To enable full EasyList / uBlock filter-list parsing in online Chromium builds, add:
-# adblock = "0.8"

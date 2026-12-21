@@ -3,10 +3,6 @@
 version = 4
 
 [[package]]
-name = "cuqui-adblock"
-version = "0.1.0"
-
-[[package]]
 name = "cuqui-core"
 version = "0.1.0"
 
@@ -14,6 +10,5 @@ version = "0.1.0"
 name = "cuqui-ffi"
 version = "0.1.0"
 dependencies = [
- "cuqui-adblock",
  "cuqui-core",
 ]

@@ -1,19 +1,13 @@
 //! C-ABI FFI bridge compiled as a staticlib/cdylib for Gecko js-ctypes & native Rust linking.
 
 use std::ffi::{c_char, CStr, CString};
-use std::sync::{Mutex, OnceLock};
+use std::sync::Mutex;
 
-use cuqui_adblock::AdblockEngine;
 use cuqui_core::json::{serialize_runtime_snapshot, serialize_u64_list};
 use cuqui_core::spaces::{SpaceId, SpaceManager, DEFAULT_IDLE_SLEEP_MS};
 use cuqui_core::theme::{AppearanceState, ChromeLayout, GlassDensity, ShaderMood, ThemeId};
 
-static ADBLOCK: OnceLock<AdblockEngine> = OnceLock::new();
 static VERSION_CSTR: &[u8] = b"cuqui-core 0.1.0\0";
-
-fn adblock() -> &'static AdblockEngine {
-    ADBLOCK.get_or_init(AdblockEngine::new)
-}
 
 unsafe fn cstr_to_opt_str<'a>(ptr: *const c_char) -> Option<&'a str> {
     if ptr.is_null() {
@@ -41,87 +35,6 @@ struct RuntimeInner {
 /// Opaque runtime handle managing Spaces, tabs, idle sleeping, and appearance state.
 pub struct CuquiRuntime {
     inner: Mutex<RuntimeInner>,
-}
-
-/// Returns `true` if `url` should be blocked prior to Gecko network dispatch.
-///
-/// # Safety
-/// `url` must either be null or point to a valid null-terminated UTF-8 string.
-#[no_mangle]
-pub unsafe extern "C" fn cuqui_should_block_url(url: *const c_char) -> bool {
-    let Some(url_str) = cstr_to_opt_str(url) else {
-        return false;
-    };
-    adblock().should_block(url_str)
-}
-
-/// Returns `true` if `url` should be blocked given the `first_party_host` context.
-///
-/// # Safety
-/// `url` and `first_party_host` must either be null or valid null-terminated UTF-8 strings.
-#[no_mangle]
-pub unsafe extern "C" fn cuqui_should_block_request(
-    url: *const c_char,
-    first_party_host: *const c_char,
-) -> bool {
-    let Some(url_str) = cstr_to_opt_str(url) else {
-        return false;
-    };
-    let host_str = cstr_to_opt_str(first_party_host).unwrap_or("");
-    adblock().should_block_for_site(url_str, host_str)
-}
-
-/// Returns the total number of requests blocked by Cuqui's native Rust adblocker.
-#[no_mangle]
-pub extern "C" fn cuqui_adblock_blocked_count() -> u64 {
-    adblock().blocked_count()
-}
-
-/// Enables or disables Cuqui's global adblock shield.
-#[no_mangle]
-pub extern "C" fn cuqui_adblock_set_enabled(enabled: bool) {
-    adblock().set_enabled(enabled);
-}
-
-/// Returns whether Cuqui's global adblock shield is currently enabled.
-#[no_mangle]
-pub extern "C" fn cuqui_adblock_is_enabled() -> bool {
-    adblock().is_enabled()
-}
-
-/// Adds or removes `host` from the per-site adblock allowlist.
-///
-/// # Safety
-/// `host` must either be null or point to a valid null-terminated UTF-8 string.
-#[no_mangle]
-pub unsafe extern "C" fn cuqui_adblock_set_site_allowed(host: *const c_char, allowed: bool) {
-    if let Some(host_str) = cstr_to_opt_str(host) {
-        adblock().set_site_allowed(host_str, allowed);
-    }
-}
-
-/// Returns whether `host` is currently on the per-site adblock allowlist.
-///
-/// # Safety
-/// `host` must either be null or point to a valid null-terminated UTF-8 string.
-#[no_mangle]
-pub unsafe extern "C" fn cuqui_adblock_is_site_allowed(host: *const c_char) -> bool {
-    let Some(host_str) = cstr_to_opt_str(host) else {
-        return false;
-    };
-    adblock().is_site_allowed(host_str)
-}
-
-/// Adds a custom blocked host domain to the native Rust adblocker.
-///
-/// # Safety
-/// `host` must either be null or point to a valid null-terminated UTF-8 string.
-#[no_mangle]
-pub unsafe extern "C" fn cuqui_adblock_add_custom_host(host: *const c_char) -> bool {
-    let Some(host_str) = cstr_to_opt_str(host) else {
-        return false;
-    };
-    adblock().add_custom_host(host_str)
 }
 
 /// Returns Cuqui's default idle threshold (in milliseconds) before sleeping background tabs.
@@ -338,7 +251,7 @@ pub unsafe extern "C" fn cuqui_runtime_set_appearance(
     inner.appearance.onboarding_completed = onboarding_completed;
 }
 
-/// Serializes the full `CuquiRuntime` + adblock snapshot as a newly allocated JSON string.
+/// Serializes the full `CuquiRuntime` snapshot as a newly allocated JSON string.
 /// Free the returned string with `cuqui_string_free`.
 ///
 /// # Safety
@@ -349,15 +262,7 @@ pub unsafe extern "C" fn cuqui_runtime_snapshot_json(rt: *mut CuquiRuntime) -> *
         return into_raw_c_string("{}".to_string());
     };
     let inner = rt_ref.inner.lock().unwrap_or_else(|e| e.into_inner());
-    let engine = adblock();
-    let json = serialize_runtime_snapshot(
-        &inner.spaces,
-        &inner.appearance,
-        engine.is_enabled(),
-        engine.blocked_count(),
-        &engine.allowed_sites(),
-    );
-    into_raw_c_string(json)
+    into_raw_c_string(serialize_runtime_snapshot(&inner.spaces, &inner.appearance))
 }
 
 /// Frees a heap-allocated C string returned by `cuqui_runtime_*` functions.
@@ -376,21 +281,9 @@ mod tests {
     use super::*;
     use std::ffi::CString;
 
-    static FFI_TEST_LOCK: Mutex<()> = Mutex::new(());
-
     #[test]
-    fn ffi_handles_null_and_filters_urls() {
-        let _guard = FFI_TEST_LOCK.lock().unwrap();
+    fn ffi_version_and_defaults() {
         unsafe {
-            cuqui_adblock_set_enabled(true);
-            assert!(!cuqui_should_block_url(std::ptr::null()));
-
-            let ad = CString::new("https://securepubads.g.doubleclick.net/tag/js/gpt.js").unwrap();
-            assert!(cuqui_should_block_url(ad.as_ptr()));
-
-            let ok = CString::new("https://paper.design").unwrap();
-            assert!(!cuqui_should_block_url(ok.as_ptr()));
-
             let ver = CStr::from_ptr(cuqui_version()).to_str().unwrap();
             assert!(ver.starts_with("cuqui-core"));
         }
@@ -398,25 +291,8 @@ mod tests {
     }
 
     #[test]
-    fn ffi_runtime_and_adblock_lifecycle() {
-        let _guard = FFI_TEST_LOCK.lock().unwrap();
+    fn ffi_runtime_lifecycle() {
         unsafe {
-            cuqui_adblock_set_enabled(true);
-
-            let custom = CString::new("tracker.cuqui.test").unwrap();
-            cuqui_adblock_add_custom_host(custom.as_ptr());
-
-            let tracker_url = CString::new("http://tracker.cuqui.test/pixel.js").unwrap();
-            let site_host = CString::new("example.com").unwrap();
-            let before_count = cuqui_adblock_blocked_count();
-            assert!(cuqui_should_block_request(tracker_url.as_ptr(), site_host.as_ptr()));
-            assert!(cuqui_adblock_blocked_count() >= before_count + 1);
-
-            cuqui_adblock_set_site_allowed(site_host.as_ptr(), true);
-            assert!(cuqui_adblock_is_site_allowed(site_host.as_ptr()));
-            assert!(!cuqui_should_block_request(tracker_url.as_ptr(), site_host.as_ptr()));
-            cuqui_adblock_set_site_allowed(site_host.as_ptr(), false);
-
             let rt = cuqui_runtime_create(1_000);
             assert!(!rt.is_null());
 

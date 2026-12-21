@@ -9,4 +9,3 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 
 [dependencies]
 cuqui-core = { path = "../cuqui-core" }
-cuqui-adblock = { path = "../cuqui-adblock" }

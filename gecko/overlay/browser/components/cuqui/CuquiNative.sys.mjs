@@ -141,48 +141,6 @@ class CuquiNativeBridge {
           ctypes.default_abi,
           ctypes.uint64_t
         ),
-        shouldBlockRequest: this.#lib.declare(
-          "cuqui_should_block_request",
-          ctypes.default_abi,
-          ctypes.bool,
-          ctypes.char.ptr,
-          ctypes.char.ptr
-        ),
-        blockedCount: this.#lib.declare(
-          "cuqui_adblock_blocked_count",
-          ctypes.default_abi,
-          ctypes.uint64_t
-        ),
-        setEnabled: this.#lib.declare(
-          "cuqui_adblock_set_enabled",
-          ctypes.default_abi,
-          ctypes.void_t,
-          ctypes.bool
-        ),
-        isEnabled: this.#lib.declare(
-          "cuqui_adblock_is_enabled",
-          ctypes.default_abi,
-          ctypes.bool
-        ),
-        setSiteAllowed: this.#lib.declare(
-          "cuqui_adblock_set_site_allowed",
-          ctypes.default_abi,
-          ctypes.void_t,
-          ctypes.char.ptr,
-          ctypes.bool
-        ),
-        isSiteAllowed: this.#lib.declare(
-          "cuqui_adblock_is_site_allowed",
-          ctypes.default_abi,
-          ctypes.bool,
-          ctypes.char.ptr
-        ),
-        addCustomHost: this.#lib.declare(
-          "cuqui_adblock_add_custom_host",
-          ctypes.default_abi,
-          ctypes.bool,
-          ctypes.char.ptr
-        ),
       };
 
       const verPtr = this.#fns.version();
@@ -218,60 +176,6 @@ class CuquiNativeBridge {
       return FALLBACK_IDLE_SLEEP_MS;
     }
     return Number(this.#fns.defaultIdleSleepMs());
-  }
-
-  shouldBlockRequest(url, firstPartyHost = "") {
-    this.init();
-    if (!this.#loaded || !url) {
-      return false;
-    }
-    return Boolean(this.#fns.shouldBlockRequest(String(url), String(firstPartyHost || "")));
-  }
-
-  blockedCount() {
-    this.init();
-    if (!this.#loaded) {
-      return 0;
-    }
-    return Number(this.#fns.blockedCount());
-  }
-
-  setAdblockEnabled(enabled) {
-    this.init();
-    if (this.#loaded) {
-      this.#fns.setEnabled(Boolean(enabled));
-    }
-  }
-
-  isAdblockEnabled() {
-    this.init();
-    if (!this.#loaded) {
-      return true;
-    }
-    return Boolean(this.#fns.isEnabled());
-  }
-
-  setSiteAllowed(host, allowed) {
-    this.init();
-    if (this.#loaded && host) {
-      this.#fns.setSiteAllowed(String(host), Boolean(allowed));
-    }
-  }
-
-  isSiteAllowed(host) {
-    this.init();
-    if (!this.#loaded || !host) {
-      return false;
-    }
-    return Boolean(this.#fns.isSiteAllowed(String(host)));
-  }
-
-  addCustomHost(host) {
-    this.init();
-    if (!this.#loaded || !host) {
-      return false;
-    }
-    return Boolean(this.#fns.addCustomHost(String(host)));
   }
 }
 

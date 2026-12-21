@@ -42,13 +42,7 @@ pub fn serialize_u64_list(ids: &[u64]) -> String {
 }
 
 /// Serializes the full Cuqui runtime snapshot as JSON for Gecko / native FFI consumers.
-pub fn serialize_runtime_snapshot(
-    spaces: &SpaceManager,
-    appearance: &AppearanceState,
-    adblock_enabled: bool,
-    blocked_count: u64,
-    allowed_sites: &[String],
-) -> String {
+pub fn serialize_runtime_snapshot(spaces: &SpaceManager, appearance: &AppearanceState) -> String {
     let mut out = String::with_capacity(1024);
     out.push('{');
     let _ = write!(
@@ -77,25 +71,14 @@ pub fn serialize_runtime_snapshot(
 
     let _ = write!(
         out,
-        "],\"appearance\":{{\"theme\":{},\"glass\":{},\"shader\":{},\"layout\":{},\"shaderPaused\":{},\"onboardingCompleted\":{}}},\"adblock\":{{\"enabled\":{},\"blockedCount\":{},\"allowedSites\":[",
+        "],\"appearance\":{{\"theme\":{},\"glass\":{},\"shader\":{},\"layout\":{},\"shaderPaused\":{},\"onboardingCompleted\":{}}}}}",
         escape_json_str(appearance.theme.data_attr()),
         escape_json_str(appearance.glass.data_attr()),
         escape_json_str(appearance.shader.data_attr()),
         escape_json_str(appearance.layout.data_attr()),
         appearance.shader_paused,
         appearance.onboarding_completed,
-        adblock_enabled,
-        blocked_count
     );
-
-    for (idx, site) in allowed_sites.iter().enumerate() {
-        if idx > 0 {
-            out.push(',');
-        }
-        out.push_str(&escape_json_str(site));
-    }
-
-    out.push_str("]}}");
     out
 }
 
@@ -116,13 +99,10 @@ mod tests {
 
         let mgr = SpaceManager::new_default(1_000);
         let appearance = AppearanceState::default();
-        let allowed = vec!["example.com".to_string()];
-        let json = serialize_runtime_snapshot(&mgr, &appearance, true, 42, &allowed);
+        let json = serialize_runtime_snapshot(&mgr, &appearance);
 
         assert!(json.contains("\"activeSpace\":\"personal\""));
         assert!(json.contains("\"activeTabId\":1"));
         assert!(json.contains("\"theme\":\"midnight-atlas\""));
-        assert!(json.contains("\"blockedCount\":42"));
-        assert!(json.contains("\"allowedSites\":[\"example.com\"]"));
     }
 }

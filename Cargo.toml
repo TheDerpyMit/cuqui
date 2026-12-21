@@ -1,7 +1,6 @@
 [workspace]
 members = [
     "crates/cuqui-core",
-    "crates/cuqui-adblock",
     "crates/cuqui-ffi",
 ]
 resolver = "2"

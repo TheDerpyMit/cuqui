@@ -39,7 +39,7 @@ def find_browser_binary(obj_dir: Path) -> Path:
 
 
 def start_test_server() -> tuple[socketserver.TCPServer, dict[str, int], int]:
-    counts = {"index_hits": 0, "ok_hits": 0, "tracker_hits": 0}
+    counts = {"index_hits": 0, "ok_hits": 0}
     lock = threading.Lock()
 
     class Handler(http.server.BaseHTTPRequestHandler):
@@ -55,7 +55,6 @@ def start_test_server() -> tuple[socketserver.TCPServer, dict[str, int], int]:
                     b"<!doctype html><html><head><title>Cuqui Smoke Test</title></head>"
                     b"<body><h1>Cuqui Gecko Test</h1>"
                     b'<script src="/ok.js"></script>'
-                    b'<script src="/gtag/js?id=G-TEST"></script>'
                     b"</body></html>"
                 )
                 self.send_response(200)
@@ -69,17 +68,6 @@ def start_test_server() -> tuple[socketserver.TCPServer, dict[str, int], int]:
                 with lock:
                     counts["ok_hits"] += 1
                 body = b"window.__cuquiOk = true;"
-                self.send_response(200)
-                self.send_header("Content-Type", "application/javascript")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-                return
-
-            if path == "/gtag/js":
-                with lock:
-                    counts["tracker_hits"] += 1
-                body = b"window.__cuquiTrackerLoaded = true;"
                 self.send_response(200)
                 self.send_header("Content-Type", "application/javascript")
                 self.send_header("Content-Length", str(len(body)))

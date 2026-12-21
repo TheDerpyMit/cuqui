@@ -66,7 +66,7 @@ pref("reader.font_type", "serif");
 pref("reader.content_width", 4);
 pref("reader.line_height", 5);
 
-// Cuqui Appearance, Spaces & Rust Adblock Defaults
+// Cuqui Appearance and Spaces defaults
 pref("cuqui.theme", "midnight-atlas");
 pref("cuqui.glass", "crystal");
 pref("cuqui.liveGlass", false);
