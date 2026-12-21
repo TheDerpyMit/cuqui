@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Check, Plus, Palette, PanelTop, House, Layers, Gauge, Volume2, Download, Settings, ChevronRight } from 'lucide-react';
 import type { AppearancePatch, FirefoxThemeState, SavedTheme } from '../bridge/gecko';
 import { CustomActions, EffectGallery } from './Effects';
+import { CursorSettings } from './CursorSettings';
 import { UpdateSettings } from './UpdateSettings';
 import { KeyboardSoundSettings } from './KeyboardSoundSettings';
 import {
@@ -222,6 +223,7 @@ export function ThemeStudio({
             ))}
           </div>
         )}
+        {window.cuquiGecko?.getCursors && <CursorSettings />}
         </>}
         {category.id === 'layout' && <>
         <label>Tab layout

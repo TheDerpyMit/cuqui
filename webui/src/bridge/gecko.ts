@@ -123,6 +123,8 @@ export interface CuquiGeckoBridge {
   getUpdateState: () => CuquiUpdateState;
   prepareUpdate: () => Promise<CuquiUpdateResult>;
   installUpdate: () => Promise<CuquiUpdateResult>;
+  getCursors: () => string;
+  setCursors: (pack: string) => string;
   getKeyboardSounds: () => CuquiKeyboardSettings;
   getBrowserSounds: () => boolean;
   setBrowserSounds: (enabled: boolean) => boolean;

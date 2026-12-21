@@ -47,6 +47,51 @@ const VALID_LAYOUTS = new Set([
 const windowTimers = new WeakMap();
 let globalObserversInstalled = false;
 let smokeStarted = false;
+
+const CURSOR_PREF = "cuqui.cursorPack";
+let cursorSheet;
+let cursorsLoaded = false;
+
+function cursorCSS(icons) {
+  if (!Array.isArray(icons) || icons.length !== 3) throw Error("Invalid cursor pack");
+  const [normal, link, text] = icons.map(({ url, x, y }) => {
+    if (typeof url !== "string" || url.length > 12000 ||
+        !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(url) ||
+        ![x, y].every(n => Number.isInteger(n) && n >= 0 && n < 32)) {
+      throw Error("Invalid cursor");
+    }
+    return `url("${url}") ${x} ${y}`;
+  });
+  return `
+    :root, body, #navigator-toolbox { cursor: ${normal}, auto !important; }
+    :any-link, button:enabled, summary, [role="button"], toolbarbutton, .tabbrowser-tab,
+    input:is([type="button"], [type="submit"], [type="checkbox"], [type="radio"]):enabled {
+      cursor: ${link}, pointer !important;
+    }
+    textarea, input:is(:not([type]), [type="text"], [type="search"], [type="email"],
+      [type="password"], [type="tel"], [type="url"], [type="number"]),
+    [contenteditable="true"], #urlbar-input { cursor: ${text}, text !important; }
+  `;
+}
+
+function applyCursors(pack) {
+  const css = pack.name === "System" ? "" : cursorCSS(pack.icons);
+  if (!css && !cursorSheet) return;
+  const sheets = Cc["@mozilla.org/content/style-sheet-service;1"].getService(Ci.nsIStyleSheetService);
+  const next = css ? Services.io.newURI("data:text/css;charset=utf-8," + encodeURIComponent(css)) : null;
+  if (next && cursorSheet?.equals(next)) return;
+  if (next) sheets.loadAndRegisterSheet(next, sheets.USER_SHEET);
+  if (cursorSheet) sheets.unregisterSheet(cursorSheet, sheets.USER_SHEET);
+  cursorSheet = next;
+}
+
+function readCursors() {
+  return JSON.parse(Services.prefs.getStringPref(CURSOR_PREF, '{"name":"System"}'));
+}
+
+function cursorState(pack) {
+  return JSON.stringify({ active: pack.name, custom: pack.name === "Custom" ? pack.icons : pack.custom });
+}
 let transparencyStateTimer;
 
 function pageUrl(page) {
@@ -1138,6 +1183,24 @@ function attachWebUIBridge(doc) {
 
     async prepareUpdate() {
       return Cu.cloneInto(await CuquiUpdates.prepare(BUILD), contentWin);
+    },
+
+    getCursors() {
+      return cursorState(readCursors());
+    },
+
+    setCursors(raw) {
+      if (typeof raw !== "string" || raw.length > 38000) throw Error("Invalid pack");
+      const { name, icons } = JSON.parse(raw);
+      if (!["System", "Ember", "Glacier", "Orchid", "Mint", "Ink", "Custom"].includes(name)) {
+        throw Error("Unknown pack");
+      }
+      const previous = readCursors();
+      const pack = { name, icons: name === "System" ? [] : icons };
+      if (name !== "Custom") pack.custom = previous.name === "Custom" ? previous.icons : previous.custom;
+      applyCursors(pack);
+      Services.prefs.setStringPref(CURSOR_PREF, JSON.stringify(pack));
+      return cursorState(pack);
     },
 
     getKeyboardSounds() {
@@ -2504,6 +2567,38 @@ async function runSmokeTest(win) {
     ))) {
       throw new Error("Appearance settings did not open from the sidebar");
     }
+    const cursorDoc = themeTab.linkedBrowser.contentDocument;
+    const cursorBefore = win.getComputedStyle(win.document.documentElement).cursor;
+    cursorDoc.querySelector('[data-cursor="Ember"]').click();
+    if (!await waitForTabReady(themeTab, () =>
+      win.getComputedStyle(win.document.documentElement).cursor.includes("data:image/png") &&
+      cursorDoc.defaultView.getComputedStyle(cursorDoc.querySelector('[data-cursor="Ember"]')).cursor.includes("data:image/png")
+    )) throw new Error("Custom cursor did not reach browser chrome and settings");
+    // Build a PNG-backed Windows CUR with a known hotspot from the wallpaper fixture.
+    const cursorWin = cursorDoc.defaultView;
+    const header = new Uint8Array([0, 0, 2, 0, 1, 0, 16, 16, 0, 0, 3, 0, 4, 0,
+      0, 0, 0, 0, 22, 0, 0, 0]);
+    new DataView(header.buffer).setUint32(14, blob.size, true);
+    const cursorTransfer = new cursorWin.DataTransfer();
+    cursorTransfer.items.add(new cursorWin.File([header, blob], "pointer.cur"));
+    const cursorInput = cursorDoc.querySelector('.cursor-settings input[type="file"]');
+    cursorInput.closest("details").open = true;
+    cursorInput.files = cursorTransfer.files;
+    const cursorPreview = cursorInput.parentElement.querySelector("img");
+    const originalIcon = cursorPreview.src;
+    cursorInput.dispatchEvent(new cursorWin.Event("change", { bubbles: true }));
+    if (!await waitForTabReady(themeTab, () => cursorPreview.src !== originalIcon)) {
+      throw new Error("Windows cursor import failed");
+    }
+    cursorDoc.querySelector(".cursor-settings details > button").click();
+    if (!await waitForTabReady(themeTab, () => {
+      const icon = readCursors().icons[0];
+      return icon.x === 6 && icon.y === 8 && icon.url === cursorPreview.src;
+    })) throw new Error("Cursor hotspot was not scaled with the image");
+    cursorDoc.querySelector('[data-cursor="System"]').click();
+    if (!await waitForTabReady(themeTab, () =>
+      win.getComputedStyle(win.document.documentElement).cursor === cursorBefore
+    )) throw new Error("System cursor was not restored");
     win.gBrowser.selectedTab = prefsTab;
     const tabCount = win.gBrowser.tabs.length;
     clickUpdates();
@@ -2816,6 +2911,15 @@ export const CuquiChrome = {
     syncSetup(win);
     win.__cuquiRemoveBangs = attachBangs(win);
     trackCloseCorner(win);
+    if (!cursorsLoaded) {
+      try {
+        applyCursors(readCursors());
+      } catch (error) {
+        console.warn("Cuqui cursor pack unavailable", error);
+        Services.prefs.clearUserPref(CURSOR_PREF);
+      }
+      cursorsLoaded = true;
+    }
     CuquiKeyboard.init(win);
     CuquiResources.init(win);
     CuquiBrowserEffects.init(win);
