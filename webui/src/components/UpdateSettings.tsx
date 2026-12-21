@@ -15,9 +15,17 @@ function statusCopy(state: CuquiUpdateState): [string, string] {
       : 'The installer is verified. Restart Cuqui to apply the update and reopen your session.'];
     case 'rechecking': return ['Preparing to install', 'Checking the staged installer once more before restarting.'];
     case 'installing': return ['Installing update', 'Cuqui will close. Follow the Windows installer’s progress; Cuqui will reopen when it finishes.'];
-    case 'current': return ['You’re up to date', 'No newer Windows installer is available.'];
+    case 'current': return ['You’re up to date', 'No newer Windows release was found.'];
     case 'unsupported': return ['Automatic updates unavailable', 'Automatic installation requires the Windows x64 build.'];
-    case 'error': return ['Couldn’t update Cuqui', state.phase === 'verifying' || state.phase === 'rechecking'
+    case 'error':
+      if (state.phase === 'checking') {
+        const detail = state.httpStatus === 429 || state.httpStatus === 403
+          ? 'GitHub limited or denied the request. Try again later.'
+          : state.httpStatus ? `GitHub returned HTTP ${state.httpStatus}. Try again later.`
+          : 'Could not compare your installed build with GitHub releases. Try again.';
+        return ['Could not check for updates', detail];
+      }
+      return ['Couldn’t update Cuqui', state.phase === 'verifying' || state.phase === 'rechecking'
       ? 'The installer failed verification. Download it again to retry.'
       : state.phase === 'installing'
         ? 'The installer did not complete. Check the installer window or try again.'
@@ -40,6 +48,12 @@ export function UpdateSettings({ windows }: { windows: boolean }) {
     catch { return { status: 'error' }; }
   });
   const [requesting, setRequesting] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  useEffect(() => {
+    if (!confirmed) return;
+    const timer = window.setTimeout(() => setConfirmed(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [confirmed]);
   const inFlight = useRef(false);
 
   useEffect(() => {
@@ -76,6 +90,7 @@ export function UpdateSettings({ windows }: { windows: boolean }) {
   async function update() {
     if (!bridge || working || inFlight.current) return;
     inFlight.current = true;
+    setConfirmed(false);
     setRequesting(true);
     try {
       // Invoke directly from the click to preserve Gecko's user-activation check.
@@ -83,6 +98,7 @@ export function UpdateSettings({ windows }: { windows: boolean }) {
       const initial = bridge.getUpdateState?.();
       if (initial) setState(initial);
       const result = await operation;
+      if (result.status === 'current') setConfirmed(true);
       const snapshot = bridge.getUpdateState?.();
       if (snapshot && (result.status === 'busy' || result.status !== 'error' || snapshot.status === 'error')) {
         setState(snapshot);
@@ -105,6 +121,11 @@ export function UpdateSettings({ windows }: { windows: boolean }) {
     state.status === 'downloading' ? Download : RefreshCw;
 
   return <>
+    {confirmed && state.status === 'current' && (
+      <div className="update-confirmation" role="status">
+        <Check size={17} aria-hidden="true" /> No updates found
+      </div>
+    )}
     <div className="update-card" data-update-status={state.status}>
       <div className="update-card-top">
         <div className="update-status-icon"><StatusIcon size={24} strokeWidth={1.7} aria-hidden="true" /></div>

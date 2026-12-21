@@ -894,3 +894,10 @@
   cursor: pointer;
 }
 .route-status button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 3px; }
+
+.update-confirmation {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+  z-index: 10; display: flex; align-items: center; gap: 9px; pointer-events: none;
+  padding: 12px 18px; border-radius: 16px; background: #18372b; color: #d5ffe5;
+  border: 1px solid #89e8ac52; box-shadow: 0 6px 24px #0003; font-size: 14px;
+}

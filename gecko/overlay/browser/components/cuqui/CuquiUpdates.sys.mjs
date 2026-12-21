@@ -13,8 +13,20 @@ const REPOSITORY = "TheDerpyMit/cuqui";
 const ASSET_NAME = /^Cuqui-Setup-win64-(\d+(?:\.\d+){1,3})-(\d+)\.(\d+)\.exe$/;
 const SHA256 = /^sha256:([a-f0-9]{64})$/i;
 
+// Installer names contain dotted numeric Gecko versions only.
+function compareVersions(left, right) {
+  if (!/^\d+(?:\.\d+){1,3}$/.test(right)) return Services.vc.compare(left, right);
+  const a = left.split(".").map(Number);
+  const b = right.split(".").map(Number);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const delta = (a[i] ?? 0) - (b[i] ?? 0);
+    if (delta) return delta;
+  }
+  return 0;
+}
+
 function compareUpdates(a, b) {
-  return Services.vc.compare(a.version, b.version) || a.run - b.run || a.attempt - b.attempt;
+  return compareVersions(a.version, b.version) || a.run - b.run || a.attempt - b.attempt;
 }
 
 function findUpdate(releases, installed) {
@@ -54,7 +66,11 @@ async function fetchReleases() {
       headers: { Accept: "application/vnd.github+json" },
       signal: controller.signal,
     });
-    if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}`);
+    if (!response.ok) {
+      const error = new Error(`GitHub returned HTTP ${response.status}`);
+      error.httpStatus = response.status;
+      throw error;
+    }
     const releases = await response.json();
     if (!Array.isArray(releases)) throw new Error("Invalid release list");
     return releases;
@@ -102,10 +118,10 @@ export const CuquiUpdates = {
     try {
       const appDir = Services.dirsvc.get("GreBinD", Ci.nsIFile).path;
       const marker = PathUtils.join(appDir, "cuqui-release.json");
-      const installed = { version: Services.appinfo.version, run: 0, attempt: 0 };
+      const installed = { version: Services.appinfo.platformVersion ?? Services.appinfo.version, run: 0, attempt: 0 };
       if (await IOUtils.exists(marker)) {
         const stamp = await IOUtils.readJSON(marker);
-        if (typeof stamp?.version === "string" && Services.vc.compare(stamp.version, installed.version) === 0 &&
+        if (/^\d+(?:\.\d+){1,3}$/.test(stamp?.version) && compareVersions(stamp.version, installed.version) === 0 &&
             Number.isSafeInteger(stamp.run) &&
             Number.isSafeInteger(stamp.attempt) && stamp.run > 0 && stamp.attempt > 0) {
           installed.run = stamp.run;
@@ -146,7 +162,7 @@ export const CuquiUpdates = {
       const phase = updateState.status;
       console.error("Cuqui update check failed", error);
       if (workingDir) await IOUtils.remove(workingDir, { recursive: true }).catch(() => {});
-      return publish("error", { phase });
+      return publish("error", { phase, httpStatus: error?.httpStatus });
     } finally {
       busy = false;
     }

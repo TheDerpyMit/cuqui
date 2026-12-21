@@ -100,7 +100,7 @@ function harness({ failDigest = false, sourceText = source } = {}) {
     }
     assert.fail("Expected " + status + ", got " + api.getState().status);
   };
-  return { api, waitUntil, removed, launched, releases,
+  return { context, api, waitUntil, removed, launched, releases,
     progress(bytes, speed) {
       assert.equal(download.source.isPrivate, true);
       download.currentBytes = bytes;
@@ -171,4 +171,27 @@ test("no available upgrade finishes the check without a download", async () => {
   h.releases.length = 0;
   assert.equal((await h.api.prepare()).status, "current");
   assert.equal(h.api.getState().status, "current");
+});
+
+test("matching Windows release uses the Gecko platform version and skips download", async () => {
+  const h = harness();
+  h.context.Services.appinfo.platformVersion = "162.0.1";
+  h.context.Services.appinfo.version = "0.1.0";
+  delete h.context.Services.vc;
+  h.releases[0] = release("162.0.1", 10, 1);
+  h.context.IOUtils.createUniqueDirectory = () => assert.fail("unexpected download");
+  assert.equal((await h.api.prepare()).status, "current");
+});
+
+test("failed checks never confirm the installed release and can be retried", async () => {
+  const h = harness();
+  const fetch = h.context.fetch;
+  h.context.fetch = async () => ({ ok: false, status: 429 });
+  const result = await h.api.prepare();
+  assert.equal(result.status, "error");
+  assert.equal(result.phase, "checking");
+  assert.equal(result.httpStatus, 429);
+  h.context.fetch = fetch;
+  h.releases[0] = release("162.0.1", 10, 1);
+  assert.equal((await h.api.prepare()).status, "current");
 });

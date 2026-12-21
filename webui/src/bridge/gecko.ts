@@ -20,6 +20,7 @@ export interface CuquiUpdateState {
   downloadedBytes?: number;
   bytesPerSecond?: number;
   portable?: boolean;
+  httpStatus?: number;
   phase?: CuquiUpdateStage;
 }
 
