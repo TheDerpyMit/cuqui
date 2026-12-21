@@ -62,6 +62,77 @@ async function history(query) {
   });
 }
 
+function rankActions(actions, query) {
+  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) return actions.slice(0, 3);
+  if (query.length < 2) return [];
+  const words = terms.filter(word => !["cuqui", "settings", "setting", "open"].includes(word));
+  const keys = words.length ? words : terms;
+  return actions.map(action => {
+    const title = action.label.toLowerCase();
+    const tokens = (title + " " + action.keywords).split(/[^a-z0-9]+/);
+    if (!keys.every(key => tokens.some(token => token.startsWith(key)))) return null;
+    const score = (title === query ? 100 : 0) + (title.startsWith(keys.join(" ")) ? 30 : 0) +
+      keys.reduce((n, key) => n + (title.split(/\s+/).some(t => t.startsWith(key)) ? 5 : 0) +
+        (tokens.includes(key) ? 2 : 0), 0);
+    return { action, score };
+  }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 4).map(hit => hit.action);
+}
+
+function resultURL(raw) {
+  if (!raw || !/^(?:https?:\/\/|\/url\?)/i.test(raw)) return null;
+  let url = URL.parse(raw, "https://www.google.com/");
+  if (url?.hostname === "www.google.com" && url.pathname === "/url") {
+    url = URL.parse(url.searchParams.get("q") || url.searchParams.get("url") || "");
+  }
+  if (!url || !["https:", "http:"].includes(url.protocol) || url.username || url.password ||
+      (url.hostname === "www.google.com" && ["/search", "/url", "/sorry", "/"].includes(url.pathname))) return null;
+  return url;
+}
+
+function extractResults(doc) {
+  const rows = [], seen = new Set();
+  for (const heading of doc.querySelectorAll("a h3, a [role=heading], a .BNeawe.vvjwJb, h3 > a")) {
+    const anchor = heading.closest("a");
+    const url = resultURL(anchor?.getAttribute("href"));
+    const label = heading.textContent.replace(/\s+/g, " ").trim().slice(0, 180);
+    if (!url || !label || seen.has(url.href)) continue;
+    seen.add(url.href);
+    const src = anchor.querySelector("img")?.getAttribute("src") || "";
+    // Only inline raster icons. Never load arbitrary third-party images into chrome.
+    const icon = src.length < 32768 && /^data:image\/(?:png|webp|gif|jpeg|x-icon);base64,[a-z0-9+/=]+$/i.test(src) ? src : null;
+    rows.push({ label, url: url.href, host: url.hostname.replace(/^www\./, ""), icon });
+    if (rows.length === 5) break;
+  }
+  return rows;
+}
+
+async function webResults(win, query, signal) {
+  const url = new URL("https://www.google.com/search");
+  url.searchParams.set("q", query);
+  url.searchParams.set("udm", "14");
+  const response = await fetch(url.href, {
+    signal, credentials: "omit", redirect: "error", cache: "no-store", referrerPolicy: "no-referrer",
+  });
+  if (!response.ok || !response.headers.get("content-type")?.includes("text/html")) return [];
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let html = "", bytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > 2000000) break;
+      html += decoder.decode(value, { stream: true });
+    }
+  } finally { await reader.cancel().catch(() => {}); }
+  if (signal.aborted) return [];
+  // Template contents stay inert. Only plain titles, validated links and icons leave the parser.
+  const parsed = new win.DOMParser().parseFromString("<template>" + html.replace(/<\/?template\b[^>]*>/gi, "") + "</template>", "text/html");
+  return extractResults(parsed.querySelector("template").content);
+}
+
 function createSearch(win, openSettings) {
   const doc = win.document;
   function element(tag, parent, text) {
@@ -74,7 +145,7 @@ function createSearch(win, openSettings) {
   dialog.id = "cuqui-search";
   dialog.setAttribute("aria-label", "Cuqui quick search");
   const input = element("input", dialog);
-  input.placeholder = "Search Google, websites, tabs and actions";
+  input.placeholder = "Search the web, tabs and Cuqui settings";
   input.autocomplete = "off";
   input.setAttribute("aria-label", input.placeholder);
   input.setAttribute("role", "combobox");
@@ -86,6 +157,7 @@ function createSearch(win, openSettings) {
   input.setAttribute("aria-controls", list.id);
   element("footer", dialog, "↑ ↓  Navigate     Tab  Complete     Enter  Open     Esc  Close");
   let results = [], index = 0, revision = 0, timer, closing = false, navigated = false;
+  let request;
   const suggestions = new lazy.SearchSuggestionController();
 
   function websiteResult(label, url, hint, icon) {
@@ -130,7 +202,21 @@ function createSearch(win, openSettings) {
   const actions = [
     ["History", "recent websites", command("History:SearchHistory")],
     ["Clear recent history…", "delete browsing data cookies cache", command("Tools:Sanitize")],
-    ["Cuqui settings", "appearance performance ram cpu widgets sounds spaces", openSettings],
+    ["Cuqui settings", "preferences options", () => openSettings("")],
+    ["Themes", "appearance colors colours palette theme designer customization wallpaper", () => openSettings("#appearance")],
+    ["Mouse cursors", "pointer cursor packs mouse import custom", () => openSettings("#cursors")],
+    ["Import browser data", "migrate migration bookmarks history passwords chrome firefox edge safari", () => {
+      const { MigrationUtils } = ChromeUtils.importESModule("moz-src:///browser/components/migration/MigrationUtils.sys.mjs");
+      return MigrationUtils.showMigrationWizard(win, { entrypoint: MigrationUtils.MIGRATION_ENTRYPOINTS.PREFERENCES });
+    }],
+    ["Passwords", "saved logins credentials password manager autofill", () => win.openTrustedLinkIn("about:logins", "tab")],
+    ["Layout & window", "sidebar vertical tabs frameless glass transparency scrolling smooth corner radius", () => openSettings("#layout")],
+    ["New tab", "home homepage background widgets shader wallpaper", () => openSettings("#new-tab")],
+    ["Spaces", "workspace workspaces tab groups", () => openSettings("#spaces")],
+    ["Sounds", "keyboard typing browser audio volume effects", () => openSettings("#sounds")],
+    ["Performance", "ram cpu memory profiler sleep inactive tabs lightweight", () => openSettings("#performance")],
+    ["Updates", "version update build gecko", () => openSettings("#updates")],
+    ["General & privacy", "setup onboarding preferences", () => openSettings("#browser")],
     ["Privacy and security", "settings permissions passwords cookies", () => win.openPreferences("panePrivacy")],
     ["Search settings", "default engine", () => win.openPreferences("paneSearch")],
     ["General settings", "default browser startup", () => win.openPreferences("paneGeneral")],
@@ -177,13 +263,17 @@ function createSearch(win, openSettings) {
       row.onmousedown = e => e.preventDefault();
       row.onclick = () => close(item.run);
     }
-    if (items.length) select(Math.max(0, items.indexOf(previous)));
+    if (items.length) {
+      const next = items.indexOf(previous);
+      select(Math.max(0, next >= 0 || !previous?.url ? next : items.findIndex(item => item.url === previous.url)));
+    }
     else element("p", list, "No matching tabs, history or actions");
   }
   function refresh() {
     navigated = false;
     const ticket = ++revision;
     win.clearTimeout(timer);
+    request?.abort();
     suggestions.stop();
     const query = input.value.trim();
     const q = query.toLowerCase();
@@ -193,8 +283,7 @@ function createSearch(win, openSettings) {
       googleResult(query),
     ] : [];
     const privateMode = PrivateBrowsingUtils.isWindowPrivate(win);
-    const matches = actions.filter(a => q.split(/\s+/).every(word =>
-      (a.label + " " + a.keywords).toLowerCase().includes(word)));
+    const matches = rankActions(actions, q);
     const tabs = [];
     for (const other of Services.wm.getEnumerator("navigator:browser")) {
       if (other.closed || !other.gBrowser || PrivateBrowsingUtils.isWindowPrivate(other) !== privateMode) continue;
@@ -211,10 +300,19 @@ function createSearch(win, openSettings) {
           } });
       }
     }
-    const local = q ? [...tabs, ...matches].slice(0, 6) : [...tabs.slice(0, 2), ...matches.slice(0, 3)];
-    render([...primary, ...local]);
+    const commands = q ? matches : [];
+    const local = q ? tabs.slice(0, 3) : [...tabs.slice(0, 2), ...matches];
+    render([...commands, ...primary, ...local]);
     timer = win.setTimeout(async () => {
-      const remote = (privateMode ? Promise.resolve([]) : googleSuggestions(query, ticket)).catch(() => []);
+      const online = !privateMode && !direct && !/\b(passwords?|logins?|credentials?|cuqui)\b/.test(q) && q.length >= 2 && q.length <= 100 &&
+        !/[/:@]/.test(q) && Services.prefs.getBoolPref("browser.urlbar.suggest.searches", true) &&
+        Services.prefs.getBoolPref("browser.search.suggest.enabled", true);
+      const controller = new AbortController();
+      request = controller;
+      const timeout = win.setTimeout(() => controller.abort(), 4500);
+      const remote = online ? webResults(win, query, controller.signal)
+        .catch(() => []).finally(() => win.clearTimeout(timeout)) : Promise.resolve([]);
+      if (!online) win.clearTimeout(timeout);
       const [visited, popular] = await Promise.allSettled([
         privateMode ? [] : history(q),
         popularSites(q),
@@ -241,20 +339,32 @@ function createSearch(win, openSettings) {
         ...visitedSites.map(site => websiteResult(site.label, site.url, site.host)),
         ...sites.map(({ host, icon }) => websiteResult(host, `https://${host}/`, "Website", icon)),
       ]);
-      const ranked = q ? [...first, ...links.slice(0, 4), ...local, ...links.slice(4)] :
-        [...links.slice(0, 5), ...local];
+      const ranked = q ? [...commands, ...first, ...local, ...links] : [...links.slice(0, 5), ...local];
       render(ranked.slice(0, 12));
-      const suggested = await remote;
-      if (ticket !== revision || !dialog.open || !suggested.length) return;
-      const extra = unique(suggested);
-      render([...ranked.slice(0, first.length), ...extra, ...ranked.slice(first.length)].slice(0, 12));
-    }, q ? 170 : 0);
+      const hits = await remote;
+      if (ticket !== revision || !dialog.open || !online) return;
+      const web = hits.map(hit => ({
+        ...websiteResult(hit.label, hit.url, hit.host, hit.icon),
+        run: () => win.openWebLinkIn(hit.url, "tab", { userContextId: win.gBrowser.selectedBrowser.userContextId ?? 0 }),
+      }));
+      const extra = web.length ? web : await googleSuggestions(query, ticket).catch(() => []);
+      if (ticket !== revision || !dialog.open || !extra.length) return;
+      const shown = new Set();
+      const merged = [...commands, ...first, ...extra, ...local, ...links].filter(item => {
+        if (!item.url) return true;
+        if (shown.has(item.url)) return false;
+        shown.add(item.url);
+        return true;
+      });
+      render(merged.slice(0, 12));
+    }, q ? 350 : 0);
   }
   function close(run) {
     if (closing || !dialog.open) return;
     closing = true;
     ++revision;
     win.clearTimeout(timer);
+    request?.abort();
     suggestions.stop();
     const finish = () => {
       closing = false;

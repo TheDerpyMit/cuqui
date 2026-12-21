@@ -1691,7 +1691,7 @@ function registerCuquiWidgets() {
     });
   }
   button("cuqui-quick-search", "Quick search", "Quick search (Ctrl/⌘ + K)",
-    win => toggleQuickSearch(win, () => openOrFocusWebUIPage(win, "theme")));
+    win => toggleQuickSearch(win, fragment => openOrFocusWebUIPage(win, "theme", fragment)));
   button("cuqui-layout-btn", "Cuqui layout", "Cycle Cuqui Layout (Ctrl+Shift+L)", win => cycleLayout(win));
   button("cuqui-split-btn", "Split view", "Split view (Ctrl+Alt+S)", win => {
     CuquiSpaces.toggleSplitView(win);
@@ -2107,7 +2107,7 @@ function attachShortcuts(win) {
     if (!ev.altKey && ((ev.shiftKey && ev.code === "Space") || (!ev.shiftKey && key === "k"))) {
       ev.preventDefault();
       ev.stopPropagation();
-      if (!ev.repeat) toggleQuickSearch(win, () => openOrFocusWebUIPage(win, "theme"));
+      if (!ev.repeat) toggleQuickSearch(win, fragment => openOrFocusWebUIPage(win, "theme", fragment));
     } else if (ev.altKey && key === "f" && !ev.repeat) {
         ev.preventDefault();
         Services.prefs.setBoolPref("cuqui.frameless", !Services.prefs.getBoolPref("cuqui.frameless", false));
@@ -2238,7 +2238,7 @@ async function runBenchmark(win) {
     browser.selectedTab = tab;
     await ready("newTabMs", start, () => browser.selectedTab === tab && searchReady());
     const quick = now();
-    toggleQuickSearch(win, () => openOrFocusWebUIPage(win, "theme"));
+    toggleQuickSearch(win, fragment => openOrFocusWebUIPage(win, "theme", fragment));
     await ready("quickSearchMs", quick, () => {
       const dialog = win.document.getElementById("cuqui-search");
       return dialog?.open && dialog.contains(win.document.activeElement);

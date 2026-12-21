@@ -108,11 +108,22 @@ export function ThemeStudio({
   const category = categories.find(item => item.id === selected) ?? categories[0];
   useEffect(() => {
     if (!geckoMode) return;
-    const sync = () => setSelected(readCategory());
+    const sync = () => {
+      setSelected(readCategory());
+      if (window.location.hash === '#cursors') {
+        window.requestAnimationFrame(() => {
+          if (window.location.hash === '#cursors') content.current?.querySelector('.cursor-settings')?.scrollIntoView({ block: 'start' });
+        });
+      } else if (content.current) content.current.scrollTop = 0;
+    };
+    sync();
     window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);
   }, [geckoMode]);
-  useLayoutEffect(() => { if (content.current) content.current.scrollTop = 0; }, [category.id]);
+  useLayoutEffect(() => { if (!content.current) return;
+    if (window.location.hash === '#cursors') content.current.querySelector('.cursor-settings')?.scrollIntoView({ block: 'start' });
+    else content.current.scrollTop = 0;
+  }, [category.id]);
 
   const selectCategory = (id: CategoryId) => {
     setSelected(id);
