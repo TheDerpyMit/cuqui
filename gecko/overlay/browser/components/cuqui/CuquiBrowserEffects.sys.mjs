@@ -21,6 +21,44 @@ function pulse(win, element, frames, duration) {
   state.animations.set(element, element.animate(frames, { duration, easing: "ease-out" }));
 }
 
+const saving = new Set();
+const soundPath = action => PathUtils.join(PathUtils.profileDir, "cuqui-sound-" + action);
+const soundPref = action => "cuqui.browserSounds.custom." + action;
+
+function release(entry) {
+  entry.audio?.pause();
+  if (entry.url) entry.win.URL.revokeObjectURL(entry.url);
+}
+
+async function sound(win, action) {
+  const state = windows.get(win);
+  const name = Services.prefs.getStringPref(soundPref(action), "");
+  let entry = state.audio.get(action);
+  if (entry?.name !== name) {
+    if (entry) release(entry);
+    entry = { name, win };
+    state.audio.set(action, entry);
+    const fallback = "chrome://cuqui/content/webui/browser-sounds/" + SOUNDS[action][0] + ".mp3";
+    entry.ready = (async () => {
+      if (name) {
+        try {
+          const bytes = await IOUtils.read(soundPath(action));
+          if (state.audio.get(action) !== entry || win.closed) return;
+          const type = /[.]ogg$/i.test(name) ? "audio/ogg" : "audio/mpeg";
+          entry.url = win.URL.createObjectURL(new win.Blob([bytes], { type }));
+        } catch (error) {
+          console.warn("Could not read custom Cuqui sound", error);
+        }
+      }
+      if (state.audio.get(action) !== entry || win.closed) return;
+      entry.audio = new win.Audio(entry.url || fallback);
+      entry.audio.volume = SOUNDS[action][1];
+    })();
+  }
+  await entry.ready;
+  return state.audio.get(action) === entry ? entry.audio : null;
+}
+
 function play(win, action) {
   const state = windows.get(win);
   if (!state?.interacted || !CuquiBrowserEffects.enabled() || PrivateBrowsingUtils.isWindowPrivate(win)) return;
@@ -30,27 +68,77 @@ function play(win, action) {
   // A toolbar click can also open a tab or switch Spaces. Play only the specific sound.
   state.timer = win.setTimeout(() => {
     state.timer = undefined;
-    const [clip, volume] = SOUNDS[state.pending];
+    const event = state.pending;
     state.pending = null;
     if (!CuquiBrowserEffects.enabled() || win.closed) return;
-    let audio = state.audio.get(clip);
-    if (!audio) {
-      audio = new win.Audio(`chrome://cuqui/content/webui/browser-sounds/${clip}.mp3`);
-      state.audio.set(clip, audio);
-    }
-    audio.volume = volume;
-    audio.currentTime = 0;
-    void audio.play().catch(() => {});
+    void sound(win, event).then(audio => {
+      if (!audio || win.closed || !CuquiBrowserEffects.enabled()) return;
+      audio.currentTime = 0;
+      return audio.play();
+    }).catch(() => {});
   }, 65);
 }
 
 export const CuquiBrowserEffects = {
+  names() {
+    return Object.fromEntries(Object.keys(SOUNDS).map(key =>
+      [key, Services.prefs.getStringPref(soundPref(key), "")]));
+  },
+
+  async save(action, file) {
+    if (!Object.hasOwn(SOUNDS, action) || saving.has(action)) return false;
+    saving.add(action);
+    try {
+      const path = soundPath(action);
+      if (file === null) {
+        await IOUtils.remove(path, { ignoreAbsent: true });
+        Services.prefs.clearUserPref(soundPref(action));
+      } else {
+        const name = file.name;
+        if (typeof name !== "string" || !/\.(mp3|ogg)$/i.test(name) ||
+            !file.size || file.size > 5 * 1024 * 1024) return false;
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        if (bytes.length !== file.size) return false;
+        await IOUtils.write(path, bytes, { tmpPath: path + ".tmp" });
+        Services.prefs.setStringPref(soundPref(action), name);
+      }
+      for (const win of Services.wm.getEnumerator("navigator:browser")) {
+        const cache = windows.get(win)?.audio;
+        if (cache?.has(action)) {
+          release(cache.get(action));
+          cache.delete(action);
+        }
+      }
+      return true;
+    } finally {
+      saving.delete(action);
+    }
+  },
+
+  async preview(win, action) {
+    if (!Object.hasOwn(SOUNDS, action) || !windows.has(win) ||
+        PrivateBrowsingUtils.isWindowPrivate(win)) return false;
+    const state = windows.get(win);
+    state.preview?.pause();
+    const audio = await sound(win, action);
+    if (!audio) return false;
+    state.preview = audio;
+    audio.currentTime = 0;
+    await audio.play();
+    return true;
+  },
+
   enabled() {
     return Services.prefs.getBoolPref(PREF, false);
   },
 
   configure(enabled) {
     if (typeof enabled === "boolean") Services.prefs.setBoolPref(PREF, enabled);
+    if (enabled === false) {
+      for (const win of Services.wm.getEnumerator("navigator:browser")) {
+        for (const entry of windows.get(win)?.audio.values() ?? []) entry.audio?.pause();
+      }
+    }
     return this.enabled();
   },
 
@@ -73,7 +161,7 @@ export const CuquiBrowserEffects = {
       const document = target?.ownerDocument;
       if (document !== win.document && !document?.documentURI.startsWith("chrome://cuqui/content/webui/")) return;
       const button = target.closest?.('button, toolbarbutton, [role="button"]');
-      if (!button || button.disabled || button.getAttribute("aria-disabled") === "true") return;
+      if (!button || button.closest(".browser-clips") || button.disabled || button.getAttribute("aria-disabled") === "true") return;
       state.interacted = true;
       pulse(win, button, [{ opacity: 0.76 }, { opacity: 1 }], 105);
       play(win, "click");
@@ -109,7 +197,8 @@ export const CuquiBrowserEffects = {
       if (state.timer !== undefined) win.clearTimeout(state.timer);
       win.clearTimeout(state.toastTimer);
       state.toast?.remove();
-      for (const audio of state.audio.values()) audio.pause();
+      for (const entry of state.audio.values()) release(entry);
+      state.audio.clear();
     };
     windows.set(win, state);
   },

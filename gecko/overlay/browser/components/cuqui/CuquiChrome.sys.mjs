@@ -1207,6 +1207,24 @@ function attachWebUIBridge(doc) {
       return Cu.cloneInto(CuquiKeyboard.settings(), contentWin);
     },
 
+    browserSoundNames() {
+      return Cu.cloneInto(CuquiBrowserEffects.names(), contentWin);
+    },
+
+    async saveBrowserSound(action, file) {
+      if (doc.documentURI.split("#")[0] !== pageUrl("theme") ||
+          (file !== null && !(file instanceof contentWin.File))) return false;
+      return CuquiBrowserEffects.save(action, file);
+    },
+
+    async previewBrowserSound(action) {
+      const win = getChromeWin();
+      if (doc.documentURI.split("#")[0] !== pageUrl("theme") ||
+          win?.gBrowser?.selectedBrowser?.contentWindow !== contentWin ||
+          !contentWin.windowUtils.isHandlingUserInput) return false;
+      return CuquiBrowserEffects.preview(win, action);
+    },
+
     getBrowserSounds() {
       return CuquiBrowserEffects.enabled();
     },

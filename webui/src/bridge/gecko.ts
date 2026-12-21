@@ -126,6 +126,9 @@ export interface CuquiGeckoBridge {
   getCursors: () => string;
   setCursors: (pack: string) => string;
   getKeyboardSounds: () => CuquiKeyboardSettings;
+  browserSoundNames: () => Record<string, string>;
+  saveBrowserSound: (action: string, file: File | null) => Promise<boolean>;
+  previewBrowserSound: (action: string) => Promise<boolean>;
   getBrowserSounds: () => boolean;
   setBrowserSounds: (enabled: boolean) => boolean;
   setKeyboardSounds: (patch: KeyboardSoundsPatch) => CuquiKeyboardSettings;

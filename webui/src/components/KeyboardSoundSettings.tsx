@@ -1,3 +1,4 @@
+import { Play, RotateCcw } from 'lucide-react';
 import { TypingTest } from './TypingTest';
 import { SwitchCarousel } from './SwitchCarousel';
 import { useState } from 'react';
@@ -20,6 +21,7 @@ export function KeyboardSoundSettings({ compact = false }: { compact?: boolean }
       <input type="checkbox" role="switch" checked={browserSounds}
         onChange={event => setBrowserSounds(bridge.setBrowserSounds(event.target.checked))} />
     </label>
+    {!compact && <BrowserClips />}
     {!compact && <h2>Keyboard sounds</h2>}
     <label>
       <span>Keyboard sounds<small>Muted in private windows and password fields.</small></span>
@@ -41,4 +43,73 @@ export function KeyboardSoundSettings({ compact = false }: { compact?: boolean }
       }} />
     </>}
   </>;
+}
+
+const events = { click: 'Button click', open: 'Open tab', close: 'Close tab', space: 'Switch Space', split: 'Split view' };
+
+async function validateClip(file: File) {
+  if (!/[.](mp3|ogg)$/i.test(file.name) || !file.size || file.size > 5 * 1024 * 1024)
+    throw Error('Choose an MP3 or OGG file up to 5 MB.');
+  const url = URL.createObjectURL(file);
+  const audio = new Audio();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      audio.onloadeddata = () => resolve();
+      audio.onerror = () => reject(Error('Cuqui could not play this file. Try another clip.'));
+      audio.preload = 'auto';
+      audio.src = url;
+    });
+  } finally {
+    audio.removeAttribute('src');
+    audio.load();
+    URL.revokeObjectURL(url);
+  }
+}
+
+function BrowserClips() {
+  const bridge = window.cuquiGecko!;
+  const [names, setNames] = useState(() => bridge.browserSoundNames());
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+
+  async function save(action: string, file: File | null) {
+    setBusy(true);
+    setMessage('');
+    try {
+      if (file) await validateClip(file);
+      if (!await bridge.saveBrowserSound(action, file)) throw Error('Could not save this sound.');
+      setNames(bridge.browserSoundNames());
+      setMessage(file ? 'Saved to this profile.' : 'Default sound restored.');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not change this sound.');
+    } finally { setBusy(false); }
+  }
+
+  async function preview(action: string) {
+    setMessage('');
+    try {
+      if (!await bridge.previewBrowserSound(action)) setMessage('Preview unavailable in this window.');
+    } catch { setMessage('Could not play this sound.'); }
+  }
+
+  return <div className="browser-clips">
+    <small>Choose an MP3 or OGG for each event. Up to 5 MB per sound.</small>
+    {Object.entries(events).map(([action, label]) =>
+      <div key={action} className="browser-clip">
+        <span>{label}<small title={names[action]}>{names[action] || 'Default'}</small></span>
+        <button type="button" disabled={busy} aria-label={'Preview ' + label} title="Preview"
+          onClick={() => void preview(action)}><Play size={16} /></button>
+        <label>Choose file
+          <input type="file" aria-label={'Choose sound for ' + label} disabled={busy}
+            accept=".mp3,.ogg,audio/mpeg,audio/ogg" onChange={event => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file) void save(action, file);
+            }} />
+        </label>
+        <button type="button" disabled={busy || !names[action]} title="Restore default"
+          aria-label={'Reset ' + label} onClick={() => void save(action, null)}><RotateCcw size={16} /></button>
+      </div>)}
+    <small role="status">{message}</small>
+  </div>;
 }

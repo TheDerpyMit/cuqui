@@ -918,3 +918,21 @@
 .cursor-choices input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .cursor-settings summary { cursor: pointer; color: var(--accent-primary); }
 .cursor-settings p, .cursor-settings small { display: block; margin-top: 12px; color: var(--ink-secondary); }
+
+.browser-clips { margin-block: 8px 22px; }
+.browser-clips small { display: block; color: var(--ink-secondary); font-size: 12px; }
+.browser-clip {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center; gap: 8px; padding-block: 12px; border-bottom: 1px solid var(--border-glass);
+}
+.browser-clip span { min-width: 0; font-size: 14px; }
+.browser-clip small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; }
+.browser-clip button, .browser-clip label {
+  display: grid; place-items: center; position: relative; height: 34px; padding: 0 10px;
+  font-size: 13px; background: var(--glass-card); border-radius: 9px; border: 1px solid var(--border-glass);
+}
+.browser-clip button:disabled { opacity: .4; }
+.browser-clip label:hover, .browser-clip button:enabled:hover { background: var(--glass-hover); }
+.browser-clip label:focus-within { outline: 2px solid var(--accent-primary); }
+.browser-clip input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.browser-clips [role=status]:not(:empty) { margin-top: 10px; }
