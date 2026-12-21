@@ -51,6 +51,8 @@ jobs:
         run: node --test gecko/scripts/test_updates.mjs gecko/scripts/test_windows_default.mjs
       - name: Test browser package manifest and preferences
         run: python3 -m unittest discover -s gecko/scripts -p test_package_checks.py
+      - name: Test benchmark runner
+        run: python3 -m unittest discover -s gecko/scripts -p test_benchmark.py
       - name: Test new tab layout and widget positions
         run: node --experimental-strip-types --test webui/tests/home.mjs webui/tests/update-progress.mjs
       - name: Build Cuqui WebUI
@@ -165,6 +167,22 @@ jobs:
           $binary = Join-Path $env:RUNNER_TEMP 'cuqui-win64-artifact/cuqui/cuqui.exe'
           python gecko/scripts/smoke_test.py --binary $binary
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Record browser performance baseline
+        if: runner.os == 'Windows' || runner.os == 'Linux'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $argsList = @('--runs', '3', '--output', 'cuqui-benchmark.json')
+          if ($env:RUNNER_OS -eq 'Windows') {
+            $argsList += @('--binary', (Join-Path $env:RUNNER_TEMP 'cuqui-win64-artifact/cuqui/cuqui.exe'))
+          }
+          python gecko/scripts/benchmark.py @argsList
+      - name: Upload performance measurements
+        if: hashFiles('cuqui-benchmark.json') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: cuqui-performance-${{ runner.os }}
+          path: cuqui-benchmark.json
       - name: Upload Packaged Browser Artifact
         if: runner.os != 'Windows'
         uses: actions/upload-artifact@v7

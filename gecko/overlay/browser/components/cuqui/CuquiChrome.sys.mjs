@@ -2113,6 +2113,68 @@ async function captureWindowPng(win, outFile) {
   await IOUtils.write(outFile, new Uint8Array(buffer));
 }
 
+// Only invoked by benchmark.py in an isolated smoke-test process.
+async function runBenchmark(win) {
+  const report = { metrics: {}, gecko: Services.appinfo.version, build: BUILD.cuqui };
+  const { metrics } = report;
+  const browser = win.gBrowser;
+  const now = () => win.performance.now();
+  const frame = () => new Promise(resolve => win.requestAnimationFrame(resolve));
+  async function ready(name, start, check) {
+    const deadline = now() + 20000;
+    while (!check()) {
+      if (now() > deadline) throw new Error(name + " timed out");
+      await frame();
+    }
+    // Allow a paint opportunity after the ready condition, even for synchronous UI.
+    await frame();
+    await frame();
+    metrics[name] = Math.round((now() - start) * 10) / 10;
+  }
+  const visible = element => element && element.getClientRects().length > 0;
+  const searchReady = () => visible(browser.selectedBrowser.contentDocument?.querySelector(".start-search input"));
+  try {
+    const processStart = Services.startup.getStartupInfo().process.getTime() - win.performance.timeOrigin;
+    await ready("startupMs", processStart, searchReady);
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    const memory = Cc["@mozilla.org/memory-reporter-manager;1"].getService(Ci.nsIMemoryReporterManager);
+    metrics.parentResidentMiB = Math.round(memory.resident / 1048576);
+    const start = now();
+    const tab = browser.addTrustedTab(pageUrl("start"));
+    browser.selectedTab = tab;
+    await ready("newTabMs", start, () => browser.selectedTab === tab && searchReady());
+    const quick = now();
+    toggleQuickSearch(win, () => openOrFocusWebUIPage(win, "theme"));
+    await ready("quickSearchMs", quick, () => {
+      const dialog = win.document.getElementById("cuqui-search");
+      return dialog?.open && dialog.contains(win.document.activeElement);
+    });
+    toggleQuickSearch(win, () => {});
+    while (win.document.getElementById("cuqui-search").open) await frame();
+    const settings = now();
+    const settingsTab = openOrFocusWebUIPage(win, "theme", "#updates");
+    await ready("settingsMs", settings, () => browser.selectedTab === settingsTab &&
+      visible(settingsTab.linkedBrowser.contentDocument?.querySelector(".update-card")));
+    const original = CuquiSpaces.getActiveSpace(win);
+    const other = CuquiSpaces.getSpaces().find(space => space.id !== original);
+    const switching = now();
+    CuquiSpaces.switchSpace(win, other.id);
+    await ready("spaceSwitchMs", switching, () => CuquiSpaces.getActiveSpace(win) === other.id &&
+      browser.selectedTab !== settingsTab && !browser.selectedTab.hidden);
+    CuquiSpaces.switchSpace(win, original);
+    browser.removeTab(settingsTab);
+    browser.removeTab(tab);
+  } catch (err) {
+    report.error = String(err);
+  } finally {
+    try {
+      await IOUtils.writeUTF8(Services.env.get("CUQUI_SMOKE_TEST_OUT"), JSON.stringify(report));
+    } finally {
+      Services.startup.quit(Ci.nsIAppStartup.eForceQuit);
+    }
+  }
+}
+
 async function runSmokeTest(win) {
   const outPath = Services.env.get("CUQUI_SMOKE_TEST_OUT");
   const testUrl = Services.env.get("CUQUI_SMOKE_TEST_URL");
@@ -2814,7 +2876,8 @@ export const CuquiChrome = {
 
     if (Services.env.exists("CUQUI_SMOKE_TEST_OUT") && !smokeStarted) {
       smokeStarted = true;
-      runSmokeTest(win);
+      if (Services.env.get("CUQUI_BENCHMARK") === "1") void runBenchmark(win);
+      else runSmokeTest(win);
     }
   },
 

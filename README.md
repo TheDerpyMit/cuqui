@@ -157,6 +157,19 @@ npm --prefix webui run dev
 
 This previews the frontend independently; it is not a substitute for testing the compiled browser or its native integrations.
 
+## Benchmark a packaged build
+
+Run from the repository root with a Cuqui binary built from this revision or later.
+
+```sh
+python gecko/scripts/benchmark.py --binary "/path/to/cuqui" --runs 3
+```
+
+The runner launches six browser sessions in three disposable profiles, skipping onboarding. Each pair measures a fresh profile and a second launch with the same profile. The OS disk cache stays intact. Keep the benchmark window visible and avoid interacting with it.
+
+`cuqui-benchmark.json` contains raw samples and separate medians. Startup runs from Gecko process creation to visible search. New tab measures visible search, Settings measures the Updates card, Quick Search measures dialog focus, and Spaces measures tab selection. Each includes two animation frames after readiness. These are UI readiness estimates. Parent resident memory is sampled one second after startup and excludes child processes.
+
+Compare runs on the same machine with the same display settings. Windows and Linux CI publish `cuqui-performance-*` artifacts for trend analysis. Timings have no pass threshold. Normal browsing does not collect these measurements.
 
 ---
 
