@@ -23,7 +23,7 @@ jobs:
     outputs:
       release: ${{ steps.firefox.outputs.release }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Reject tracked generated files
         shell: bash
         run: |
@@ -35,7 +35,7 @@ jobs:
             exit 1
           fi
       - uses: dtolnay/rust-toolchain@stable
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: "22"
           cache: npm
@@ -64,13 +64,13 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: "22"
       - name: Test WebUI and Gecko bridge on Windows
         run: node --experimental-strip-types --test webui/tests/home.mjs gecko/scripts/test_media_protection.mjs gecko/scripts/test_updates.mjs gecko/scripts/test_windows_default.mjs webui/tests/update-progress.mjs
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Install Pillow and test generated installer artwork
@@ -106,14 +106,14 @@ jobs:
             artifact_name: cuqui-browser-win64
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: webui/package-lock.json
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Apply shared Firefox revision
@@ -167,7 +167,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload Packaged Browser Artifact
         if: runner.os != 'Windows'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact_name }}
           path: |
@@ -190,7 +190,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload alpha Windows installer
         if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cuqui-alpha-setup-win64
           path: ${{ runner.temp }}/cuqui-alpha-installer/Cuqui-Alpha-Setup-win64.exe
@@ -198,7 +198,7 @@ jobs:
           compression-level: 0
       - name: Upload Windows Browser Files
         if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact_name }}
           path: ${{ runner.temp }}/cuqui-win64-artifact/

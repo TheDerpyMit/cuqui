@@ -33,18 +33,18 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: webui/package-lock.json
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Resolve Firefox stable and security fixes
@@ -97,7 +97,7 @@ jobs:
           python gecko/scripts/smoke_test.py --binary $binary
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload Windows Browser Files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cuqui-browser-win64
           path: ${{ runner.temp }}/cuqui-setup/
@@ -130,7 +130,7 @@ jobs:
         shell: pwsh
         run: python gecko/scripts/verify_windows_installer.py $env:CUQUI_INSTALLER
       - name: Stage official release files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-transfer-windows
           path: |
@@ -149,7 +149,7 @@ jobs:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release-transfer-windows
       - name: Verify release files and record checksums
