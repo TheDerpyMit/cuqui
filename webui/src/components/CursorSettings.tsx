@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MousePointer2 } from 'lucide-react';
+import { MousePointer2, Upload } from 'lucide-react';
 
 type Icon = { url: string; x: number; y: number };
 type Pack = { name: string; icons: Icon[] };
@@ -115,10 +115,16 @@ export function CursorSettings() {
         <button key={pack.name} disabled={loading} onClick={() => { setDraft(pack.icons); setStatus(''); }}>
           <img src={pack.icons[0].url} width="22" alt="" /> {pack.name}
         </button>)}</div>
-      <div className="cursor-choices">{roles.map((role, i) =>
-        <label key={role}>
-          <img src={draft[i].url} alt="" width="32" height="32" />
-          {role}
+      <div className="cursor-choices cursor-uploads">{roles.map((role, i) =>
+        <label key={role} className="cursor-upload">
+          <span className="cursor-upload-role">
+            <img src={draft[i].url} alt="" width="32" height="32" />
+            <span>{role}</span>
+          </span>
+          <span className="cursor-upload-box">
+            <span className="cursor-upload-cta"><Upload size={14} aria-hidden="true" /> Import ICO</span>
+            <span className="cursor-upload-hint">.cur · .ico · .png</span>
+          </span>
           <input type="file" disabled={loading} accept=".cur,.ico,.png" onChange={async event => {
             const file = event.target.files?.[0];
             if (!file) return;
