@@ -2384,7 +2384,6 @@ async function runSmokeTest(win) {
     Services.prefs.setBoolPref("browser.settings-redesign.enabled", true);
     const prefsTab = win.gBrowser.addTrustedTab("about:preferences#about");
     win.gBrowser.selectedTab = prefsTab;
-    let link;
     const findUpdateButton = root => {
       if (!root) return null;
       const match = root.querySelector('moz-box-button[data-l10n-id="cuqui-open-updates"], moz-box-button#cuquiOpenUpdates, moz-box-button[label="Open Cuqui Settings for updates"]');
@@ -2397,11 +2396,20 @@ async function runSmokeTest(win) {
       return null;
     };
     if (!await waitForTabReady(prefsTab, tab => {
-      link = findUpdateButton(tab.linkedBrowser.contentDocument);
-      return Boolean(link?.shadowRoot?.querySelector("button"));
+      const doc = tab.linkedBrowser.contentDocument;
+      if (doc?.readyState !== "complete" || tab.hasAttribute("busy")) return false;
+      const link = findUpdateButton(doc);
+      const button = link?.shadowRoot?.querySelector("button");
+      return button && !button.disabled && button.getClientRects().length > 0;
     })) throw new Error("Native Cuqui Updates button did not render");
 
-    link.shadowRoot.querySelector("button").click();
+    // Preferences lazily binds controls during initial rendering.
+    await waitFrames(win, 250);
+    const clickUpdates = () => {
+      const control = findUpdateButton(prefsTab.linkedBrowser.contentDocument);
+      control.shadowRoot.querySelector("button").click();
+    };
+    clickUpdates();
     const updatesReady = tab => {
       const doc = tab?.linkedBrowser?.contentDocument;
       return tab !== prefsTab &&
@@ -2410,7 +2418,12 @@ async function runSmokeTest(win) {
         doc.querySelector(".update-card");
     };
     if (!await waitForTabReady(prefsTab, () => updatesReady(win.gBrowser.selectedTab))) {
-      throw new Error("Native Cuqui Updates button did not open the update settings");
+      const browser = win.gBrowser.selectedBrowser;
+      const doc = browser?.contentDocument;
+      throw new Error("Native Cuqui Updates button did not open the update settings " +
+        JSON.stringify({ uri: browser.currentURI?.spec, bridge: Boolean(doc?.defaultView?.cuquiGecko),
+          page: doc?.getElementById("root")?.dataset.cuquiPage,
+          status: doc?.querySelector(".route-status")?.textContent }));
     }
     const themeTab = win.gBrowser.selectedTab;
     if (win.gURLBar.value !== "" || openOrFocusWebUIPage(win, "theme") !== themeTab) {
@@ -2429,7 +2442,7 @@ async function runSmokeTest(win) {
     }
     win.gBrowser.selectedTab = prefsTab;
     const tabCount = win.gBrowser.tabs.length;
-    link.shadowRoot.querySelector("button").click();
+    clickUpdates();
     if (!await waitForTabReady(themeTab, tab => win.gBrowser.selectedTab === tab && updatesReady(tab)) ||
         win.gBrowser.tabs.length !== tabCount) {
       throw new Error("Native Updates button did not reuse settings at the Updates category");
