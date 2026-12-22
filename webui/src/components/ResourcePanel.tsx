@@ -38,7 +38,7 @@ export function ResourcePanel({ windows, idleSleepMs, onSelectIdleSleepMs }: {
     let timer: number;
     const refresh = async () => {
       window.clearTimeout(timer);
-      if (document.hidden || pending) return;
+      if (pending) return;
       pending = true;
       try {
         const next = await bridge.performanceProfile();
@@ -51,10 +51,12 @@ export function ResourcePanel({ windows, idleSleepMs, onSelectIdleSleepMs }: {
       }
     };
     void refresh();
+    window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => {
       active = false;
       window.clearTimeout(timer);
+      window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
   }, [bridge]);

@@ -981,6 +981,22 @@ function attachWebUIBridge(doc) {
     return !context || context.usePrivateBrowsing || context.top.usePrivateBrowsing ||
       !doc.documentURI.startsWith(CUQUI_WEBUI_BASE) || contentWin.document !== doc;
   };
+  // Bind once to the privileged settings document. Category changes use
+  // pushState, and tabs can move between browser windows.
+  const settingsDocument = doc.documentURI.split("#")[0] === pageUrl("theme");
+  function settingsOwner(requireInput = false) {
+    if (!settingsDocument || contentWin.document !== doc || !doc.nodePrincipal.isSystemPrincipal) return null;
+    const context = contentWin.browsingContext;
+    if (!context || context.parent) return null;
+    const win = context.embedderElement?.ownerGlobal ?? getChromeWin();
+    const browser = win?.gBrowser?.selectedBrowser;
+    if (!browser || win.closed || browser.browsingContext?.id !== context.id ||
+        (browser.contentDocument !== doc && browser.contentWindow !== contentWin)) return null;
+    if (requireInput && !contentWin.windowUtils.isHandlingUserInput &&
+        !contentWin.navigator.userActivation?.isActive) return null;
+    return win;
+  }
+
   function closedTabs() {
     const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
     const win = getChromeWin();
@@ -1258,11 +1274,8 @@ function attachWebUIBridge(doc) {
     },
 
     setAutoUpdates(enabled) {
-      const win = getChromeWin();
-      if (typeof enabled !== "boolean" || homePrivate() ||
-          win?.gBrowser?.selectedBrowser?.contentWindow !== contentWin ||
-          doc.documentURI.split("#")[0] !== pageUrl("theme") ||
-          !contentWin.windowUtils.isHandlingUserInput) {
+      const win = settingsOwner(true);
+      if (typeof enabled !== "boolean" || homePrivate() || !win) {
         return Cu.cloneInto(CuquiUpdates.getState(), contentWin);
       }
       return Cu.cloneInto(CuquiUpdates.setAutomatic(enabled, win, BUILD), contentWin);
@@ -1315,10 +1328,8 @@ function attachWebUIBridge(doc) {
     },
 
     async previewBrowserSound(action) {
-      const win = getChromeWin();
-      if (doc.documentURI.split("#")[0] !== pageUrl("theme") ||
-          win?.gBrowser?.selectedBrowser?.contentWindow !== contentWin ||
-          !contentWin.windowUtils.isHandlingUserInput) return false;
+      const win = settingsOwner(true);
+      if (!win) return false;
       return CuquiBrowserEffects.preview(win, action);
     },
 
@@ -1367,10 +1378,8 @@ function attachWebUIBridge(doc) {
     },
 
     async performanceProfile() {
-      const win = getChromeWin();
-      const browser = win?.gBrowser?.selectedBrowser;
-      if (!browser || browser.contentWindow !== contentWin || contentWin.document !== doc ||
-          doc.documentURI.split("#")[0] !== pageUrl("theme")) {
+      const win = settingsOwner();
+      if (!win) {
         throw new Error("Only available in Cuqui Settings");
       }
       try {
@@ -1382,10 +1391,8 @@ function attachWebUIBridge(doc) {
     },
 
     async managePerformanceTab(id, action) {
-      const win = getChromeWin();
-      if (win?.gBrowser?.selectedBrowser?.contentWindow !== contentWin ||
-          contentWin.location.href.split("#")[0] !== pageUrl("theme") ||
-          !contentWin.windowUtils.isHandlingUserInput) {
+      const win = settingsOwner(true);
+      if (!win) {
         return Cu.cloneInto({ status: "protected" }, contentWin);
       }
       return Cu.cloneInto(await CuquiResources.manageTab(win, id, action), contentWin);

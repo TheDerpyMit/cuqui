@@ -23,7 +23,7 @@ const cpuText = (cpu: number | null) => cpu === null ? '—' : `${cpu.toFixed(1)
 export function SleepTimeout({ value, onSave }: { value: number; onSave: (ms: number) => void }) {
   const [draft, setDraft] = useState(String(value / 60000));
   const [unit, setUnit] = useState<'minutes' | 'seconds'>('minutes');
-  useEffect(() => { setDraft(String(value / (unit === 'minutes' ? 60000 : 1000))); }, [value, unit]);
+  useEffect(() => { setDraft(String(value / (unit === 'minutes' ? 60000 : 1000))); }, [value]);
   const number = Number(draft);
   const ms = Math.round(number * (unit === 'minutes' ? 60000 : 1000));
   const valid = draft.trim() !== '' && Number.isFinite(number) && (ms === 0 || ms >= 1000) && ms <= 604800000;
@@ -33,9 +33,13 @@ export function SleepTimeout({ value, onSave }: { value: number; onSave: (ms: nu
       <small>0 disables automatic sleeping. Checked approximately every 30 seconds.</small>
     </div>
     <div className="performance-timeout-controls">
-      <input type="number" min={0} max={unit === 'minutes' ? 10080 : 604800} step="any"
+      <input type="number" onFocus={e => e.currentTarget.select()} min={0} max={unit === 'minutes' ? 10080 : 604800} step="any"
         aria-label="Custom sleep timeout" value={draft} onChange={e => setDraft(e.target.value)} />
-      <select aria-label="Sleep timeout unit" value={unit} onChange={e => setUnit(e.target.value as typeof unit)}>
+      <select aria-label="Sleep timeout unit" value={unit} onChange={e => {
+        const next = e.target.value as typeof unit;
+        if (valid) setDraft(String(ms / (next === 'minutes' ? 60000 : 1000)));
+        setUnit(next);
+      }}>
         <option value="minutes">min</option><option value="seconds">sec</option>
       </select>
       <button type="submit" disabled={!valid || ms === value}>Save</button>

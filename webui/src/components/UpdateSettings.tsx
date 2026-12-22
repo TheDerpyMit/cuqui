@@ -84,6 +84,7 @@ export function UpdateSettings({ windows }: { windows: boolean }) {
     };
   }, [bridge, windows, requesting]);
 
+  const [autoError, setAutoError] = useState(false);
   const reduced = useReducedMotion();
   const [deferred, setDeferred] = useState<number>();
   const available = state.status === 'available' && state.offer !== deferred;
@@ -132,8 +133,16 @@ export function UpdateSettings({ windows }: { windows: boolean }) {
     {windows && bridge?.setAutoUpdates && <label>
       <span>Automatic updates<small>Check for new releases in the background every 30 minutes, download verified installers, and install on the next launch. Portable copies update to an installed Windows copy.</small></span>
       <input type="checkbox" role="switch" checked={!!state.automatic}
-        onChange={event => setState(bridge.setAutoUpdates(event.target.checked))} />
+        onChange={event => {
+          const enabled = event.target.checked;
+          try {
+            const next = bridge.setAutoUpdates(enabled);
+            setState(next);
+            setAutoError(next.automatic !== enabled);
+          } catch { setAutoError(true); }
+        }} />
     </label>}
+    {autoError && <small role="alert">Couldn’t save automatic updates. Use a regular Windows settings tab.</small>}
     {confirmed && state.status === 'current' && (
       <div className="update-confirmation" role="status">
         <Check size={17} aria-hidden="true" /> No updates found

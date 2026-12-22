@@ -72,3 +72,41 @@ test("closed/private windows do not expose their tabs, even when one tab is malf
   assert.ok(!profile.tabs.some(tab => tab.title === "Private"));
   h.CuquiResources.uninit(privateWin);
 });
+
+test("settings controls follow the live document across categories and window moves", async () => {
+  const chrome = readFileSync(new URL("../overlay/browser/components/cuqui/CuquiChrome.sys.mjs", import.meta.url), "utf8").replaceAll("\r", "");
+  const helper = chrome.slice(chrome.indexOf("  const settingsDocument ="), chrome.indexOf("  function closedTabs()"));
+  const methods = ["setAutoUpdates", "async previewBrowserSound", "async performanceProfile"].map(name => {
+    const start = chrome.indexOf("    " + name + "(");
+    return chrome.slice(start, chrome.indexOf("\n    },", start) + 7);
+  });
+  const doc = { documentURI: "settings#appearance", nodePrincipal: { isSystemPrincipal: true } };
+  const context = { id: 7 };
+  const contentWin = { browsingContext: context, document: doc, windowUtils: {}, navigator: { userActivation: { isActive: true } } };
+  const browser = { browsingContext: context, contentDocument: doc };
+  const win = { gBrowser: { selectedBrowser: browser } };
+  context.embedderElement = { ownerGlobal: win };
+  let automatic = false;
+  const api = vm.runInNewContext(helper + "\n({" + methods.join("\n") + "})", {
+    doc, contentWin, pageUrl: () => "settings", getChromeWin: () => null, homePrivate: () => false,
+    Cu: { cloneInto: x => x }, BUILD: {}, CuquiResources: { profile: w => w === win },
+    CuquiBrowserEffects: { preview: (w, key) => w === win && key === "click" },
+    CuquiUpdates: { getState: () => ({ automatic }), setAutomatic(value) { automatic = value; return this.getState(); } },
+  });
+  doc.documentURI = "settings#performance";
+  assert.equal(await api.performanceProfile(), true);
+  doc.documentURI = "settings#updates";
+  assert.equal(api.setAutoUpdates(true).automatic, true);
+  doc.documentURI = "settings#sounds";
+  assert.equal(await api.previewBrowserSound("click"), true);
+  contentWin.navigator.userActivation.isActive = false;
+  assert.equal(api.setAutoUpdates(false).automatic, true);
+  assert.equal(await api.previewBrowserSound("click"), false);
+  win.gBrowser.selectedBrowser = {};
+  await assert.rejects(api.performanceProfile());
+  context.embedderElement.ownerGlobal = { gBrowser: { selectedBrowser: browser } };
+  contentWin.navigator.userActivation.isActive = true;
+  assert.equal(api.setAutoUpdates(false).automatic, false);
+  contentWin.document = {};
+  await assert.rejects(api.performanceProfile());
+});
