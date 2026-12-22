@@ -38,8 +38,13 @@ export function KeyboardSoundSettings({ compact = false }: { compact?: boolean }
           <span aria-hidden="true">{settings.volume}%</span>
         </span>
       </label>
-      <TypingTest preview={() => {
-        if (settings.volume > 0) bridge.previewKeyboardSound();
+      <label>
+        <span>3D Sound<small>Hear keys to the left, centre and right, just below you. Best with headphones.</small></span>
+        <input type="checkbox" role="switch" checked={settings.spatial}
+          onChange={event => change({ spatial: event.target.checked })} />
+      </label>
+      <TypingTest preview={code => {
+        if (settings.volume > 0) bridge.previewKeyboardSound(code);
       }} />
     </>}
   </>;

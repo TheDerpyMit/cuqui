@@ -1,0 +1,11 @@
+{
+  "name": "Glorious Panda",
+  "author": "Mechvibes via Mechy Keyboard",
+  "gain": 0.8,
+  "press": [
+    "press1.wav"
+  ],
+  "release": [
+    "release1.wav"
+  ]
+}

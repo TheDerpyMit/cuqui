@@ -31,6 +31,7 @@ export interface CuquiKeyboardSettings {
   enabled: boolean;
   pack: string;
   volume: number;
+  spatial: boolean;
   packs: Record<string, string>;
 }
 
@@ -174,7 +175,7 @@ export interface CuquiGeckoBridge {
   getBrowserSounds: () => boolean;
   setBrowserSounds: (enabled: boolean) => boolean;
   setKeyboardSounds: (patch: KeyboardSoundsPatch) => CuquiKeyboardSettings;
-  previewKeyboardSound: () => void;
+  previewKeyboardSound: (code: string) => void;
   setSpotifyAdBlock: (enabled: boolean) => void;
   setIdleSleepMs: (ms: number) => void;
   performanceProfile: () => Promise<CuquiPerformanceSnapshot>;

@@ -3,15 +3,19 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { PrivateBrowsingUtils } from "resource://gre/modules/PrivateBrowsingUtils.sys.mjs";
-import { typingPhase } from "moz-src:///browser/components/cuqui/CuquiTypingEvent.sys.mjs";
+import { typingPhase, soundZone } from "moz-src:///browser/components/cuqui/CuquiTypingEvent.sys.mjs";
 
 const ENABLED = "cuqui.keyboardSounds.enabled";
 const PACK = "cuqui.keyboardSounds.pack";
+const SPATIAL = "cuqui.keyboardSounds.spatial";
 const VOLUME = "cuqui.keyboardSounds.volume";
 const PACKS = { click: "Click", pop: "Pop", "nk-creams": "NK Creams", typewriter: "Typewriter",
   "cherrymx-blue-abs": "Cherry MX Blue · ABS",
   "cherrymx-brown-pbt": "Cherry MX Brown · PBT",
   "cherrymx-red-abs": "Cherry MX Red · ABS",
+  "eg-oreo": "EG Oreo",
+  "glorious-panda": "Glorious Panda",
+  "model-fxt": "Model FXT",
   "eg-crystal-purple": "Everglide Crystal Purple",
   "topre-purple-hybrid-pbt": "Topre Purple Hybrid · PBT",
 };
@@ -32,7 +36,7 @@ function syncActor() {
           keyup: { capture: true, mozSystemGroup: true }, blur: { capture: true } },
       },
       allFrames: true,
-      // Only the sound phase crosses the process boundary.
+      // Only the phase and a three-way position crosses the process boundary.
       safeForUntrustedWebProcess: true,
       matches: ["http://*/*", "https://*/*", "file:///*"],
     });
@@ -62,7 +66,7 @@ async function loadPack(win, context, pack) {
   return { press, release, gain: manifest.gain ?? 1 };
 }
 
-async function play(win, phase, preview = false) {
+async function play(win, phase, preview = false, zone = 0) {
   const { enabled, pack, volume } = CuquiKeyboard.settings();
   if ((!enabled && !preview) || volume === 0 || PrivateBrowsingUtils.isWindowPrivate(win)) return;
   const state = states.get(win);
@@ -102,7 +106,24 @@ async function play(win, phase, preview = false) {
     const gain = context.createGain();
     gain.gain.value = current.volume / 100 * samples.gain;
     source.buffer = choices[index];
-    source.connect(gain).connect(context.destination);
+    source.connect(gain);
+    if (current.spatial && context.createPanner) {
+      // Reuse at most three HRTF nodes per window, including their filter tails.
+      state.panners ??= new Map();
+      if (!state.panners.has(zone)) {
+        const panner = context.createPanner();
+        panner.panningModel = "HRTF";
+        panner.rolloffFactor = 0;
+        panner.positionX.value = zone * 0.8;
+        panner.positionY.value = -0.55;
+        panner.positionZ.value = -0.7;
+        panner.connect(context.destination);
+        state.panners.set(zone, panner);
+      }
+      gain.connect(state.panners.get(zone));
+    } else {
+      gain.connect(context.destination);
+    }
     source.onended = () => {
       source.disconnect();
       gain.disconnect();
@@ -124,11 +145,13 @@ export const CuquiKeyboard = {
       enabled: Services.prefs.getBoolPref(ENABLED, false),
       pack: Object.hasOwn(PACKS, pack) ? pack : "click",
       volume: Math.min(100, Math.max(0, Services.prefs.getIntPref(VOLUME, 25))),
+      spatial: Services.prefs.getBoolPref(SPATIAL, false),
       packs: PACKS,
     };
   },
 
   configure(patch) {
+    if (typeof patch?.spatial === "boolean") Services.prefs.setBoolPref(SPATIAL, patch.spatial);
     if (typeof patch?.enabled === "boolean") Services.prefs.setBoolPref(ENABLED, patch.enabled);
     if (typeof patch?.pack === "string" && Object.hasOwn(PACKS, patch.pack)) {
       Services.prefs.setStringPref(PACK, patch.pack);
@@ -154,7 +177,7 @@ export const CuquiKeyboard = {
         return;
       }
       const phase = typingPhase(event, pressed);
-      if (phase) void play(win, phase);
+      if (phase) void play(win, phase, false, soundZone(event.code));
     };
     const onBlur = () => pressed.clear();
     win.addEventListener("keydown", onKey, true);
@@ -177,19 +200,21 @@ export const CuquiKeyboard = {
     states.delete(win);
   },
 
-  async preview(win) {
-    await play(win, "press", true);
-    await play(win, "release", true);
+  async preview(win, code) {
+    const zone = soundZone(code);
+    await play(win, "press", true, zone);
+    await play(win, "release", true, zone);
   },
 };
 
 export class CuquiKeyboardParent extends JSWindowActorParent {
   receiveMessage(message) {
-    if (message.name !== "CuquiKeyboard:Sound" || !["press", "release"].includes(message.data)) return;
+    const { phase, zone } = message.data ?? {};
+    if (message.name !== "CuquiKeyboard:Sound" || !["press", "release"].includes(phase) || ![-1, 0, 1].includes(zone)) return;
     const browser = this.browsingContext.top.embedderElement;
     const win = browser?.documentGlobal || browser?.ownerDocument?.defaultView;
     if (win && win.gBrowser?.selectedBrowser === browser && Services.focus.activeWindow === win) {
-      void play(win, message.data);
+      void play(win, phase, false, zone);
     }
   }
 }

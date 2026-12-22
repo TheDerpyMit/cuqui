@@ -16,6 +16,9 @@ const profiles: Record<string, { tint: string; stats: Record<string, string | nu
   'cherrymx-blue-abs': mechanical('#439aff', 'Clicky', '2.2 mm', '60 cN'),
   'cherrymx-brown-pbt': mechanical('#bd784d', 'Tactile', '2.0 mm', '55 cN'),
   'cherrymx-red-abs': mechanical('#ff5262', 'Linear', '2.0 mm', '45 cN'),
+  'eg-oreo': { tint: '#c7c7ce', stats: { Type: 'Tactile', Presses: 6, Releases: 6 } },
+  'glorious-panda': { tint: '#ffaa54', stats: { Type: 'Tactile', Presses: 1, Releases: 1 } },
+  'model-fxt': { tint: '#decaa2', stats: { Type: 'Buckling spring', Presses: 6, Releases: 6 } },
   'eg-crystal-purple': { tint: '#c38aff', stats: { Type: 'Tactile', Stem: 'MX', Presses: 6, Releases: 6 } },
   'topre-purple-hybrid-pbt': {
     tint: '#9675ff',
@@ -24,6 +27,10 @@ const profiles: Record<string, { tint: string; stats: Record<string, string | nu
   click: effect('#69c5ff', 'Crisp', 3, 0),
   pop: effect('#ff83ad', 'Round', 3, 0),
   typewriter: effect('#edac6b', 'Vintage', 6, 6),
+};
+
+const illustrations: Record<string, string> = {
+  'eg-oreo': 'cherrymx-brown-pbt', 'glorious-panda': 'nk-creams', 'model-fxt': 'typewriter',
 };
 
 type Props = { packs: Record<string, string>; value: string; onChange: (id: string) => void };
@@ -138,7 +145,7 @@ export function SwitchCarousel({ packs, value, onChange }: Props) {
               key={id}
               alt=""
               draggable={false}
-              src={profiles[id] ? './switches/' + id + '.png' : './cuqui-icon.png'}
+              src={profiles[id] ? './switches/' + (illustrations[id] ?? id) + '.png' : './cuqui-icon.png'}
               data-distance={Math.abs(offset)}
               style={{ '--offset': offset } as CSSProperties}
             />

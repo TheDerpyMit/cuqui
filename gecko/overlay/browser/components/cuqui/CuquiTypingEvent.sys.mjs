@@ -30,3 +30,12 @@ export function typingPhase(event, pressed) {
   pressed.add(event.code);
   return "press";
 }
+
+const left = new Set("Backquote Digit1 Digit2 Digit3 Digit4 KeyQ KeyW KeyE KeyR KeyA KeyS KeyD KeyF KeyZ KeyX KeyC".split(" "));
+const right = new Set("Digit8 Digit9 Digit0 Minus Equal Backspace Delete KeyI KeyO KeyP BracketLeft BracketRight Backslash KeyJ KeyK KeyL Semicolon Quote Enter KeyM Comma Period Slash".split(" "));
+
+export function soundZone(code) {
+  if (left.has(code)) return -1;
+  if (right.has(code) || (typeof code === "string" && code.startsWith("Numpad"))) return 1;
+  return 0;
+}

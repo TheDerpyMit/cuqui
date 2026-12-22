@@ -1342,11 +1342,11 @@ function attachWebUIBridge(doc) {
       return Cu.cloneInto(CuquiKeyboard.configure(patch), contentWin);
     },
 
-    previewKeyboardSound() {
+    previewKeyboardSound(code) {
       const win = getChromeWin();
       if (win?.gBrowser?.selectedBrowser?.contentWindow === contentWin &&
           contentWin.windowUtils.isHandlingUserInput) {
-        void CuquiKeyboard.preview(win);
+        void CuquiKeyboard.preview(win, code);
       }
     },
 

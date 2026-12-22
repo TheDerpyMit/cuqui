@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import { typingPhase } from "moz-src:///browser/components/cuqui/CuquiTypingEvent.sys.mjs";
+import { typingPhase, soundZone } from "moz-src:///browser/components/cuqui/CuquiTypingEvent.sys.mjs";
 
 export class CuquiKeyboardChild extends JSWindowActorChild {
   #pressed = new Set();
@@ -14,6 +14,6 @@ export class CuquiKeyboardChild extends JSWindowActorChild {
     }
     if (this.contentWindow?.document.nodePrincipal.originAttributes.privateBrowsingId) return;
     const phase = typingPhase(event, this.#pressed);
-    if (phase) this.sendAsyncMessage("CuquiKeyboard:Sound", phase);
+    if (phase) this.sendAsyncMessage("CuquiKeyboard:Sound", { phase, zone: soundZone(event.code) });
   }
 }

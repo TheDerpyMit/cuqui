@@ -8,7 +8,7 @@ const prompts = [
   'warm light falls across the desk and the open book',
 ];
 
-export function TypingTest({ preview }: { preview: () => void }) {
+export function TypingTest({ preview }: { preview: (code: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [round, setRound] = useState(0);
   const [typed, setTyped] = useState('');
@@ -70,7 +70,7 @@ export function TypingTest({ preview }: { preview: () => void }) {
             if (e.key === 'Backspace') {
               e.preventDefault();
               if (!typed) return;
-              preview();
+              preview(e.code);
               const word = e.ctrlKey || e.altKey;
               setTyped(value => word ? value.replace(/\S+\s*$|^\s+$/, '') : value.slice(0, -1));
               return;
@@ -84,7 +84,7 @@ export function TypingTest({ preview }: { preview: () => void }) {
             if (e.key.length !== 1) return;
             e.preventDefault();
             if (e.repeat) return;
-            preview();
+            preview(e.code);
             if (typed.length + 1 === prompt.length) {
               restart();
               return;

@@ -17,3 +17,5 @@ are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 See [MECHVIBES-LICENSE.txt](MECHVIBES-LICENSE.txt).
 
 cherrymx-blue-abs, cherrymx-brown-pbt, cherrymx-red-abs, eg-crystal-purple, topre-purple-hybrid-pbt were trimmed to A, D, F, K, N and T presses and releases, converted to mono WAV, peak adjusted and faded at clip boundaries.
+
+EG Oreo, Glorious Panda and Model FXT came from the [Mechy Keyboard archives](https://github.com/JulianKominovic/mechy-keyboard/tree/master/soundpacks), credited to Mechvibes. Cuqui extracted A, D, F, K, N and T (one shared sample for Panda), split each at a quiet midpoint, adjusted peaks, faded the edges and converted to mono 32 kHz WAV. These archives are separate from the five packs listed above.
