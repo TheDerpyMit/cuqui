@@ -2843,8 +2843,8 @@ async function runSmokeTest(win) {
     designerButton.click();
     try {
       if (!await waitForTabReady(themeTab, () =>
-        win.__cuquiDesigner?.document.querySelector(".designer .start-search input") &&
-        win.__cuquiDesigner.document.querySelectorAll('input[type="color"]').length === 3)) {
+        win.__cuquiDesigner?.document.querySelector(".designer .browser-model .start-search input") &&
+        win.__cuquiDesigner.document.querySelectorAll('input[type="color"]').length === 4)) {
         throw new Error("Theme designer did not open with a live preview");
       }
     } finally {
