@@ -1513,3 +1513,21 @@ panel-list {
 }
 #navigator-toolbox .titlebar-close[cuqui-corner="right"]::after { right: var(--cuqui-edge-x); }
 #navigator-toolbox .titlebar-close[cuqui-corner="left"]::after { left: var(--cuqui-edge-x); }
+
+/* The opt-in page layer sits above the tinted Windows Acrylic surface. */
+@media (-moz-platform: windows) and (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
+  #main-window[cuqui-pure-glass][cuqui-dwm]:not([inFullscreen], [inDOMFullscreen]) {
+    --tab-selected-bgcolor: rgb(255 255 255 / .13) !important;
+    --toolbar-field-background-color: rgb(18 19 25 / .42) !important;
+    --toolbar-field-focus-background-color: rgb(18 19 25 / .93) !important;
+    --tabpanel-background-color: transparent !important;
+    & :is(#tabbrowser-tabpanels, .browserContainer, .browserStack, .browserSidebarContainer,
+          .browserStack > browser[transparent="true"], #sidebar-main, #vertical-tabs) {
+      background: transparent !important;
+    }
+    & #urlbar:not([open]) > #urlbar-background {
+      background: rgb(20 21 27 / .42) !important;
+      border-color: rgb(255 255 255 / .14) !important;
+    }
+  }
+}

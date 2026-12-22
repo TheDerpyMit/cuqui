@@ -134,6 +134,8 @@ export function App() {
 
   useLayoutEffect(() => {
     const root = document.documentElement;
+    root.toggleAttribute('data-pure-glass', geckoState.pureGlass && (geckoPage === 'theme' || geckoPage === 'start'));
+    root.style.setProperty('--pure-blur', (4 + geckoState.pureFrost * 0.24) + 'px');
     const firefoxTheme = geckoState.firefoxTheme;
     const active = Boolean(firefoxTheme?.active || geckoState.customId);
     root.toggleAttribute('data-firefox-theme', active);
@@ -148,7 +150,7 @@ export function App() {
       }
       root.style.removeProperty('color-scheme');
     };
-  }, [geckoState.firefoxTheme, geckoState.customId]);
+  }, [geckoState.firefoxTheme, geckoState.customId, geckoState.pureGlass, geckoState.pureFrost, geckoPage]);
 
   useLayoutEffect(() => {
     document.documentElement.setAttribute('data-theme', themeId);
@@ -157,9 +159,11 @@ export function App() {
 
   const pushAppearance = useCallback((patch: AppearancePatch) => {
     if (window.cuquiGecko) {
-      const { liveGlass, glassRadius, frostTint, frostColor, glassFollowTheme } = patch;
+      const { pureGlass, pureFrost, liveGlass, glassRadius, frostTint, frostColor, glassFollowTheme } = patch;
       setGeckoState(state => ({
         ...state,
+        pureGlass: pureGlass ?? state.pureGlass,
+        pureFrost: pureFrost ?? state.pureFrost,
         liveGlass: liveGlass ?? state.liveGlass,
         glassRadius: glassRadius ?? state.glassRadius,
         frostTint: frostTint ?? state.frostTint,
@@ -301,7 +305,7 @@ export function App() {
             overflow: 'hidden',
           }}
         >
-          {(geckoPage === 'start' || geckoPage === 'welcome') &&
+          {((geckoPage === 'start' && !geckoState.pureGlass) || geckoPage === 'welcome') &&
             <ShaderBackdrop themeId={themeId} mood={shader} source={geckoState.effects?.find(e => e.id === shader)?.source} paused={geckoPage === 'start' && (homeCovered || shaderPaused || geckoState.lightweight)}
               colors={geckoState.firefoxTheme?.active || geckoState.customId ? geckoState.firefoxTheme.shaderColors : undefined} />}
 
@@ -341,6 +345,8 @@ export function App() {
                 onChangeSpaces={handleChangeSpaces}
                 activeSpace={geckoState.activeSpace}
                 onSelectSpace={handleSelectSpace}
+                pureGlass={geckoState.pureGlass}
+                pureFrost={geckoState.pureFrost}
                 liveGlass={geckoState.liveGlass}
                 glassRadius={geckoState.glassRadius}
                 glassFollowTheme={geckoState.glassFollowTheme}

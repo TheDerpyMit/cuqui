@@ -121,3 +121,44 @@ test("a timed-out process request cannot poison future samples", async () => {
   assert.equal((await h.CuquiResources.profile(h.win)).partial, false);
   assert.equal(h.calls(), 1);
 });
+
+test("Pure Glass restores tab attributes, removes its shared sheet and keeps Live Glass independent", () => {
+  const chrome = readFileSync(new URL("../overlay/browser/components/cuqui/CuquiChrome.sys.mjs", import.meta.url), "utf8");
+  const registered = new Set();
+  const sheets = {
+    loadAndRegisterSheet(uri) { registered.add(uri); },
+    unregisterSheet(uri) { registered.delete(uri); },
+  };
+  const api = vm.runInNewContext(chrome.slice(chrome.indexOf("let pureSheet;"), chrome.indexOf("function applyAppearanceToWindow")) +
+    "\n({syncGlassBrowser, syncGlassSheet, applyWindowBackdrop})", {
+    Cc: { "@mozilla.org/content/style-sheet-service;1": { getService: () => sheets } }, Ci: {},
+    Services: { io: { newURI: value => value }, prefs: { getIntPref: () => 0 } },
+    CuquiNative: { applyBackdrop: (_, mode) => mode === "frost" },
+  });
+  for (const initial of [null, "true", "false"]) {
+    let attr = initial;
+    const browser = { getAttribute: () => attr, setAttribute: (_, value) => { attr = value; },
+      removeAttribute: () => { attr = null; } };
+    api.syncGlassBrowser(browser, true);
+    api.syncGlassBrowser(browser, true);
+    assert.equal(attr, "true");
+    api.syncGlassBrowser(browser, false);
+    assert.equal(attr, initial);
+  }
+  api.syncGlassSheet(true);
+  api.syncGlassSheet(true);
+  assert.equal(registered.size, 1);
+  api.syncGlassSheet(false);
+  assert.equal(registered.size, 0);
+  const values = {};
+  const root = { dataset: {}, style: { setProperty(k,v) { values[k] = v; } }, toggleAttribute() {}, removeAttribute() {} };
+  const win = { document: { documentElement: root } };
+  for (const pureFrost of [0, 100]) {
+    api.applyWindowBackdrop(win, { pureGlass: true, liveGlass: false, pureFrost });
+    assert.equal(values["--cuqui-window-tint"], pureFrost ? "88%" : "28%");
+    assert.equal(root.dataset.cuquiBackdrop, "frost");
+  }
+  api.applyWindowBackdrop(win, { pureGlass: false, liveGlass: false, frostTint: 16 });
+  assert.equal(root.dataset.cuquiBackdrop, "solid");
+  assert.equal(values["--cuqui-window-tint"], "16%");
+});

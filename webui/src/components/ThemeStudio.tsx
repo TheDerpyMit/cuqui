@@ -36,6 +36,8 @@ interface ThemeStudioProps extends SpaceProps {
   geckoMode?: boolean;
   smoothScroll?: boolean;
   showSpaces?: boolean;
+  pureGlass?: boolean;
+  pureFrost?: number;
   liveGlass?: AppearancePatch['liveGlass'];
   glassRadius?: number;
   glassFollowTheme?: boolean;
@@ -84,7 +86,7 @@ export function ThemeStudio({
   onReplayOnboarding,
   geckoMode = false,
   spaces, activeSpace, onSelectSpace, onChangeSpaces, frameless,
-  lightweight = false, smoothScroll = true, showSpaces, liveGlass, glassRadius = 14, glassFollowTheme = true, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
+  lightweight = false, smoothScroll = true, showSpaces, pureGlass = false, pureFrost = 55, liveGlass, glassRadius = 14, glassFollowTheme = true, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
   firefoxTheme, preferCuquiTheme = true, savedThemes = [], customId,
   nativeRustLoaded = false,
   rustVersion = 'cuqui-core 0.1.0',
@@ -247,13 +249,26 @@ export function ThemeStudio({
         {windows && onAppearance && <div className="glass-choice">
           <label>
           <span>Live Glass<small>Blur the desktop behind the frame. Enable Transparency effects in Windows.</small></span>
-          <input type="checkbox" role="switch" checked={!!liveGlass}
+          <input type="checkbox" role="switch" checked={pureGlass || !!liveGlass} disabled={pureGlass}
             onChange={e => onAppearance({ liveGlass: e.target.checked })} />
           </label>
-          <GlassPreview layout={layout} enabled={!!liveGlass} radius={glassRadius}
-            color={glassFollowTheme ? 'var(--bg-canvas-mid)' : frostColor} tint={frostTint} />
+          <GlassPreview layout={layout} enabled={pureGlass || !!liveGlass} radius={glassRadius}
+            color={pureGlass ? '#101116' : glassFollowTheme ? 'var(--bg-canvas-mid)' : frostColor} tint={pureGlass ? Math.round(28 + pureFrost * .6) : frostTint} />
         </div>}
-        {windows && onAppearance && liveGlass && <>
+        {windows && onAppearance && <label>
+          <span>Pure Glass plus pro 5g 100% real<small>Pause the theme and frost the frame, new tabs and supported website backgrounds. Turn off to restore your theme.</small></span>
+          <input type="checkbox" role="switch" checked={pureGlass}
+            onChange={e => onAppearance({ pureGlass: e.target.checked })} />
+        </label>}
+        {windows && onAppearance && pureGlass && <label>
+          <span>Frost<small>Higher values make the glass denser and blur Cuqui panels more.</small></span>
+          <span className="window-transparency-control">
+            <input type="range" min={0} max={100} value={pureFrost} aria-label="Frost"
+              aria-valuetext={pureFrost + '%'} onChange={e => onAppearance({ pureFrost: e.target.valueAsNumber })} />
+            <span aria-hidden="true">{pureFrost}%</span>
+          </span>
+        </label>}
+        {windows && onAppearance && liveGlass && !pureGlass && <>
           <label>Follow browser theme
             <input type="checkbox" role="switch" checked={glassFollowTheme}
               onChange={e => onAppearance({ glassFollowTheme: e.target.checked })} />

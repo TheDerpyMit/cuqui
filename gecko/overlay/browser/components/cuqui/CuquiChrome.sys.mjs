@@ -242,6 +242,8 @@ function getAppearanceFromPrefs() {
     frameless: Services.prefs.getBoolPref("cuqui.frameless", false),
     startOptions: Services.prefs.getStringPref("cuqui.startOptions", "{}"),
     liveGlass,
+    pureGlass: Services.appinfo.OS === "WINNT" && Services.prefs.getBoolPref("cuqui.pureGlass", false),
+    pureFrost: Math.max(0, Math.min(100, Services.prefs.getIntPref("cuqui.pureFrost", 55))),
     glassFollowTheme: Services.prefs.getBoolPref("cuqui.glassFollowTheme", !Services.prefs.prefHasUserValue("cuqui.frostColor")),
     glassRadius: Math.max(0, Math.min(24, Services.prefs.getIntPref("cuqui.glassRadius", 14))),
     frostColor: readFrostColor(),
@@ -794,14 +796,81 @@ function applyPageCornerRadius(win, radius) {
   win.document.documentElement.style.setProperty("--cuqui-frame-radius", radius + "px");
 }
 
-function applyWindowBackdrop(win, { liveGlass, glassFollowTheme, frostColor, frostTint }) {
+// Restrict page styling to web documents and the opted-in Cuqui surfaces.
+// Only change fill colours. Keep background images, media, dialogs and controls.
+let pureSheet;
+const originalTransparency = new WeakMap();
+function syncGlassBrowser(browser, enabled) {
+  if (!browser) return;
+  if (enabled) {
+    if (!originalTransparency.has(browser)) originalTransparency.set(browser, browser.getAttribute("transparent"));
+    if (browser.getAttribute("transparent") !== "true") browser.setAttribute("transparent", "true");
+  } else if (originalTransparency.has(browser)) {
+    const old = originalTransparency.get(browser);
+    originalTransparency.delete(browser);
+    if (old === null) browser.removeAttribute("transparent");
+    else browser.setAttribute("transparent", old);
+  }
+}
+
+function syncGlassSheet(enabled) {
+  if (!!pureSheet === enabled) return;
+  const sheets = Cc["@mozilla.org/content/style-sheet-service;1"].getService(Ci.nsIStyleSheetService);
+  if (!enabled) {
+    sheets.unregisterSheet(pureSheet, sheets.USER_SHEET);
+    pureSheet = null;
+    return;
+  }
+  const css = `
+    @-moz-document url-prefix("https://"), url-prefix("http://") {
+      @media (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
+        html:not(:fullscreen) {
+          background-color: transparent !important;
+        }
+        html:not(:fullscreen) > body:not([contenteditable]) {
+          /* Light text needs a dark backing and vice versa. */
+          --cuqui-mat: rgb(from currentColor clamp(14, (150 - g) * 5, 249) clamp(15, (150 - g) * 5, 249) clamp(19, (150 - g) * 5, 251) / .62);
+          background-color: var(--cuqui-mat) !important;
+        }
+        body:not([contenteditable]) > :is(#app, #root, #__next, #__nuxt, #page, #wrapper, main, [role="main"], ytd-app, #react-root, #content, #site-content):not(:fullscreen),
+        :is(#root, #app, #__next, #__nuxt, #react-root) > :is(main, [role="main"], .app, .layout),
+        ytd-app :is(ytd-page-manager, ytd-browse, #page-manager, #primary, #secondary, ytd-watch-flexy) {
+          background-color: transparent !important;
+        }
+      }
+    }
+    @-moz-document url-prefix("chrome://cuqui/content/webui/index.html") {
+      @media (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
+        :root[data-pure-glass], :root[data-pure-glass] :is(body, #root, .start-page, .preferences, .preferences-body, .home-canvas) {
+          background: transparent !important;
+        }
+        :root[data-pure-glass] .home-back { display: none !important; }
+        :root[data-pure-glass] :is(.settings-sidebar, .start-search, .performance-timeout, .performance-table-card, .update-card, .preferences-body > label, .glass-choice) {
+          background: rgb(26 27 33 / .48) !important;
+          backdrop-filter: blur(var(--pure-blur)) !important;
+          border-color: rgb(255 255 255 / .14) !important;
+        }
+      }
+    }`;
+  const uri = Services.io.newURI("data:text/css;charset=utf-8," + encodeURIComponent(css));
+  sheets.loadAndRegisterSheet(uri, sheets.USER_SHEET);
+  pureSheet = uri;
+}
+
+function applyWindowBackdrop(win, { liveGlass, glassFollowTheme, frostColor, frostTint, pureGlass, pureFrost }) {
+  if (pureGlass) {
+    liveGlass = true;
+    glassFollowTheme = false;
+    frostColor = "#101116";
+    frostTint = Math.round(28 + pureFrost * .6);
+  }
   const root = win.document.documentElement;
   root.style.setProperty("--cuqui-window-tint", frostTint + "%");
   root.style.setProperty("--cuqui-window-color", glassFollowTheme ? "var(--cuqui-canvas)" : frostColor);
   const mode = liveGlass ? "frost" : "solid";
   if (root.dataset.cuquiBackdrop === mode) return;
   if (liveGlass && Services.prefs.getIntPref("widget.windows.mica.toplevel-backdrop", 0) === 2) {
-    Services.prefs.setBoolPref("cuqui.liveGlass", true);
+    if (!pureGlass) Services.prefs.setBoolPref("cuqui.liveGlass", true);
     Services.prefs.setIntPref("widget.windows.mica.toplevel-backdrop", 0);
   }
   root.removeAttribute("windowsmica");
@@ -815,7 +884,11 @@ function applyAppearanceToWindow(win) {
   const doc = win.document;
   const root = doc.documentElement;
   const appearance = getAppearanceFromPrefs();
-  const { theme, glass, layout, showSpaces, windows } = appearance;
+  const { glass, layout, showSpaces, windows, pureGlass } = appearance;
+  const theme = pureGlass ? "midnight-atlas" : appearance.theme;
+  root.toggleAttribute("cuqui-pure-glass", pureGlass);
+  syncGlassSheet(pureGlass);
+  for (const tab of win.gBrowser?.tabs ?? []) syncGlassBrowser(tab.linkedBrowser, pureGlass);
   const isLight = LIGHT_THEMES.has(theme);
 
   applyPageCornerRadius(win, appearance.glassRadius);
@@ -827,15 +900,16 @@ function applyAppearanceToWindow(win) {
   root.toggleAttribute("cuqui-frameless", Services.prefs.getBoolPref("cuqui.frameless", false));
   root.removeAttribute("cuqui-auto-hide");
   // Drop preset CSS before sampling computed Firefox colors.
-  const themeId = appearance.preferCuquiTheme ? DEFAULT_FIREFOX_THEME_ID : effectiveThemeId(win);
-  root.toggleAttribute("cuqui-theme-override", appearance.preferCuquiTheme);
+  const themeId = pureGlass || appearance.preferCuquiTheme ? DEFAULT_FIREFOX_THEME_ID : effectiveThemeId(win);
+  root.toggleAttribute("cuqui-theme-override", pureGlass || appearance.preferCuquiTheme);
   root.toggleAttribute("cuqui-native-theme", themeId !== DEFAULT_FIREFOX_THEME_ID);
   const firefoxTheme = resolveFirefoxTheme(win, themeId);
-  const custom = appearance.savedThemes.find(t => t.id === appearance.customId);
+  const custom = pureGlass ? { frame: "#101116", toolbar: "#23242a", ink: "#f7f7fa", accent: "#c2c9df" } : appearance.savedThemes.find(t => t.id === appearance.customId);
   if (custom && !firefoxTheme.active) {
     Object.assign(firefoxTheme, customPalette(win, custom));
   }
   win.__cuquiResolvedFirefoxTheme = firefoxTheme;
+  if (pureGlass) firefoxTheme.active = true;
   if (firefoxTheme.active || custom) {
     for (const [name, value] of Object.entries(firefoxTheme.chrome)) {
       root.style.setProperty(name, value);
@@ -1202,6 +1276,10 @@ function attachWebUIBridge(doc) {
         Services.prefs.setIntPref("cuqui.glassRadius", patch.glassRadius);
       }
       if (Services.appinfo.OS === "WINNT") {
+        if (typeof patch.pureGlass === "boolean") Services.prefs.setBoolPref("cuqui.pureGlass", patch.pureGlass);
+        if (Number.isInteger(patch.pureFrost) && patch.pureFrost >= 0 && patch.pureFrost <= 100) {
+          Services.prefs.setIntPref("cuqui.pureFrost", patch.pureFrost);
+        }
         if (typeof patch.liveGlass === "boolean") {
           Services.prefs.setBoolPref("cuqui.liveGlass", patch.liveGlass);
           Services.prefs.setIntPref("widget.windows.mica.toplevel-backdrop", 0);
@@ -1217,7 +1295,7 @@ function attachWebUIBridge(doc) {
         }
       }
       if (Object.keys(patch).length === 1 &&
-          ("glassRadius" in patch || "frostTint" in patch || "frostColor" in patch)) {
+          ("pureFrost" in patch || "glassRadius" in patch || "frostTint" in patch || "frostColor" in patch)) {
         const appearance = getAppearanceFromPrefs();
         for (const win of Services.wm.getEnumerator("navigator:browser")) {
           if (win.closed) continue;
@@ -3186,6 +3264,9 @@ export const CuquiChrome = {
       }
 
       const tabContainer = gBrowser.tabContainer;
+      tabContainer.addEventListener("TabBrowserInserted", event => {
+        if (win.document.documentElement.hasAttribute("cuqui-pure-glass")) syncGlassBrowser(event.target.linkedBrowser, true);
+      });
       tabContainer.addEventListener("TabOpen", (ev) => {
         CuquiSpaces.ensureTabTagged(win, ev.target);
       });
@@ -3201,6 +3282,7 @@ export const CuquiChrome = {
 
       const progressListener = {
         onLocationChange(browser, progress, request, location) {
+          if (progress?.isTopLevel && win.document.documentElement.hasAttribute("cuqui-pure-glass")) syncGlassBrowser(browser, true);
           if (progress?.isTopLevel && win.__cuquiSetupTab?.linkedBrowser === browser &&
               location?.spec !== pageUrl("welcome")) {
             // Never display a different document with the address bar hidden.

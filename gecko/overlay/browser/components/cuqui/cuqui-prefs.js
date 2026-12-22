@@ -70,6 +70,8 @@ pref("reader.line_height", 5);
 pref("cuqui.theme", "midnight-atlas");
 pref("cuqui.glass", "crystal");
 pref("cuqui.liveGlass", false);
+pref("cuqui.pureGlass", false);
+pref("cuqui.pureFrost", 55);
 pref("cuqui.shader", "calm-mesh");
 pref("cuqui.layout", "compact-top-bar");
 pref("cuqui.shaderPaused", false);
