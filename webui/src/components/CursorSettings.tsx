@@ -124,6 +124,7 @@ export function CursorSettings() {
   const [allRoles, setAllRoles] = useState(true);
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [saving, setSaving] = useState(false);
   const details = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -136,6 +137,7 @@ export function CursorSettings() {
   const ready = rendered.source === draft && !loading;
   const preview = rendered.icons;
   function apply(pack: Pack) {
+    setConfirmDelete(false);
     try {
       setSaved(JSON.parse(bridge.setCursors(JSON.stringify(pack))));
       setStatus(pack.name === 'System' ? 'System cursors restored.' : pack.name + ' cursors applied.');
@@ -156,6 +158,27 @@ export function CursorSettings() {
           <img key={i} src={icon.url} width="26" height="26" alt="" />) : <MousePointer2 />}</span>
         {pack.name}
       </button>)}</div>
+    {saved.custom && <div className="cursor-editor-controls">
+      {confirmDelete ? <>
+        <span>Delete the saved custom pack?{saved.active === 'Custom' ? ' System cursors will be restored.' : ''}</span>
+        <button type="button" onClick={() => setConfirmDelete(false)}>Cancel</button>
+        <button type="button" disabled={loading || saving} onClick={() => {
+          try {
+            const next = JSON.parse(bridge.deleteCustomCursors(JSON.stringify(saved.custom)));
+            setSaved(next);
+            if (draft.every((item, i) => item.base.url === saved.custom?.[i]?.url && !item.recolor)) {
+              const index = Math.max(0, packs.findIndex(pack => pack.name === next.active));
+              setDraft(draftFor(packs[index], index));
+            }
+            setStatus('Custom cursor pack deleted.');
+          } catch {
+            setSaved(JSON.parse(bridge.getCursors()));
+            setStatus('Could not delete the pack. Check the current selection and try again.');
+          } finally { setConfirmDelete(false); }
+        }}>Delete pack</button>
+      </> : <button type="button" disabled={loading || saving}
+        onClick={() => setConfirmDelete(true)}>Delete custom pack</button>}
+    </div>}
     <CustomizationFileActions kind="cursors" name={active?.name ?? 'Cursors'}
       payload={active?.icons.length ? { kind: 'cursors', data: active } : undefined}
       disabled={loading} exportLabel="Share active pack" onImport={async file => {

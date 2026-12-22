@@ -166,6 +166,7 @@ export interface CuquiGeckoBridge {
   downloadUpdate: (offer: number) => Promise<CuquiUpdateResult>;
   prepareUpdate: () => Promise<CuquiUpdateResult>;
   installUpdate: () => Promise<CuquiUpdateResult>;
+  deleteCustomCursors: (expected: string) => string;
   getCursors: () => string;
   setCursors: (pack: string) => string;
   getKeyboardSounds: () => CuquiKeyboardSettings;

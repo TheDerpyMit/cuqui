@@ -1299,6 +1299,18 @@ function attachWebUIBridge(doc) {
       return cursorState(readCursors());
     },
 
+    deleteCustomCursors(expected) {
+      if (!settingsOwner(true)) throw Error("Select the settings tab first");
+      const stored = readCursors();
+      const custom = stored.name === "Custom" ? stored.icons : stored.custom;
+      if (!custom || JSON.stringify(custom) !== expected) throw Error("Cursor pack changed");
+      const pack = stored.name === "Custom" ? { name: "System", icons: [] } :
+        { name: stored.name, icons: stored.icons };
+      if (stored.name === "Custom") applyCursors(pack);
+      Services.prefs.setStringPref(CURSOR_PREF, JSON.stringify(pack));
+      return cursorState(pack);
+    },
+
     setCursors(raw) {
       if (typeof raw !== "string" || raw.length > 38000) throw Error("Invalid pack");
       const { name, icons } = JSON.parse(raw);
