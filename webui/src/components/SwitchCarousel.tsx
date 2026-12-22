@@ -29,9 +29,6 @@ const profiles: Record<string, { tint: string; stats: Record<string, string | nu
   typewriter: effect('#edac6b', 'Vintage', 6, 6),
 };
 
-const illustrations: Record<string, string> = {
-  'eg-oreo': 'cherrymx-brown-pbt', 'glorious-panda': 'nk-creams', 'model-fxt': 'typewriter',
-};
 
 type Props = { packs: Record<string, string>; value: string; onChange: (id: string) => void };
 
@@ -145,7 +142,7 @@ export function SwitchCarousel({ packs, value, onChange }: Props) {
               key={id}
               alt=""
               draggable={false}
-              src={profiles[id] ? './switches/' + (illustrations[id] ?? id) + '.png' : './cuqui-icon.png'}
+              src={profiles[id] ? './switches/' + id + '.png' : './cuqui-icon.png'}
               data-distance={Math.abs(offset)}
               style={{ '--offset': offset } as CSSProperties}
             />
