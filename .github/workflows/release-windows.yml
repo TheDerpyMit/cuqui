@@ -61,7 +61,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm --prefix webui audit --audit-level=high
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node --experimental-strip-types --test webui/tests/home.mjs webui/tests/widget-kit.mjs gecko/scripts/test_browser_sounds.mjs gecko/scripts/test_media_protection.mjs gecko/scripts/test_updates.mjs gecko/scripts/test_windows_default.mjs webui/tests/update-progress.mjs
+          node --experimental-strip-types --test webui/tests/home.mjs webui/tests/widget-kit.mjs gecko/scripts/test_browser_sounds.mjs gecko/scripts/test_media_protection.mjs gecko/scripts/test_updates.mjs gecko/scripts/test_windows_default.mjs webui/tests/update-progress.mjs webui/tests/customization-files.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm --prefix webui run build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

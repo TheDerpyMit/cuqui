@@ -6,12 +6,99 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from bootstrap import build_metadata, version_cuqui_chrome
+from bootstrap import apply_cuqui_menu_branding, apply_gecko_settings_cleanup, build_metadata, version_cuqui_chrome
 from firefox_release import patch_level
 from package_checks import include_cuqui_package_files, verify_windows_package_preferences
 
 
 class PackageChecksTest(unittest.TestCase):
+    def test_cuqui_menu_branding(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            menu = root / "browser/components/asrouter/modules/MenuMessage.sys.mjs"
+            ai = root / "browser/components/preferences/config/aiFeatures.mjs"
+            menu.parent.mkdir(parents=True)
+            ai.parent.mkdir(parents=True)
+            menu.write_text(
+                "if (!message || lazy.AppMenuNotifications.activeNotification) {\n"
+                "const msgContainer = this.hidePxiMenuMessage(browser);\n\n"
+                "    // Respect message type signed-in render rules (fxa_cta suppresses by default)\n",
+                encoding="utf-8",
+            )
+            ai.write_text('src: "chrome://browser/skin/preferences/fox-ai.svg",\n', encoding="utf-8")
+            apply_cuqui_menu_branding(root)
+            before = menu.read_text(), ai.read_text()
+            apply_cuqui_menu_branding(root)
+            self.assertEqual(before, (menu.read_text(), ai.read_text()))
+            self.assertEqual(before[0].count("this.MESSAGE_TYPES.FXA_CTA"), 2)
+            self.assertIn("lazy.AppMenuNotifications.activeNotification", before[0])
+            self.assertIn("chrome://branding/content/icon64.png", before[1])
+            self.assertNotIn("fox-ai.svg", before[1])
+
+    def test_gecko_settings_cleanup(self):
+        preferences = "browser/components/preferences/"
+        localization = "browser/locales/en-US/browser/"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            files = {
+                preferences + "preferences.js": (
+                    '  home: {\n'
+                    '    groupIds: ["defaultBrowserHome", "startupHome", "homepage", "home"],\n'
+                    '  },\n  tabsBrowsing: {\n    groupIds: [\n'
+                    '      "browserLayout",\n      "tabs",\n      "performance",\n'
+                    '    ],\n  },\n'
+                ),
+                preferences + "main.inc.xhtml": (
+                    '<!-- Browser layout -->\n'
+                    '<html:setting-group groupid="browserLayout" data-category="paneGeneral" '
+                    'data-subcategory="layout" data-srd-migrated="" hidden="true"></html:setting-group>\n'
+                    '<html:setting-group groupid="appearance" />\n'
+                ),
+                preferences + "main.js": (
+                    '    initSettingGroup("browserLayout");\n'
+                    '    initSettingGroup("appearance");\n'
+                    '    initSettingGroup("tabs");\n'
+                ),
+                localization + "preferences/preferences.ftl": (
+                    'settings-page-title = Settings\n\n'
+                    'category-nav-heading =\n    .heading = Settings\n\n'
+                    'search-input-box2 =\n    .style = width: 15.4em\n'
+                    '    .placeholder = Find in Settings\n'
+                    'unrelated-settings = Settings\n'
+                ),
+                localization + "appmenu.ftl": 'appmenuitem-settings =\n    .label = Settings\n',
+                localization + "menubar.ftl": 'menu-settings =\n    .label = Settings\n    .accesskey = S\n',
+            }
+            for name, content in files.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, encoding="utf-8")
+
+            apply_gecko_settings_cleanup(root)
+            patched = {name: (root / name).read_text(encoding="utf-8") for name in files}
+            pane_config = patched[preferences + "preferences.js"]
+            self.assertIn('groupIds: ["defaultBrowserHome", "startupHome", "homepage"],', pane_config)
+            self.assertIn('      "tabs",\n      "performance",', pane_config)
+            self.assertNotIn('"home"', pane_config)
+            self.assertNotIn('"browserLayout"', pane_config)
+            self.assertNotIn('groupid="browserLayout"', patched[preferences + "main.inc.xhtml"])
+            self.assertIn('groupid="appearance"', patched[preferences + "main.inc.xhtml"])
+            self.assertNotIn('initSettingGroup("browserLayout")', patched[preferences + "main.js"])
+            self.assertIn('initSettingGroup("tabs")', patched[preferences + "main.js"])
+            ftl = patched[localization + "preferences/preferences.ftl"]
+            self.assertIn("settings-page-title = Gecko Settings", ftl)
+            self.assertIn(".heading = Gecko Settings", ftl)
+            self.assertIn(".placeholder = Find in Gecko Settings", ftl)
+            self.assertIn("unrelated-settings = Settings", ftl)
+            self.assertIn(".label = Gecko Settings", patched[localization + "appmenu.ftl"])
+            self.assertIn(".label = Gecko Settings", patched[localization + "menubar.ftl"])
+            self.assertIn(".accesskey = S", patched[localization + "menubar.ftl"])
+            # Local rebuilds of a previously patched checkout must be safe.
+            apply_gecko_settings_cleanup(root)
+            self.assertEqual(
+                {name: (root / name).read_text(encoding="utf-8") for name in files}, patched
+            )
+
     def test_release_identity(self):
         info = {"FIREFOX_VERSION": "162.0.2", "SECURITY_VERSION": "162.0.1",
                 "SECURITY_DATE": "2026-12-10"}

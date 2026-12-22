@@ -219,6 +219,7 @@ def main() -> int:
         assert 0 < report.get("compactNavHeight", 0) < report.get("standardNavHeight", 0), (
             f"Compact toolbar did not shrink: {report.get('standardNavHeight')} -> {report.get('compactNavHeight')}"
         )
+        assert report.get("geckoSettingsCleaned") is True, "Gecko Settings name or duplicate controls regressed"
         assert report.get("updateSettingsLinkWorks") is True, "Cuqui Updates settings anchor or tab reuse failed"
         assert report.get("testPageLoaded") is True, "Failed to load local HTTP test page"
         assert counts["ok_hits"] >= 1, f"Expected /ok.js to load, got {counts}"

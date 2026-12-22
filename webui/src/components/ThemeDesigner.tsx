@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Search, ArrowRight, RotateCcw, Shuffle } from 'lucide-react';
-import type { CuquiGeckoBridge } from '../bridge/gecko';
+import type { CuquiGeckoBridge, ThemeDraft } from '../bridge/gecko';
 import { THEMES } from '../data/themes';
 import { ShaderBackdrop } from './ShaderBackdrop';
 import { generatePalette, minimumContrast, type PaletteMode } from '../data/themePalette';
@@ -18,9 +18,13 @@ const seeds = [
 export function ThemeDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
   const [initial] = useState(() => bridge.getState());
   const editing = initial.savedThemes?.find(t => t.id === bridge.editingId());
-  const original = editing ?? initial.savedThemes?.find(t => t.id === initial.customId) ?? seeds[0];
+  const [imported] = useState<ThemeDraft | undefined>(() => {
+    const raw = bridge.editorDraft();
+    return raw ? JSON.parse(raw) : undefined;
+  });
+  const original = imported ?? editing ?? initial.savedThemes?.find(t => t.id === initial.customId) ?? seeds[0];
   const [colors, setColors] = useState(original);
-  const [name, setName] = useState(editing?.name ?? '');
+  const [name, setName] = useState(imported?.name ?? editing?.name ?? '');
   const [error, setError] = useState('');
   const [mode, setMode] = useState<PaletteMode>('any');
   const palette = useMemo(() => bridge.previewTheme({ ...colors, name: '' }), [bridge, colors]);
@@ -71,7 +75,7 @@ export function ThemeDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
           save();
         }}
       >
-        <h1>{editing ? 'Edit theme' : 'Make your own'}</h1>
+        <h1>{imported ? 'Review imported theme' : editing ? 'Edit theme' : 'Make your own'}</h1>
         <label>
           Theme name
           <input

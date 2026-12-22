@@ -1,0 +1,15 @@
+.customization-file-actions { display: grid; gap: 6px; margin: 12px 0; }
+.customization-file-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.customization-file-buttons > button, .cursor-settings .customization-file-buttons > button, .cursor-settings .cursor-export {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 9px 13px; width: auto; font-size: 12px; min-height: 38px;
+}
+.customization-file-actions input[hidden] { display: none; }
+.customization-file-actions small { color: var(--ink-secondary); }
+.cursor-editor-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0; }
+.cursor-editor-controls label { display: inline-flex; gap: 8px; align-items: center; padding: 8px; }
+.cursor-editor-controls select { min-width: 100px; }
+.cursor-editor-controls input[type=color] { width: 34px; height: 28px; padding: 2px; }
+.cursor-settings .cursor-editor-controls button { display: inline-flex; align-items: center; gap: 6px; }
+.cursor-settings .cursor-editor-controls label { display: inline-flex; }
+.cursor-settings .cursor-editor-controls input[type=checkbox] { width: auto; }

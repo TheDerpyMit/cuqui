@@ -4,6 +4,7 @@ import type { CuquiGeckoBridge } from '../bridge/gecko';
 import { getThemeMeta, SHADER_MOODS, type SavedEffect, type ShaderMood, type ThemeId } from '../data/themes';
 import { ShaderBackdrop } from './ShaderBackdrop';
 import { EffectCanvas, type Palette } from './EffectCanvas';
+import { CustomizationFileActions } from './CustomizationFileActions';
 import './designer.css';
 import './effects.css';
 
@@ -138,6 +139,14 @@ export function EffectGallery({
       </div>
       {effects.filter(e => e.id === shader).map(e =>
         <CustomActions key={e.id} kind="effects" id={e.id} name={e.label} />)}
+      <CustomizationFileActions kind="shader" name={options.find(o => o.id === shader)?.label ?? 'shader'}
+        payload={{ kind: 'shader', data: effects.find(e => e.id === shader) ?? { preset: shader } }}
+        onImport={file => {
+          if (file.kind !== 'shader') return;
+          if ('preset' in file.data) select(file.data.preset);
+          else if (!window.cuquiGecko?.openDesigner('effects', '', JSON.stringify(file.data)))
+            throw Error('Close the existing effect editor before importing.');
+        }} />
     </section>
   );
 }
@@ -148,18 +157,23 @@ export function EffectDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
   const colors =
     initial.customId || initial.firefoxTheme?.active ? initial.firefoxTheme.shaderColors : meta.meshColors;
   const editing = initial.effects?.find(e => e.id === bridge.editingId());
-  const [name, setName] = useState(editing?.label ?? '');
+  const [imported] = useState<{ label: string; source: string } | undefined>(() => {
+    const raw = bridge.editorDraft();
+    return raw ? JSON.parse(raw) : undefined;
+  });
+  const [previewEnabled, setPreviewEnabled] = useState(!imported);
+  const [name, setName] = useState(imported?.label ?? editing?.label ?? '');
   const [showSample, setShowSample] = useState(true);
   const gutter = useRef<HTMLPreElement>(null);
-  const [draft, setDraft] = useState(editing?.source ?? example);
-  const [compiled, setCompiled] = useState(editing?.source ?? example);
+  const [draft, setDraft] = useState(imported?.source ?? editing?.source ?? example);
+  const [compiled, setCompiled] = useState(imported?.source ?? editing?.source ?? example);
   const [result, setResult] = useState({ source: '', error: '' });
   const report = useCallback((error: string) => setResult({ source: compiled, error }), [compiled]);
   const error = result.error;
   const [message, setMessage] = useState('');
   const [paused, setPaused] = useState(
     () =>
-      initial.shaderPaused || initial.lightweight || matchMedia('(prefers-reduced-motion: reduce)').matches,
+      !!imported || initial.shaderPaused || initial.lightweight || matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
   useEffect(() => {
     const timer = setTimeout(() => setCompiled(draft), 450);
@@ -167,7 +181,7 @@ export function EffectDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
   }, [draft]);
   const pending = compiled !== draft || result.source !== compiled;
   function save() {
-    if (pending || error || !name.trim()) return;
+    if (!previewEnabled || pending || error || !name.trim()) return;
     try {
       const canvas = document.querySelector<HTMLCanvasElement>('.effect-stage canvas');
       const thumb = document.createElement('canvas');
@@ -189,7 +203,7 @@ export function EffectDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
   return (
     <main className="designer effect-designer">
       <section className="effect-stage" style={{ background: colors[0] }}>
-        <EffectCanvas colors={colors} source={compiled} paused={paused} onResult={report} />
+        {previewEnabled && <EffectCanvas colors={colors} source={compiled} paused={paused} onResult={report} />}
         {showSample && <Sample />}
         <button className="effect-overlay-toggle" type="button" aria-pressed={showSample}
           onClick={() => setShowSample(!showSample)}>
@@ -209,7 +223,7 @@ export function EffectDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
           save();
         }}
       >
-        <h1>{editing ? 'Edit effect' : 'Create an effect'}</h1>
+        <h1>{imported ? 'Review imported effect' : editing ? 'Edit effect' : 'Create an effect'}</h1>
         <label>
           Effect name
           <input
@@ -224,7 +238,7 @@ export function EffectDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
         </label>
         <div className="effect-code-head">
           <label htmlFor="fragment"><Code2 size={16} /> Fragment shader</label>
-          <button type="button" onClick={() => setDraft(editing?.source ?? example)}>
+          <button type="button" onClick={() => setDraft(imported?.source ?? editing?.source ?? example)}>
             {editing ? 'Revert changes' : 'Reset example'}
           </button>
         </div>
@@ -252,14 +266,18 @@ export function EffectDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
           Return an RGB color from <code>vec3 effect(vec2 uv, float time)</code> without loops.
           UV spans 0 to 1, time is in seconds and resolution is in pixels.
         </small>
+        {!previewEnabled && <div className="customization-file-actions">
+          <small>Only preview shaders from sources you trust. A complex shader can slow down your browser.</small>
+          <button type="button" onClick={() => setPreviewEnabled(true)}>Preview imported shader</button>
+        </div>}
         <output id="shader-status" role="status" data-error={(!pending && !!error) || !!message}>
-          {message || (pending ? 'Compiling…' : error || (name.trim() ? 'Ready to save' : 'Enter a name to save your effect.'))}
+          {message || (!previewEnabled ? 'Preview to validate the imported code.' : pending ? 'Compiling…' : error || (name.trim() ? 'Ready to save' : 'Enter a name to save your effect.'))}
         </output>
         <footer>
           <button type="button" onClick={() => window.close()}>
             Cancel
           </button>
-          <button type="submit" disabled={pending || !!error || !name.trim()}>
+          <button type="submit" disabled={!previewEnabled || pending || !!error || !name.trim()}>
             Save & apply
           </button>
         </footer>

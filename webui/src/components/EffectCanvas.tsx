@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { validateShaderSource } from '../data/customizationFiles';
 
 export type Palette = [string, string, string, string];
 
@@ -11,10 +12,7 @@ void main() {
 // User input is compiled only as fragment GLSL. No scripting, external
 // textures, preprocessor directives or unbounded loops.
 function fragment(source: string) {
-  const clean = source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, ' ');
-  if (!clean.trim() || source.length > 8192) throw Error('Enter up to 8,192 characters of GLSL.');
-  if (/[#\\]|\b(for|while|do|discard|uniform|layout|main)\b/.test(clean))
-    throw Error('Use a loop-free effect function without directives or extra uniforms.');
+  validateShaderSource(source);
   return `#version 300 es
 precision highp float;
 uniform vec2 resolution;

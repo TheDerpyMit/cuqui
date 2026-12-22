@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { MousePointer2, Upload } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Download, MousePointer2, Upload } from 'lucide-react';
 
-type Icon = { url: string; x: number; y: number };
-type Pack = { name: string; icons: Icon[] };
+import { encodeCursor, recolorPixels, type CursorIcon as Icon, type CursorPack as Pack } from '../data/customizationFiles';
+import { CustomizationFileActions } from './CustomizationFileActions';
 const roles = ['Normal', 'Link', 'Text'];
 const designs = [
   ['Ember', '#ffad68', '#331b12', 'M3 3L26 17L16 18L21 28L16 30L11 20L4 27Z'],
@@ -34,12 +34,13 @@ async function readIcon(file: File, role: number): Promise<Icon> {
   if (file.size > 1048576) throw Error();
   let bytes = await file.arrayBuffer();
   const view = new DataView(bytes);
+  if (bytes.byteLength < 24) throw Error();
   let x = role === 2 ? 16 : 0, y = x;
   let mime = 'image/png';
   if (view.getUint32(0) !== 0x89504e47) {
     const type = view.getUint16(2, true);
     const count = view.getUint16(4, true);
-    if (view.getUint16(0) || ![1, 2].includes(type) || !count || count > 128) throw Error();
+    if (view.getUint16(0) || ![1, 2].includes(type) || !count || count > 128 || 6 + count * 16 > bytes.byteLength) throw Error();
     // CUR shares the ICO container but stores hotspot coordinates in each entry.
     let entry = 6;
     for (let i = 1; i < count; i++) {
@@ -55,7 +56,7 @@ async function readIcon(file: File, role: number): Promise<Icon> {
     const start = view.getUint32(entry + 12, true), size = view.getUint32(entry + 8, true);
     if (start < 6 + count * 16 || start + size > bytes.byteLength || size < 16) throw Error();
     if (view.getUint32(start) === 0x89504e47) {
-      if (view.getUint32(start + 16) !== w || view.getUint32(start + 20) !== h) throw Error();
+      if (size < 24 || view.getUint32(start + 16) !== w || view.getUint32(start + 20) !== h) throw Error();
       bytes = bytes.slice(start, start + size);
     } else {
       // Decode exactly the selected bitmap so its hotspot and dimensions match.
@@ -84,21 +85,68 @@ async function readIcon(file: File, role: number): Promise<Icon> {
   } finally { URL.revokeObjectURL(image.src); }
 }
 
+type DraftIcon = { base: Icon; preset?: number; fill: string; outline: string; recolor: boolean };
+
+function draftFor(pack: Pack, preset?: number): DraftIcon[] {
+  return pack.icons.map(base => ({ base, preset, fill: designs[preset ?? 0][1],
+    outline: designs[preset ?? 0][2], recolor: false }));
+}
+
+async function renderIcon(draft: DraftIcon, role: number): Promise<Icon> {
+  if (!draft.recolor) return draft.base;
+  if (draft.preset !== undefined) return paint('', draft.fill, draft.outline, designs[draft.preset][3]).icons[role];
+  // Recolor imported artwork as a two-tone image, retaining alpha and hotspot.
+  const image = new Image();
+  image.src = draft.base.url;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 32;
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(image, 0, 0, 32, 32);
+  const pixels = ctx.getImageData(0, 0, 32, 32);
+  recolorPixels(pixels.data, draft.fill, draft.outline);
+  ctx.putImageData(pixels, 0, 0);
+  return { ...draft.base, url: canvas.toDataURL() };
+}
+
 export function CursorSettings() {
   const bridge = window.cuquiGecko!;
   const [packs] = useState(() => designs.map(([name, fill, stroke, path]) => paint(name, fill, stroke, path)));
   const [saved, setSaved] = useState<{ active: string; custom?: Icon[] }>(() => JSON.parse(bridge.getCursors()));
-  const [draft, setDraft] = useState(saved.custom ?? packs[0].icons);
+  const [draft, setDraft] = useState(() => {
+    const selected = packs.findIndex(p => p.name === saved.active);
+    return saved.active === 'Custom' && saved.custom
+      ? draftFor({ name: 'Custom', icons: saved.custom })
+      : draftFor(packs[Math.max(0, selected)], Math.max(0, selected));
+  });
+  const [rendered, setRendered] = useState(() => ({ source: draft, icons: draft.map(d => d.base) }));
+  const [role, setRole] = useState(0);
+  const [allRoles, setAllRoles] = useState(true);
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const details = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all(draft.map(renderIcon)).then(icons => {
+      if (!cancelled) setRendered({ source: draft, icons });
+    }).catch(() => { if (!cancelled) setStatus('Could not recolor this image. Reset its colors and try again.'); });
+    return () => { cancelled = true; };
+  }, [draft]);
+  const ready = rendered.source === draft && !loading;
+  const preview = rendered.icons;
   function apply(pack: Pack) {
     try {
       setSaved(JSON.parse(bridge.setCursors(JSON.stringify(pack))));
       setStatus(pack.name === 'System' ? 'System cursors restored.' : pack.name + ' cursors applied.');
     } catch { setStatus('Could not apply these cursors. Try a different image.'); }
   }
+  function updateColors(key: 'fill' | 'outline', value: string) {
+    setDraft(prev => prev.map((d, i) => allRoles || i === role ? { ...d, [key]: value, recolor: true } : d));
+  }
   const choices = [{ name: 'System', icons: [] }, ...packs];
   if (saved.custom) choices.push({ name: 'Custom', icons: saved.custom });
+  const active = choices.find(p => p.name === saved.active);
   return <section className="cursor-settings" aria-label="Cursors">
     <h2>Cursors</h2>
     <div className="cursor-choices">{choices.map(pack =>
@@ -108,37 +156,83 @@ export function CursorSettings() {
           <img key={i} src={icon.url} width="26" height="26" alt="" />) : <MousePointer2 />}</span>
         {pack.name}
       </button>)}</div>
-    <details>
+    <CustomizationFileActions kind="cursors" name={active?.name ?? 'Cursors'}
+      payload={active?.icons.length ? { kind: 'cursors', data: active } : undefined}
+      disabled={loading} exportLabel="Share active pack" onImport={async file => {
+        if (file.kind !== 'cursors') return;
+        setLoading(true);
+        try {
+          // Fully decode all images before allowing them into the editor.
+          await Promise.all(file.data.icons.map(async icon => {
+            const image = new Image();
+            image.src = icon.url;
+            await image.decode();
+            if (image.naturalWidth !== 32 || image.naturalHeight !== 32) throw Error('Invalid cursor image.');
+          }));
+          setDraft(draftFor(file.data));
+          if (details.current) details.current.open = true;
+          setStatus('Imported into the editor. Save & apply when ready.');
+        } finally { setLoading(false); }
+      }} />
+    <details ref={details}>
       <summary>Make your own pack</summary>
-      <p>Choose a starting style, then replace any cursor with a static .cur, .ico or PNG file up to 1 MB.</p>
-      <div className="cursor-choices">{packs.map(pack =>
-        <button key={pack.name} disabled={loading} onClick={() => { setDraft(pack.icons); setStatus(''); }}>
+      <p>Choose a starting style, edit its colors, or replace a cursor with a static .cur, .ico or PNG file up to 1 MB.</p>
+      {active?.icons.length ? <button type="button" disabled={loading} onClick={() => {
+        const preset = packs.findIndex(p => p.name === active.name);
+        setDraft(draftFor(active, preset === -1 ? undefined : preset));
+      }}>Edit active pack</button> : null}
+      <div className="cursor-choices">{packs.map((pack, i) =>
+        <button key={pack.name} disabled={loading} aria-pressed={draft.every(d => d.preset === i)}
+          onClick={() => { setDraft(draftFor(pack, i)); setStatus(''); }}>
           <img src={pack.icons[0].url} width="22" alt="" /> {pack.name}
         </button>)}</div>
-      <div className="cursor-choices cursor-uploads">{roles.map((role, i) =>
-        <label key={role} className="cursor-upload">
+      <div className="cursor-editor-controls">
+        <label>Cursor <select value={role} onChange={e => setRole(Number(e.target.value))}>
+          {roles.map((name, i) => <option key={name} value={i}>{name}</option>)}
+        </select></label>
+        <label>Fill <input type="color" value={draft[role].fill} disabled={loading}
+          onChange={e => updateColors('fill', e.target.value)} /></label>
+        <label>Outline <input type="color" value={draft[role].outline} disabled={loading}
+          onChange={e => updateColors('outline', e.target.value)} /></label>
+        <label><input type="checkbox" checked={allRoles} onChange={e => setAllRoles(e.target.checked)} /> All cursors</label>
+        <button type="button" disabled={loading} onClick={() => setDraft(prev => prev.map((d, i) =>
+          allRoles || role === i ? { ...d, fill: designs[d.preset ?? 0][1], outline: designs[d.preset ?? 0][2], recolor: false } : d))}>Reset colors</button>
+      </div>
+      <div className="cursor-choices cursor-uploads">{roles.map((name, i) =>
+        <label key={name} className="cursor-upload">
           <span className="cursor-upload-role">
-            <img src={draft[i].url} alt="" width="32" height="32" />
-            <span>{role}</span>
+            <img src={preview[i].url} alt="" width="32" height="32" />
+            <span>{name}</span>
           </span>
           <span className="cursor-upload-box">
-            <span className="cursor-upload-cta"><Upload size={14} aria-hidden="true" /> Import ICO</span>
+            <span className="cursor-upload-cta"><Upload size={14} aria-hidden="true" /> Import icon</span>
             <span className="cursor-upload-hint">.cur · .ico · .png</span>
           </span>
-          <input type="file" disabled={loading} accept=".cur,.ico,.png" onChange={async event => {
+          <input type="file" data-cursor-file={name.toLowerCase()} disabled={loading} accept=".cur,.ico,.png" onChange={async event => {
             const file = event.target.files?.[0];
             if (!file) return;
             event.target.value = '';
             setLoading(true);
             try {
               const icon = await readIcon(file, i);
-              setDraft(prev => prev.map((old, j) => j === i ? icon : old));
+              setDraft(prev => prev.map((d, j) => j === i ? { ...d, base: icon, preset: undefined, recolor: false } : d));
               setStatus('');
             } catch { setStatus('Choose a valid static cursor or icon. PNGs must be 512 px or smaller.'); }
             finally { setLoading(false); }
           }} />
         </label>)}</div>
-      <button disabled={loading} onClick={() => apply({ name: 'Custom', icons: draft })}>Save &amp; apply custom pack</button>
+      <div className="cursor-editor-controls">
+        <button data-cursor-save disabled={!ready} onClick={() => apply({ name: 'Custom', icons: preview })}>Save &amp; apply custom pack</button>
+        <button className="cursor-export" type="button" disabled={!ready || saving} onClick={async () => {
+          setSaving(true);
+          try {
+            if (await bridge.saveCustomizationFile('cursor', roles[role], encodeCursor(preview[role]))) setStatus('Cursor saved.');
+          } catch { setStatus('Could not save this cursor.'); }
+          finally { setSaving(false); }
+        }}><Download size={14} /> Export {roles[role]} (.cur)</button>
+      </div>
+      <CustomizationFileActions kind="cursors" name="Custom cursors" disabled={!ready}
+        payload={{ kind: 'cursors', data: { name: 'Custom', icons: preview } }} exportLabel="Share edited pack" />
     </details>
     <small role="status">{status}</small>
   </section>;

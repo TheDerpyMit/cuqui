@@ -963,6 +963,7 @@ function broadcastState(spaceWindow = null) {
 }
 
 const editorIds = new WeakMap();
+const editorDrafts = new WeakMap();
 function attachWebUIBridge(doc) {
   const contentWin = doc?.defaultView;
   if (!contentWin || contentWin.document !== doc || contentWin.__cuquiBridgeAttached ||
@@ -1011,6 +1012,48 @@ function attachWebUIBridge(doc) {
       return editorIds.get(contentWin) || "";
     },
 
+    editorDraft() {
+      return editorDrafts.get(contentWin) || "";
+    },
+
+    async saveCustomizationFile(kind, name, raw) {
+      // Only the selected, trusted settings tab can invoke the native save picker.
+      if (doc.documentURI.split("#")[0] !== pageUrl("theme") || homePrivate() ||
+          getChromeWin()?.gBrowser?.selectedBrowser?.contentWindow !== contentWin ||
+          !contentWin.windowUtils.isHandlingUserInput ||
+          typeof name !== "string" || typeof raw !== "string" ||
+          !["theme", "shader", "cursors", "cursor"].includes(kind) ||
+          new TextEncoder().encode(raw).length > 65536) {
+        return false;
+      }
+      const cursor = kind === "cursor";
+      let bytes;
+      if (cursor) {
+        if (raw.length > 12064 || !/^[A-Za-z0-9+/]+={0,2}$/.test(raw)) return false;
+        bytes = Uint8Array.from(contentWin.atob(raw), c => c.charCodeAt(0));
+        if (bytes.length < 67 || bytes[0] !== 0 || bytes[1] !== 0 ||
+            bytes[2] !== 2 || bytes[3] !== 0 || bytes[4] !== 1 ||
+            bytes[5] !== 0 || bytes[6] !== 32 || bytes[7] !== 32) return false;
+      } else {
+        const value = JSON.parse(raw);
+        if (value?.format !== "cuqui-customization" || value.version !== 1 ||
+            value.kind !== kind || !value.data || typeof value.data !== "object") return false;
+      }
+      const stem = name.replace(/[<>:"/\\|?*\x00-\x1f]/g, "-").trim().slice(0, 64)
+        .replace(/[. ]+$/, "") || "Cuqui";
+      const extension = cursor ? "cur" : "cuqui.json";
+      const picker = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
+      picker.init(contentWin.browsingContext, "Save Cuqui customization", Ci.nsIFilePicker.modeSave);
+      picker.defaultString = stem + "." + extension;
+      picker.defaultExtension = cursor ? "cur" : "json";
+      picker.appendFilter(cursor ? "Windows cursor" : "Cuqui customization", cursor ? "*.cur" : "*.json");
+      const result = await new Promise(resolve => picker.open(resolve));
+      if (result === Ci.nsIFilePicker.returnCancel || !picker.file) return false;
+      if (cursor) await IOUtils.write(picker.file.path, bytes);
+      else await IOUtils.writeUTF8(picker.file.path, raw);
+      return true;
+    },
+
     deleteCustom(kind, id) {
       if (doc.documentURI.split("#")[0] !== pageUrl("theme") ||
           !["effects", "designer"].includes(kind)) return false;
@@ -1048,24 +1091,44 @@ function attachWebUIBridge(doc) {
       return true;
     },
 
-    openDesigner(kind = "designer", id = "") {
-      if (doc.documentURI.split("#")[0] !== pageUrl("theme")) return;
+    openDesigner(kind = "designer", id = "", draft = "") {
+      if (doc.documentURI.split("#")[0] !== pageUrl("theme") ||
+          !["designer", "effects"].includes(kind) || typeof draft !== "string" ||
+          draft.length > 20000 || (draft && id)) return false;
       const owner = getChromeWin();
       const effects = kind === "effects";
+      if (!owner) return false;
+      if (draft) {
+        try {
+          const value = JSON.parse(draft);
+          if (effects) {
+            if (typeof value.label !== "string" || !value.label.trim() || value.label.length > 32 ||
+                typeof value.source !== "string" || !value.source.trim() || value.source.length > 8192) return false;
+            draft = JSON.stringify({ label: value.label, source: value.source });
+          } else {
+            if (!validColors(value) || typeof value.name !== "string" ||
+                !value.name.trim() || value.name.length > 32) return false;
+            const { name, frame, toolbar, ink, accent } = value;
+            draft = JSON.stringify({ name, frame, toolbar, ink, accent });
+          }
+        } catch { return false; }
+      }
       const url = pageUrl(effects ? "effects" : "designer");
       const key = effects ? "__cuquiEffects" : "__cuquiDesigner";
-      if (id && !(effects ? savedEffects() : customThemes()).some(item => item.id === id)) return;
+      if (id && !(effects ? savedEffects() : customThemes()).some(item => item.id === id)) return false;
       if (owner[key] && !owner[key].closed) {
         owner[key].focus();
-        return;
+        return false;
       }
       const editor = Services.ww.openWindow(owner, url, "_blank",
         "chrome,dialog=no,resizable,centerscreen,width=1040,height=680", null);
       editorIds.set(editor, id);
+      if (draft) editorDrafts.set(editor, draft);
       owner[key] = editor;
       editor.addEventListener("DOMContentLoaded", () => {
         if (editor.document.documentURI === url) attachWebUIBridge(editor.document);
       }, { once: true });
+      return true;
     },
 
     previewTheme(colors) {
@@ -1088,6 +1151,7 @@ function attachWebUIBridge(doc) {
       list[index < 0 ? list.length : index] = { id, name, frame, toolbar, ink, accent };
       Services.prefs.setStringPref(CUSTOM_THEMES_PREF, JSON.stringify(list));
       Services.prefs.setStringPref("cuqui.theme", id);
+      if (editorDrafts.has(contentWin)) Services.prefs.setBoolPref("cuqui.preferCuquiTheme", true);
       broadcastState();
       return true;
     },
@@ -2614,6 +2678,24 @@ async function runSmokeTest(win) {
       return button && !button.disabled && button.getClientRects().length > 0;
     })) throw new Error("Native Cuqui Updates button did not render");
 
+    // Verify the actual native preferences UI and pane declarations, which are
+    // also consumed by the native settings search.
+    if (!await waitForTabReady(prefsTab, tab => {
+      const doc = tab.linkedBrowser.contentDocument;
+      return doc.title === "Gecko Settings" &&
+        doc.getElementById("categories")?.heading === "Gecko Settings";
+    })) throw new Error("Native preferences was not renamed to Gecko Settings");
+    const nativePrefsDoc = prefsTab.linkedBrowser.contentDocument;
+    const paneManager = nativePrefsDoc.defaultView.SettingPaneManager;
+    const homeGroups = paneManager.get("home").groupIds;
+    const tabGroups = paneManager.get("tabsBrowsing").groupIds;
+    if (homeGroups.includes("home") || !homeGroups.includes("homepage") ||
+        tabGroups.includes("browserLayout") || !tabGroups.includes("tabs") ||
+        nativePrefsDoc.querySelector('setting-group[groupid="browserLayout"]')) {
+      throw new Error("Gecko Settings still exposes duplicate Cuqui controls or lost native settings");
+    }
+    report.geckoSettingsCleaned = true;
+
     // Preferences lazily binds controls during initial rendering.
     await waitFrames(win, 250);
     const clickUpdates = () => {
@@ -2677,7 +2759,7 @@ async function runSmokeTest(win) {
     new DataView(header.buffer).setUint32(14, blob.size, true);
     const cursorTransfer = new cursorWin.DataTransfer();
     cursorTransfer.items.add(new cursorWin.File([header, blob], "pointer.cur"));
-    const cursorInput = cursorDoc.querySelector('.cursor-settings input[type="file"]');
+    const cursorInput = cursorDoc.querySelector('.cursor-settings input[data-cursor-file="normal"]');
     cursorInput.closest("details").open = true;
     cursorInput.files = cursorTransfer.files;
     const cursorPreview = cursorInput.parentElement.querySelector("img");
@@ -2686,12 +2768,17 @@ async function runSmokeTest(win) {
     if (!await waitForTabReady(themeTab, () => cursorPreview.src !== originalIcon)) {
       throw new Error("Windows cursor import failed");
     }
-    cursorDoc.querySelector(".cursor-settings details > button").click();
+    cursorDoc.querySelector("[data-cursor-save]").click();
     if (!await waitForTabReady(themeTab, () => {
       const icon = readCursors().icons[0];
       return icon.x === 6 && icon.y === 8 && icon.url === cursorPreview.src;
     })) throw new Error("Cursor hotspot was not scaled with the image");
     await checkWebCursor("custom");
+    if (cursorDoc.querySelectorAll('.cursor-editor-controls input[type="color"]').length !== 2 ||
+        !cursorDoc.querySelector(".cursor-export") ||
+        !cursorDoc.querySelector(".cursor-settings .customization-file-actions")) {
+      throw new Error("Cursor color and sharing controls are missing");
+    }
     cursorDoc.querySelector('[data-cursor="System"]').click();
     if (!await waitForTabReady(themeTab, () =>
       win.getComputedStyle(win.document.documentElement).cursor === cursorBefore

@@ -289,16 +289,85 @@ def apply_illustration_overrides(src_dir: Path) -> None:
             path.write_text(updated, encoding="utf-8")
 
 
+def replace_setting_once(src_dir: Path, relative_path: str, old: str, new: str) -> None:
+    path = src_dir / relative_path
+    source = path.read_text(encoding="utf-8")
+    if new and new in source and old not in source:
+        return
+    if source.count(old) != 1:
+        raise RuntimeError(f"Settings patch anchor missing or ambiguous in {path}: {old!r}")
+    path.write_text(source.replace(old, new, 1), encoding="utf-8")
+
+
+def apply_cuqui_menu_branding(src_dir: Path) -> None:
+    menu = "browser/components/asrouter/modules/MenuMessage.sys.mjs"
+    replace_setting_once(
+        src_dir, menu,
+        "if (!message || lazy.AppMenuNotifications.activeNotification) {",
+        "if (!message || type === this.MESSAGE_TYPES.FXA_CTA ||\n"
+        "        lazy.AppMenuNotifications.activeNotification) {",
+    )
+    replace_setting_once(
+        src_dir, menu,
+        "const msgContainer = this.hidePxiMenuMessage(browser);\n\n"
+        "    // Respect message type signed-in render rules",
+        "const msgContainer = this.hidePxiMenuMessage(browser);\n"
+        "    if (message?.content?.messageType === this.MESSAGE_TYPES.FXA_CTA) return;\n\n"
+        "    // Respect message type signed-in render rules",
+    )
+    replace_setting_once(
+        src_dir, "browser/components/preferences/config/aiFeatures.mjs",
+        'src: "chrome://browser/skin/preferences/fox-ai.svg",',
+        'src: "chrome://branding/content/icon64.png",\n'
+        '              width: "64",\n'
+        '              height: "64",',
+    )
+
+
+def apply_gecko_settings_cleanup(src_dir: Path) -> None:
+    """Keep Cuqui-exclusive controls out of native Settings and its search."""
+    preferences = "browser/components/preferences/"
+    localization = "browser/locales/en-US/browser/"
+    changes = [
+        (preferences + "preferences.js",
+         'groupIds: ["defaultBrowserHome", "startupHome", "homepage", "home"],',
+         'groupIds: ["defaultBrowserHome", "startupHome", "homepage"],'),
+        (preferences + "preferences.js",
+         '      "browserLayout",\n      "tabs",', '      "tabs",'),
+        # The legacy General pane also declares the browser layout group.
+        (preferences + "main.inc.xhtml",
+         '<!-- Browser layout -->\n'
+         '<html:setting-group groupid="browserLayout" data-category="paneGeneral" '
+         'data-subcategory="layout" data-srd-migrated="" hidden="true"></html:setting-group>',
+         '<!-- Browser layout is managed in Cuqui Settings. -->'),
+        (preferences + "main.js",
+         '    initSettingGroup("browserLayout");\n    initSettingGroup("appearance");',
+         '    initSettingGroup("appearance");'),
+        (localization + "preferences/preferences.ftl",
+         "settings-page-title = Settings", "settings-page-title = Gecko Settings"),
+        (localization + "preferences/preferences.ftl",
+         "category-nav-heading =\n    .heading = Settings",
+         "category-nav-heading =\n    .heading = Gecko Settings"),
+        (localization + "preferences/preferences.ftl",
+         "search-input-box2 =\n    .style = width: 15.4em\n    .placeholder = Find in Settings",
+         "search-input-box2 =\n    .style = width: 19em\n    .placeholder = Find in Gecko Settings"),
+        (localization + "appmenu.ftl",
+         "appmenuitem-settings =\n    .label = Settings",
+         "appmenuitem-settings =\n    .label = Gecko Settings"),
+        (localization + "menubar.ftl",
+         "menu-settings =\n    .label = Settings",
+         "menu-settings =\n    .label = Gecko Settings"),
+    ]
+    for relative_path, old, new in changes:
+        replace_setting_once(src_dir, relative_path, old, new)
+
+
 def apply_native_settings_overrides(src_dir: Path) -> None:
     """Keep native settings consistent with Cuqui's supported features."""
     def replace_once(relative_path: str, old: str, new: str) -> None:
-        path = src_dir / relative_path
-        source = path.read_text(encoding="utf-8")
-        if new and new in source and old not in source:
-            return
-        if source.count(old) != 1:
-            raise RuntimeError(f"Settings patch anchor missing or ambiguous in {path}: {old!r}")
-        path.write_text(source.replace(old, new, 1), encoding="utf-8")
+        replace_setting_once(src_dir, relative_path, old, new)
+
+    apply_gecko_settings_cleanup(src_dir)
 
     # Windows artifact builds use our per-user Inno installer, not Firefox's
     # uninstall/helper.exe. Let Windows apply the user's choice through Settings.
@@ -746,6 +815,7 @@ def bootstrap(skip_fetch: bool = False, skip_webui: bool = False) -> Path:
     chrome.write_text(source.replace(marker, json.dumps(metadata)), encoding="utf-8")
     apply_illustration_overrides(src_dir)
     apply_native_settings_overrides(src_dir)
+    apply_cuqui_menu_branding(src_dir)
     apply_media_protection(src_dir)
     wire_upstream_hooks(src_dir)
 

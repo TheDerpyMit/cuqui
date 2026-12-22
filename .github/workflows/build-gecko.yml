@@ -54,7 +54,7 @@ jobs:
       - name: Test benchmark runner
         run: python3 -m unittest discover -s gecko/scripts -p test_benchmark.py
       - name: Test new tab layout and widget positions
-        run: node --experimental-strip-types --test webui/tests/home.mjs webui/tests/widget-kit.mjs webui/tests/update-progress.mjs
+        run: node --experimental-strip-types --test webui/tests/home.mjs webui/tests/widget-kit.mjs webui/tests/update-progress.mjs webui/tests/customization-files.mjs
       - name: Build Cuqui WebUI
         run: |
           npm --prefix webui ci
@@ -71,7 +71,7 @@ jobs:
         with:
           node-version: "22"
       - name: Test WebUI and Gecko bridge on Windows
-        run: node --experimental-strip-types --test webui/tests/home.mjs webui/tests/widget-kit.mjs gecko/scripts/test_browser_sounds.mjs gecko/scripts/test_media_protection.mjs gecko/scripts/test_updates.mjs gecko/scripts/test_windows_default.mjs webui/tests/update-progress.mjs
+        run: node --experimental-strip-types --test webui/tests/home.mjs webui/tests/widget-kit.mjs gecko/scripts/test_browser_sounds.mjs gecko/scripts/test_media_protection.mjs gecko/scripts/test_updates.mjs gecko/scripts/test_windows_default.mjs webui/tests/update-progress.mjs webui/tests/customization-files.mjs
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"

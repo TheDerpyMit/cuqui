@@ -3,6 +3,7 @@ import { ArrowUpRight, Check, Plus, Palette, PanelTop, House, Layers, Gauge, Vol
 import type { AppearancePatch, FirefoxThemeState, SavedTheme } from '../bridge/gecko';
 import { CustomActions, EffectGallery } from './Effects';
 import { LayoutPicker, GlassPreview } from './WindowPreviews';
+import { CustomizationFileActions } from './CustomizationFileActions';
 import { CursorSettings } from './CursorSettings';
 import { UpdateSettings } from './UpdateSettings';
 import { KeyboardSoundSettings } from './KeyboardSoundSettings';
@@ -92,6 +93,7 @@ export function ThemeStudio({
   onSelectIdleSleepMs,
   onNavigate,
 }: ThemeStudioProps) {
+  const selectedTheme = savedThemes.find(t => t.id === customId);
   const [selected, setSelected] = useState<CategoryId>(() => geckoMode ? readCategory() : 'appearance');
   const content = useRef<HTMLDivElement>(null);
   const categories = CATEGORIES.filter(item => {
@@ -212,6 +214,15 @@ export function ThemeStudio({
             ))}
           </div>
         )}
+        {window.cuquiGecko && <CustomizationFileActions kind="theme"
+          name={selectedTheme?.name ?? themeId}
+          payload={firefoxTheme?.active ? undefined : { kind: 'theme', data: selectedTheme ?? { preset: themeId } }}
+          onImport={file => {
+            if (file.kind !== 'theme') return;
+            if ('preset' in file.data) onAppearance?.({ theme: file.data.preset, preferCuquiTheme: true });
+            else if (!window.cuquiGecko?.openDesigner('designer', '', JSON.stringify(file.data)))
+              throw Error('Close the existing theme editor before importing.');
+          }} />}
         {window.cuquiGecko?.getCursors && <CursorSettings />}
         </>}
         {category.id === 'layout' && <>
@@ -291,7 +302,7 @@ export function ThemeStudio({
               onChange={event => window.cuquiGecko?.setSpotifyAdBlock(event.target.checked)} />
           </label>}
         {onNavigate && <button onClick={() => onNavigate('about:preferences')}>
-          General settings <ArrowUpRight size={16} />
+          Gecko Settings <ArrowUpRight size={16} />
         </button>}
         {onNavigate && <>
           <button onClick={() => onNavigate('about:preferences#privacy')}>Privacy & security <ArrowUpRight size={16} /></button>
