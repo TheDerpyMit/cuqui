@@ -31,11 +31,18 @@ export function typingPhase(event, pressed) {
   return "press";
 }
 
-const left = new Set("Backquote Digit1 Digit2 Digit3 Digit4 KeyQ KeyW KeyE KeyR KeyA KeyS KeyD KeyF KeyZ KeyX KeyC".split(" "));
-const right = new Set("Digit8 Digit9 Digit0 Minus Equal Backspace Delete KeyI KeyO KeyP BracketLeft BracketRight Backslash KeyJ KeyK KeyL Semicolon Quote Enter KeyM Comma Period Slash".split(" "));
+// Quantize physical columns locally. No typed character or key code goes to the parent.
+const zones = new Map();
+for (const [zone, codes] of [
+  [-2, "Backquote Digit1 Digit2 KeyQ KeyW KeyA KeyS KeyZ"],
+  [-1, "Digit3 Digit4 KeyE KeyR KeyD KeyF KeyX KeyC"],
+  [1, "Digit8 Digit9 KeyI KeyO KeyJ KeyK KeyM Comma"],
+  [2, "Digit0 Minus Equal Backspace Delete KeyP BracketLeft BracketRight Backslash KeyL Semicolon Quote Enter Period Slash"],
+]) {
+  for (const code of codes.split(" ")) zones.set(code, zone);
+}
 
 export function soundZone(code) {
-  if (left.has(code)) return -1;
-  if (right.has(code) || (typeof code === "string" && code.startsWith("Numpad"))) return 1;
-  return 0;
+  if (typeof code !== "string") return 0;
+  return code.startsWith("Numpad") ? 2 : zones.get(code) ?? 0;
 }

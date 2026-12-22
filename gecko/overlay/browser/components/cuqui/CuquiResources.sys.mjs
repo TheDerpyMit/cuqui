@@ -128,7 +128,7 @@ export function processCounters(processes, earlier, now, cores) {
   const elapsed = earlier && now > earlier.now ? (now - earlier.now) * 10000 * Math.max(1, cores) : 0;
   return processes.map(p => {
     const old = earlier?.times.get(p.pid);
-    const cpu = elapsed && old && old.childID === p.childID && p.cpuTime >= old.cpuTime ?
+    const cpu = elapsed && old && old.childID === p.childID && Number.isFinite(p.cpuTime) && Number.isFinite(old.cpuTime) && p.cpuTime >= old.cpuTime ?
       Math.min(100, (p.cpuTime - old.cpuTime) / elapsed) : null;
     return { pid: p.pid, type: p.type || "unknown", ram: Math.max(0, p.memory) / 1048576, cpu };
   });
@@ -214,17 +214,19 @@ async function requestProcessInfo(preferred) {
   if (!win) throw new Error("No live browser window for process information");
   // If the OS process query stalls, share that single request instead of
   // launching another query every time the settings page refreshes.
-  processRequest ??= Promise.resolve().then(() => win.ChromeUtils.requestProcInfo())
-    .finally(() => { processRequest = null; });
-  let deadline;
-  try {
-    return await Promise.race([
-      processRequest,
+  if (!processRequest) {
+    let deadline;
+    processRequest = Promise.race([
+      Promise.resolve().then(() => win.ChromeUtils.requestProcInfo()),
       new Promise((_, reject) => {
         deadline = setTimeout(() => reject(new Error("Gecko process information timed out")), 5000);
       }),
-    ]);
-  } finally { clearTimeout(deadline); }
+    ]).finally(() => {
+      clearTimeout(deadline);
+      processRequest = null;
+    });
+  }
+  return processRequest;
 }
 
 async function measure(preferred) {

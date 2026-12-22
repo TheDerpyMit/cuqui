@@ -92,7 +92,7 @@ function harness({ failDigest = false, sourceText = source, disk = new Map(), au
       lazy.Downloads = { async createDownload({source, target}) {
         assert.ok(source.startsWith("https://github.com/"));
         assert.ok(target.endsWith("Cuqui-Setup.exe"));
-        download = { source: {}, currentBytes: 0, speed: 0, onchange: null,
+        download = { cancel: async () => { context.cancelled = true; completeDownload(); }, source: {}, currentBytes: 0, speed: 0, onchange: null,
           start: () => new Promise(resolve => { completeDownload = () => {
             disk.set(target, true);
             resolve();
@@ -330,4 +330,35 @@ test("an opt-out during startup verification prevents installation", async () =>
   await check;
   assert.equal(next.launched.length, 0);
   assert.equal(next.api.getState().automatic, false);
+});
+
+test("startup retries a busy check and installs a prior-session download", async () => {
+  const first = harness({ automatic: true });
+  const win = await completeAutomaticDownload(first);
+  const h = harness({ automatic: true, disk: first.disk });
+  const timers = new Map();
+  h.context.setTimeout = (fn, delay) => { timers.set(delay, fn); return delay; };
+  h.context.clearTimeout = id => timers.delete(id);
+  Object.assign(win, { gBrowser: {}, browsingContext: { usePrivateBrowsing: false } });
+  h.api.init(win, {});
+  const manual = h.api.prepare();
+  await timers.get(2000)();
+  h.finishVerification();
+  await manual;
+  await timers.get(1000)();
+  assert.ok(h.launched.includes("quit"));
+  h.api.uninit(win);
+});
+
+test("opting out cancels background transfer and keeps manual approval available", async () => {
+  const h = harness({ automatic: true });
+  const win = { closed: false };
+  const pending = h.api.checkAutomatically(win, {});
+  await h.waitUntil("downloading");
+  await new Promise(resolve => setImmediate(resolve));
+  h.api.setAutomatic(false, win, {});
+  await pending;
+  assert.equal(h.context.cancelled, true);
+  assert.equal(h.api.getState().status, "available");
+  assert.equal(h.disk.size, 0);
 });

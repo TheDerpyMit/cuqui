@@ -63,3 +63,20 @@ test("private windows stay silent and invalid sound requests do not write files"
   assert.equal(await api.save("open", { name: "big.ogg", size: 6000000 }), false);
   assert.equal(files.size + played.length, 0);
 });
+
+test("typing preview plays one phase at a time across five keyboard positions", async () => {
+  const read = name => readFileSync(new URL("../overlay/browser/components/cuqui/Cuqui" + name + ".sys.mjs", import.meta.url), "utf8").replaceAll("\r", "");
+  const typing = read("TypingEvent").replaceAll("export ", "");
+  const keyboard = read("Keyboard");
+  const preview = keyboard.slice(keyboard.indexOf("  async preview("), keyboard.indexOf("\n};\n\nexport class CuquiKeyboardParent"));
+  const calls = [];
+  const api = vm.runInNewContext(typing + "\n({" + preview + "})", {
+    play: (_, phase, isPreview, zone) => calls.push([phase, isPreview, zone]),
+  });
+  for (const code of ["KeyA", "KeyD", "KeyG", "KeyJ", "KeyL"]) await api.preview({}, code, "press");
+  assert.deepEqual(calls, [-2,-1,0,1,2].map(zone => ["press", true, zone]));
+  await api.preview({}, "KeyL", "release");
+  await api.preview({}, "KeyL", "invalid");
+  assert.equal(calls.length, 6);
+  assert.deepEqual(calls[5], ["release", true, 2]);
+});

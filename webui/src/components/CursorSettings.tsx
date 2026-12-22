@@ -113,6 +113,7 @@ export function CursorSettings() {
   const bridge = window.cuquiGecko!;
   const [packs] = useState(() => designs.map(([name, fill, stroke, path]) => paint(name, fill, stroke, path)));
   const [saved, setSaved] = useState<{ active: string; custom?: Icon[] }>(() => JSON.parse(bridge.getCursors()));
+  const [editingCustom, setEditingCustom] = useState(saved.active === 'Custom');
   const [draft, setDraft] = useState(() => {
     const selected = packs.findIndex(p => p.name === saved.active);
     return saved.active === 'Custom' && saved.custom
@@ -140,6 +141,7 @@ export function CursorSettings() {
     setConfirmDelete(false);
     try {
       setSaved(JSON.parse(bridge.setCursors(JSON.stringify(pack))));
+      if (pack.name === 'Custom' && pack.icons === preview) setEditingCustom(true);
       setStatus(pack.name === 'System' ? 'System cursors restored.' : pack.name + ' cursors applied.');
     } catch { setStatus('Could not apply these cursors. Try a different image.'); }
   }
@@ -160,13 +162,14 @@ export function CursorSettings() {
       </button>)}</div>
     {saved.custom && <div className="cursor-editor-controls">
       {confirmDelete ? <>
-        <span>Delete the saved custom pack?{saved.active === 'Custom' ? ' System cursors will be restored.' : ''}</span>
+        <span>Delete the saved custom pack?{editingCustom ? ' This also clears its editor draft.' : ''}{saved.active === 'Custom' ? ' System cursors will be restored.' : ''}</span>
         <button type="button" onClick={() => setConfirmDelete(false)}>Cancel</button>
         <button type="button" disabled={loading || saving} onClick={() => {
           try {
             const next = JSON.parse(bridge.deleteCustomCursors(JSON.stringify(saved.custom)));
             setSaved(next);
-            if (draft.every((item, i) => item.base.url === saved.custom?.[i]?.url && !item.recolor)) {
+            if (editingCustom) {
+              setEditingCustom(false);
               const index = Math.max(0, packs.findIndex(pack => pack.name === next.active));
               setDraft(draftFor(packs[index], index));
             }
@@ -192,6 +195,7 @@ export function CursorSettings() {
             await image.decode();
             if (image.naturalWidth !== 32 || image.naturalHeight !== 32) throw Error('Invalid cursor image.');
           }));
+          setEditingCustom(false);
           setDraft(draftFor(file.data));
           if (details.current) details.current.open = true;
           setStatus('Imported into the editor. Save & apply when ready.');
@@ -202,11 +206,12 @@ export function CursorSettings() {
       <p>Choose a starting style, edit its colors, or replace a cursor with a static .cur, .ico or PNG file up to 1 MB.</p>
       {active?.icons.length ? <button type="button" disabled={loading} onClick={() => {
         const preset = packs.findIndex(p => p.name === active.name);
+        setEditingCustom(active.name === 'Custom');
         setDraft(draftFor(active, preset === -1 ? undefined : preset));
       }}>Edit active pack</button> : null}
       <div className="cursor-choices">{packs.map((pack, i) =>
         <button key={pack.name} disabled={loading} aria-pressed={draft.every(d => d.preset === i)}
-          onClick={() => { setDraft(draftFor(pack, i)); setStatus(''); }}>
+          onClick={() => { setEditingCustom(false); setDraft(draftFor(pack, i)); setStatus(''); }}>
           <img src={pack.icons[0].url} width="22" alt="" /> {pack.name}
         </button>)}</div>
       <div className="cursor-editor-controls">

@@ -8,7 +8,13 @@ const prompts = [
   'warm light falls across the desk and the open book',
 ];
 
-export function TypingTest({ preview }: { preview: (code: string) => void }) {
+export function TypingTest({ preview }: { preview: (code: string, phase: 'press' | 'release') => void }) {
+  const pressed = useRef(new Set<string>());
+  const press = (code: string) => {
+    if (pressed.current.has(code)) return;
+    pressed.current.add(code);
+    preview(code, 'press');
+  };
   const input = useRef<HTMLInputElement>(null);
   const [round, setRound] = useState(0);
   const [typed, setTyped] = useState('');
@@ -65,12 +71,16 @@ export function TypingTest({ preview }: { preview: (code: string) => void }) {
           onPaste={(e) => e.preventDefault()}
           onDrop={(e) => e.preventDefault()}
           onChange={() => {}}
+          onBlur={() => pressed.current.clear()}
+          onKeyUp={e => {
+            if (pressed.current.delete(e.code)) preview(e.code, 'release');
+          }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing || e.metaKey) return;
             if (e.key === 'Backspace') {
               e.preventDefault();
               if (!typed) return;
-              preview(e.code);
+              press(e.code);
               const word = e.ctrlKey || e.altKey;
               setTyped(value => word ? value.replace(/\S+\s*$|^\s+$/, '') : value.slice(0, -1));
               return;
@@ -84,7 +94,7 @@ export function TypingTest({ preview }: { preview: (code: string) => void }) {
             if (e.key.length !== 1) return;
             e.preventDefault();
             if (e.repeat) return;
-            preview(e.code);
+            press(e.code);
             if (typed.length + 1 === prompt.length) {
               restart();
               return;

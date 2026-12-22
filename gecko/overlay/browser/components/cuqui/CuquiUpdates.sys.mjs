@@ -89,6 +89,7 @@ const AUTO_INTERVAL_MS = 30 * 60 * 1000;
 const autoWindows = new Set();
 let autoStarted = false;
 let autoTimer;
+let automaticTransfer;
 let autoBuild = {};
 
 function automaticEnabled() {
@@ -149,13 +150,18 @@ async function restoreStaged(update, portable) {
   }
 }
 
-function scheduleAutomatic(delay, startup = false) {
+function scheduleAutomatic(delay, startup = false, retries = 10) {
   clearTimeout(autoTimer);
   autoTimer = undefined;
   if (!supported() || !automaticEnabled() || !autoWindows.size) return;
   autoTimer = setTimeout(async () => {
     const win = Array.from(autoWindows).find(candidate => !candidate.closed);
     if (!win || !automaticEnabled()) return;
+    // Only retry during startup. Never restart an established browsing session.
+    if (startup && busy && retries > 0) {
+      scheduleAutomatic(1000, true, retries - 1);
+      return;
+    }
     try {
       await CuquiUpdates.checkAutomatically(win, autoBuild, startup);
     } catch (error) {
@@ -215,6 +221,10 @@ export const CuquiUpdates = {
   setAutomatic(enabled, win, build) {
     if (typeof enabled !== "boolean" || !supported()) return this.getState();
     Services.prefs.setBoolPref(AUTO_PREF, enabled);
+    if (!enabled && automaticTransfer) {
+      automaticTransfer.cancelled = true;
+      automaticTransfer.download?.cancel().catch(error => console.warn("Update cancellation failed", error));
+    }
     this.init(win, build);
     // Enabling while browsing must never launch an installer immediately.
     scheduleAutomatic(1000);
@@ -228,7 +238,7 @@ export const CuquiUpdates = {
     if (startup && result.status === "ready" && preparedUpdate?.restored) {
       await this.install(win, true);
     } else if (result.status === "available") {
-      await this.download(result.offer);
+      await this.download(result.offer, true);
     }
   },
 
@@ -285,13 +295,17 @@ export const CuquiUpdates = {
     }
   },
 
-  async download(offer) {
+  async download(offer, automatic = false) {
     if (busy) return { status: "busy" };
     if (!offeredUpdate || offer !== offerId) return { ...updateState };
     const update = offeredUpdate;
     offeredUpdate = null;
     busy = true;
     publish("downloading", { ...metadata(update), downloadedBytes: 0 });
+    const transfer = automatic ? (automaticTransfer = { cancelled: false }) : null;
+    const checkCancelled = () => {
+      if (transfer?.cancelled) throw new Error("Automatic download cancelled");
+    };
     let paths;
     try {
       paths = stagingPaths();
@@ -301,6 +315,8 @@ export const CuquiUpdates = {
       // Use the same private download as Downloads.fetch, with access to its
       // byte counters. Do not add it to the user's downloads list or history.
       const download = await lazy.Downloads.createDownload({ source: update.url, target: installer });
+      if (transfer) transfer.download = download;
+      checkCancelled();
       download.source.isPrivate = true;
       const progress = () => {
         const downloadedBytes = Math.max(0, Math.min(update.size, Number(download.currentBytes) || 0));
@@ -315,22 +331,31 @@ export const CuquiUpdates = {
         download.onchange = null;
       }
 
+      checkCancelled();
       publish("verifying", { ...metadata(update), downloadedBytes: update.size });
       await verifyInstaller({ ...update, installer });
+      checkCancelled();
       // Commit the record last. An interrupted or unverified download is
       // never considered ready on a later launch.
       await IOUtils.writeJSON(paths.record, {
         version: update.version, run: update.run, attempt: update.attempt,
         tag: update.tag, size: update.size, digest: update.digest,
       });
+      checkCancelled();
       preparedUpdate = { ...update, ...paths, restored: false };
       return ready(preparedUpdate);
     } catch (error) {
       const phase = updateState.status;
+      if (transfer?.cancelled) {
+        if (paths) await clearStaging(paths);
+        offeredUpdate = update;
+        return publish("available", { ...metadata(update), offer: ++offerId, portable: update.portable });
+      }
       console.error("Cuqui update download failed", error);
       if (paths) await clearStaging(paths);
       return publish("error", { phase, httpStatus: error?.httpStatus });
     } finally {
+      if (transfer) automaticTransfer = null;
       busy = false;
     }
   },

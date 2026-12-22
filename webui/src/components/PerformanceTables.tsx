@@ -20,13 +20,18 @@ const ramText = (ram: number | null) => ram === null ? '—' : ram >= 1024
   ? `${(ram / 1024).toFixed(2)} GB` : `${Math.round(ram)} MB`;
 const cpuText = (cpu: number | null) => cpu === null ? '—' : `${cpu.toFixed(1)}%`;
 
+// Five decimal places in minutes keep rounding error below half a millisecond.
+function durationText(ms: number, unit: 'minutes' | 'seconds') {
+  return String(Number((ms / (unit === 'minutes' ? 60000 : 1000)).toFixed(5)));
+}
+
 export function SleepTimeout({ value, onSave }: { value: number; onSave: (ms: number) => void }) {
-  const [draft, setDraft] = useState(String(value / 60000));
+  const [draft, setDraft] = useState(durationText(value, 'minutes'));
   const [unit, setUnit] = useState<'minutes' | 'seconds'>('minutes');
-  useEffect(() => { setDraft(String(value / (unit === 'minutes' ? 60000 : 1000))); }, [value]);
+  useEffect(() => { setDraft(durationText(value, unit)); }, [value]);
   const number = Number(draft);
   const ms = Math.round(number * (unit === 'minutes' ? 60000 : 1000));
-  const valid = draft.trim() !== '' && Number.isFinite(number) && (ms === 0 || ms >= 1000) && ms <= 604800000;
+  const valid = draft.trim() !== '' && Number.isFinite(number) && (number === 0 || ms >= 1000) && ms <= 604800000;
   return <form className="performance-timeout" onSubmit={e => { e.preventDefault(); if (valid) onSave(ms); }}>
     <div>
       <strong>Automatically sleep inactive tabs</strong>
@@ -37,7 +42,7 @@ export function SleepTimeout({ value, onSave }: { value: number; onSave: (ms: nu
         aria-label="Custom sleep timeout" value={draft} onChange={e => setDraft(e.target.value)} />
       <select aria-label="Sleep timeout unit" value={unit} onChange={e => {
         const next = e.target.value as typeof unit;
-        if (valid) setDraft(String(ms / (next === 'minutes' ? 60000 : 1000)));
+        if (valid) setDraft(durationText(ms, next));
         setUnit(next);
       }}>
         <option value="minutes">min</option><option value="seconds">sec</option>
@@ -59,7 +64,7 @@ export function PerformanceTables({ profile }: { profile: CuquiPerformanceSnapsh
   const q = query.trim().toLowerCase();
   const tabs = profile.tabs.filter(tab => (tab.title + ' ' + tab.site).toLowerCase().includes(q))
     .sort((a, b) => (b[sort] ?? -1) - (a[sort] ?? -1));
-  const totalCpu = profile.processes.some(row => row.cpu !== null) ? profile.cpu : null;
+  const totalCpu = profile.processes.every(row => row.cpu !== null) ? profile.cpu : null;
 
   async function act(tab: CuquiTabUsage, action: 'sleep' | 'terminate') {
     if (lock.current || !window.cuquiGecko) return;
@@ -106,7 +111,7 @@ export function PerformanceTables({ profile }: { profile: CuquiPerformanceSnapsh
             <th scope="row">{labels[process.type] || process.type}</th><td>{process.pid}</td>
             <td>{cpuText(process.cpu)}</td><td>{ramText(process.ram)}</td>
           </tr>)}</tbody>
-          <tfoot><tr><th scope="row" colSpan={2}>{profile.partial ? 'Main process only' : 'Browser total'}</th><td>{cpuText(totalCpu)}</td><td>{ramText(profile.ram)}</td></tr></tfoot>
+          <tfoot><tr><th scope="row" colSpan={2}>{profile.partial ? 'Main process only' : 'Browser total'}</th><td>{totalCpu === null ? 'Measuring…' : cpuText(totalCpu)}</td><td>{ramText(profile.ram)}</td></tr></tfoot>
         </table>
       </div>
       <small className="performance-note">CPU uses total system capacity. RAM is the summed process memory reported by Gecko.</small>

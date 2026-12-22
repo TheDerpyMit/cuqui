@@ -110,3 +110,14 @@ test("settings controls follow the live document across categories and window mo
   contentWin.document = {};
   await assert.rejects(api.performanceProfile());
 });
+
+test("a timed-out process request cannot poison future samples", async () => {
+  const h = harness();
+  h.context.setTimeout = callback => setTimeout(callback, 5);
+  const original = h.win.ChromeUtils.requestProcInfo;
+  h.win.ChromeUtils.requestProcInfo = () => new Promise(() => {});
+  assert.equal((await h.CuquiResources.profile(h.win)).partial, true);
+  h.win.ChromeUtils.requestProcInfo = original;
+  assert.equal((await h.CuquiResources.profile(h.win)).partial, false);
+  assert.equal(h.calls(), 1);
+});

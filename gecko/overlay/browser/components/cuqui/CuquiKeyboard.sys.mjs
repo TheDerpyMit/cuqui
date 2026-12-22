@@ -36,7 +36,7 @@ function syncActor() {
           keyup: { capture: true, mozSystemGroup: true }, blur: { capture: true } },
       },
       allFrames: true,
-      // Only the phase and a three-way position crosses the process boundary.
+      // Only the phase and a five-way position crosses the process boundary.
       safeForUntrustedWebProcess: true,
       matches: ["http://*/*", "https://*/*", "file:///*"],
     });
@@ -108,13 +108,13 @@ async function play(win, phase, preview = false, zone = 0) {
     source.buffer = choices[index];
     source.connect(gain);
     if (current.spatial && context.createPanner) {
-      // Reuse at most three HRTF nodes per window, including their filter tails.
+      // Reuse at most five HRTF nodes per window, including their filter tails.
       state.panners ??= new Map();
       if (!state.panners.has(zone)) {
         const panner = context.createPanner();
         panner.panningModel = "HRTF";
         panner.rolloffFactor = 0;
-        panner.positionX.value = zone * 0.8;
+        panner.positionX.value = zone * 0.45;
         panner.positionY.value = -0.55;
         panner.positionZ.value = -0.7;
         panner.connect(context.destination);
@@ -200,17 +200,15 @@ export const CuquiKeyboard = {
     states.delete(win);
   },
 
-  async preview(win, code) {
-    const zone = soundZone(code);
-    await play(win, "press", true, zone);
-    await play(win, "release", true, zone);
+  async preview(win, code, phase) {
+    if (phase === "press" || phase === "release") await play(win, phase, true, soundZone(code));
   },
 };
 
 export class CuquiKeyboardParent extends JSWindowActorParent {
   receiveMessage(message) {
     const { phase, zone } = message.data ?? {};
-    if (message.name !== "CuquiKeyboard:Sound" || !["press", "release"].includes(phase) || ![-1, 0, 1].includes(zone)) return;
+    if (message.name !== "CuquiKeyboard:Sound" || !["press", "release"].includes(phase) || ![-2, -1, 0, 1, 2].includes(zone)) return;
     const browser = this.browsingContext.top.embedderElement;
     const win = browser?.documentGlobal || browser?.ownerDocument?.defaultView;
     if (win && win.gBrowser?.selectedBrowser === browser && Services.focus.activeWindow === win) {

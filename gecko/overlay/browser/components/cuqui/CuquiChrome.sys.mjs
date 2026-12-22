@@ -1034,9 +1034,7 @@ function attachWebUIBridge(doc) {
 
     async saveCustomizationFile(kind, name, raw) {
       // Only the selected, trusted settings tab can invoke the native save picker.
-      if (doc.documentURI.split("#")[0] !== pageUrl("theme") || homePrivate() ||
-          getChromeWin()?.gBrowser?.selectedBrowser?.contentWindow !== contentWin ||
-          !contentWin.windowUtils.isHandlingUserInput ||
+      if (!settingsOwner(true) || homePrivate() ||
           typeof name !== "string" || typeof raw !== "string" ||
           !["theme", "shader", "cursors", "cursor"].includes(kind) ||
           new TextEncoder().encode(raw).length > 65536) {
@@ -1282,16 +1280,15 @@ function attachWebUIBridge(doc) {
     },
 
     async downloadUpdate(offer) {
-      const win = getChromeWin();
-      if (win?.gBrowser?.selectedBrowser?.contentWindow !== contentWin ||
-          ![pageUrl("theme"), pageUrl("theme") + "#updates"].includes(contentWin.location.href) ||
-          !contentWin.windowUtils.isHandlingUserInput) {
+      const win = settingsOwner(true);
+      if (!win || !["", "#updates"].includes(contentWin.location.hash)) {
         return Cu.cloneInto({ status: "error" }, contentWin);
       }
       return Cu.cloneInto(await CuquiUpdates.download(offer), contentWin);
     },
 
     async prepareUpdate() {
+      if (!settingsOwner()) return Cu.cloneInto({ status: "error" }, contentWin);
       return Cu.cloneInto(await CuquiUpdates.prepare(BUILD), contentWin);
     },
 
@@ -1312,6 +1309,7 @@ function attachWebUIBridge(doc) {
     },
 
     setCursors(raw) {
+      if (!settingsOwner()) throw Error("Select the settings tab first");
       if (typeof raw !== "string" || raw.length > 38000) throw Error("Invalid pack");
       const { name, icons } = JSON.parse(raw);
       if (!["System", "Ember", "Glacier", "Orchid", "Mint", "Ink", "Custom"].includes(name)) {
@@ -1334,7 +1332,7 @@ function attachWebUIBridge(doc) {
     },
 
     async saveBrowserSound(action, file) {
-      if (doc.documentURI.split("#")[0] !== pageUrl("theme") ||
+      if (!settingsOwner() ||
           (file !== null && !(file instanceof contentWin.File))) return false;
       return CuquiBrowserEffects.save(action, file);
     },
@@ -1342,13 +1340,12 @@ function attachWebUIBridge(doc) {
     async previewBrowserSound(action) {
       const win = settingsOwner(true);
       if (!win) return false;
-      return CuquiBrowserEffects.preview(win, action);
+      if (homePrivate()) return "private";
+      return await CuquiBrowserEffects.preview(win, action) || "unavailable";
     },
 
     setSpotifyAdBlock(enabled) {
-      if (typeof enabled !== "boolean" || doc.documentURI.split("#")[0] !== pageUrl("theme") ||
-          getChromeWin()?.gBrowser?.selectedBrowser?.contentWindow !== contentWin ||
-          !contentWin.windowUtils.isHandlingUserInput) return;
+      if (typeof enabled !== "boolean" || !settingsOwner(true)) return;
       Services.prefs.setBoolPref("cuqui.spotifyAdBlock", enabled);
       broadcastState();
     },
@@ -1365,19 +1362,14 @@ function attachWebUIBridge(doc) {
       return Cu.cloneInto(CuquiKeyboard.configure(patch), contentWin);
     },
 
-    previewKeyboardSound(code) {
-      const win = getChromeWin();
-      if (win?.gBrowser?.selectedBrowser?.contentWindow === contentWin &&
-          contentWin.windowUtils.isHandlingUserInput) {
-        void CuquiKeyboard.preview(win, code);
-      }
+    previewKeyboardSound(code, phase) {
+      const win = settingsOwner(phase !== "release");
+      if (win) void CuquiKeyboard.preview(win, code, phase);
     },
 
     async installUpdate() {
-      const win = getChromeWin();
-      if (win?.gBrowser.selectedBrowser.contentWindow !== contentWin ||
-          ![pageUrl("theme"), pageUrl("theme") + "#updates"].includes(contentWin.location.href) ||
-          !contentWin.windowUtils.isHandlingUserInput) {
+      const win = settingsOwner(true);
+      if (!win || !["", "#updates"].includes(contentWin.location.hash)) {
         return Cu.cloneInto({ status: "error" }, contentWin);
       }
       return Cu.cloneInto(await CuquiUpdates.install(win), contentWin);
@@ -1473,7 +1465,8 @@ function attachWebUIBridge(doc) {
     },
 
     async resources(patch) {
-      const win = getChromeWin();
+      const win = settingsOwner();
+      if (!win) throw Error("Select the settings tab first");
       const result = patch ? await CuquiResources.configure(patch, win) : await CuquiResources.read(win);
       return Cu.cloneInto(result, contentWin);
     },
@@ -2767,6 +2760,22 @@ async function runSmokeTest(win) {
     if (Boolean(updateToggle) !== isWindows || updateToggle?.checked ||
         updateDoc.defaultView.cuquiGecko.getUpdateState().automatic !== false) {
       throw new Error("Unexpected automatic update control or default on " + Services.appinfo.OS);
+    }
+    if (isWindows) {
+      // Exercise the React control and native preference synchronously, before
+      // the one-second background check can start any network activity.
+      const activation = updateDoc.defaultView.windowUtils.setHandlingUserInput(true);
+      try {
+        for (const enabled of [true, false]) {
+          updateToggle.click();
+          if (updateToggle.checked !== enabled || CuquiUpdates.getState().automatic !== enabled) {
+            throw new Error("Automatic update switch did not persist " + enabled);
+          }
+        }
+      } finally {
+        activation.destruct();
+        if (CuquiUpdates.getState().automatic) CuquiUpdates.setAutomatic(false, win, BUILD);
+      }
     }
     updateDoc.querySelector('[data-settings-category="performance"]').click();
     const rendered = await waitForTabReady(themeTab, tab => {

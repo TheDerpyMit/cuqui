@@ -43,8 +43,8 @@ export function KeyboardSoundSettings({ compact = false }: { compact?: boolean }
         <input type="checkbox" role="switch" checked={settings.spatial}
           onChange={event => change({ spatial: event.target.checked })} />
       </label>
-      <TypingTest preview={code => {
-        if (settings.volume > 0) bridge.previewKeyboardSound(code);
+      <TypingTest preview={(code, phase) => {
+        if (settings.volume > 0) bridge.previewKeyboardSound(code, phase);
       }} />
     </>}
   </>;
@@ -93,7 +93,10 @@ function BrowserClips() {
   async function preview(action: string) {
     setMessage('');
     try {
-      if (!await bridge.previewBrowserSound(action)) setMessage('Preview unavailable in this window.');
+      const result = await bridge.previewBrowserSound(action);
+      if (!result) setMessage('Select the settings tab and press Play again.');
+      else if (result === 'private') setMessage('Sound previews are muted in private windows.');
+      else if (result === 'unavailable') setMessage('Audio is unavailable. Reopen settings in a regular window.');
     } catch { setMessage('Could not play this sound.'); }
   }
 

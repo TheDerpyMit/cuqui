@@ -207,6 +207,7 @@ function bridge(isPrivate) {
       doc,
       contentWin,
       CUQUI_WEBUI_BASE: 'chrome://cuqui/content/webui/index.html',
+      pageUrl: page => `chrome://cuqui/content/webui/index.html?page=${page}`,
       getChromeWin: () => ({}),
       Cu: { cloneInto: (v) => structuredClone(v) },
       ChromeUtils: {

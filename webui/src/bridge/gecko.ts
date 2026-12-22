@@ -172,11 +172,11 @@ export interface CuquiGeckoBridge {
   getKeyboardSounds: () => CuquiKeyboardSettings;
   browserSoundNames: () => Record<string, string>;
   saveBrowserSound: (action: string, file: File | null) => Promise<boolean>;
-  previewBrowserSound: (action: string) => Promise<boolean>;
+  previewBrowserSound: (action: string) => Promise<boolean | 'private' | 'unavailable'>;
   getBrowserSounds: () => boolean;
   setBrowserSounds: (enabled: boolean) => boolean;
   setKeyboardSounds: (patch: KeyboardSoundsPatch) => CuquiKeyboardSettings;
-  previewKeyboardSound: (code: string) => void;
+  previewKeyboardSound: (code: string, phase: 'press' | 'release') => void;
   setSpotifyAdBlock: (enabled: boolean) => void;
   setIdleSleepMs: (ms: number) => void;
   performanceProfile: () => Promise<CuquiPerformanceSnapshot>;
