@@ -30,3 +30,11 @@ test('contrast measurement detects unreadable manually selected colors', () => {
   assert.equal(minimumContrast('#ffffff', ['#ffffff']), 1);
   assert.ok(minimumContrast('#ffffff', ['#000000', '#171717']) > 4.5);
 });
+
+test('locked colors survive shuffling and guide surface contrast', () => {
+  for (const fixed of [{ frame: '#101522' }, { ink: '#fcfcff' }, { toolbar: '#eeeeee', accent: '#663311' }]) {
+    const result = generatePalette('any', Math.random, fixed);
+    for (const [key, value] of Object.entries(fixed)) assert.equal(result[key], value);
+    assert.ok(minimumContrast(result.ink, [result.frame, result.toolbar]) >= 4.5);
+  }
+});

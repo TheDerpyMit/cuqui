@@ -476,6 +476,12 @@ export default function Editor({
               </label>
             </>
           )}
+          {item.type === 'quote' && <>
+            <label>Show author<input type="checkbox" checked={!item.data.hideAuthor}
+              onChange={e => data({ hideAuthor: !e.target.checked })} /></label>
+            <label>Online quotes (DummyJSON)<input type="checkbox" checked={!item.data.offlineQuotes}
+              onChange={e => data({ offlineQuotes: !e.target.checked })} /></label>
+          </>}
           {['clock', 'analog'].includes(item.type) && (
             <label>
               Seconds

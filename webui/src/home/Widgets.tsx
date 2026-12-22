@@ -5,7 +5,7 @@ import { ArrowLeft, Folder, RefreshCw, X } from 'lucide-react';
 import { WeatherTile } from '../components/WeatherTile';
 import { type Data, type Item, type Row, Widgets } from './model';
 import { usePhoto } from './profile';
-import { quotes, randomQuoteIndex } from './quotes';
+import { onlineQuote, quotes, randomQuoteIndex } from './quotes';
 
 function useNow(seconds = false) {
   const [now, set] = useState(() => new Date());
@@ -332,16 +332,28 @@ function Picture({ item, revision }: { item: Item; revision: number }) {
     <>Choose a picture in Customize</>
   );
 }
-function Quote() {
+function Quote({ data }: { data: Data }) {
   const [index, setIndex] = useState(() => randomQuoteIndex());
-  const quote = quotes[index];
+  const [remote, setRemote] = useState<Awaited<ReturnType<typeof onlineQuote>>>();
+  const online = !data.offlineQuotes && !window.cuquiGecko?.homePrivate();
+  useEffect(() => {
+    if (!online) return;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 4000);
+    onlineQuote(controller.signal).then(next => {
+      if (!controller.signal.aborted) setRemote(next);
+    }).catch(() => { /* Keep the local quote offline. */ })
+      .finally(() => window.clearTimeout(timeout));
+    return () => { controller.abort(); window.clearTimeout(timeout); };
+  }, [index, online]);
+  const quote = online && remote ? remote : quotes[index];
   return (
     <figure className="home-quote">
       <blockquote aria-live="polite">“{quote.text}”</blockquote>
       <figcaption>
-        <cite title={quote.work}>— {quote.author}</cite>
+        {!data.hideAuthor && <cite title={quote.work}>— {quote.author}</cite>}
         <button type="button" title="New quote" aria-label="Show another quote"
-          onClick={() => setIndex(old => randomQuoteIndex(old))}>
+          onClick={() => { setRemote(undefined); setIndex(old => randomQuoteIndex(old)); }}>
           <RefreshCw size={15} aria-hidden="true" />
         </button>
       </figcaption>
@@ -363,7 +375,7 @@ export default function Widget({
   switch (type) {
     case 'custom': return <CustomWidget data={data} patch={patch} />;
     case 'quote':
-      return <Quote />;
+      return <Quote data={data} />;
     case 'notes':
       return (
         <textarea

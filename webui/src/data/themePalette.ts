@@ -27,11 +27,17 @@ function readable(lightness: number, chroma: number, hue: number, dark: boolean,
   return dark ? '#ffffff' : '#000000';
 }
 
-export function generatePalette(mode: PaletteMode = 'any', random = Math.random): Palette {
+export function generatePalette(mode: PaletteMode = 'any', random = Math.random, locked: Partial<Palette> = {}): Palette {
   const range = (min: number, max: number) => min + random() * (max - min);
   const pick = <T>(choices: readonly T[]) => choices[Math.floor(random() * choices.length)];
-  const dark = mode === 'dark' || (mode === 'any' && random() < .5);
-  const hue = range(0, 360);
+  const surface = locked.frame ?? locked.toolbar;
+  const foreground = locked.ink ?? locked.accent;
+  const prefersWhite = (hex: string) => minimumContrast('#ffffff', [hex]) > minimumContrast('#000000', [hex]);
+  const dark = surface ? prefersWhite(surface) : foreground ? !prefersWhite(foreground)
+    : mode === 'dark' || (mode === 'any' && random() < .5);
+  const anchor = Object.values(locked).map(hex => new Color(hex).to('oklch').coords)
+    .filter(c => Number.isFinite(c[2])).sort((a, b) => b[1] - a[1])[0];
+  const hue = anchor ? anchor[2] + range(-12, 12) : range(0, 360);
   // Explore monochromatic, analogous and split-complementary relationships.
   const harmony = pick([0, -22, 22, -48, 48, -150, 150]);
   const surfaceHue = (hue + harmony + 360) % 360;
@@ -39,13 +45,15 @@ export function generatePalette(mode: PaletteMode = 'any', random = Math.random)
   const chroma = range(.018, .095);
   const frameL = dark ? range(.18, .29) : range(.82, .91);
   const toolbarL = dark ? frameL + range(.085, .135) : range(.955, .99);
-  const frame = tone(frameL, chroma, hue);
-  const toolbar = tone(toolbarL, dark ? chroma * range(.55, 1) : chroma * range(.12, .52), surfaceHue);
+  function surfaceColor(l: number, c: number, h: number) {
+    return foreground ? readable(l, c, h, !dark, [foreground], 4.5) : tone(l, c, h);
+  }
+  const frame = locked.frame ?? surfaceColor(frameL, chroma, hue);
+  const toolbar = locked.toolbar ?? surfaceColor(toolbarL, dark ? chroma * range(.55, 1) : chroma * range(.12, .52), surfaceHue);
   const surfaces = [frame, toolbar];
-  const ink = readable(dark ? range(.92, .98) : range(.20, .32),
+  const ink = locked.ink ?? readable(dark ? range(.92, .98) : range(.20, .32),
     chroma * .28, hue, dark, surfaces, 7);
-  // Keep the internal accent harmonious, even though the maker hides its picker.
-  const accent = readable(dark ? range(.72, .84) : range(.36, .49),
+  const accent = locked.accent ?? readable(dark ? range(.72, .84) : range(.36, .49),
     range(.07, .17), accentHue, dark, surfaces, 4.5);
   return { frame, toolbar, ink, accent };
 }

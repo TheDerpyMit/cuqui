@@ -1,5 +1,3 @@
-// Short quotations from public-domain works. Local by design: opening a new
-// tab or shuffling a quote never requires a network request.
 export const quotes = [
   { text: 'The readiness is all.', author: 'William Shakespeare', work: 'Hamlet' },
   { text: 'Brevity is the soul of wit.', author: 'William Shakespeare', work: 'Hamlet' },
@@ -27,4 +25,15 @@ export function randomQuoteIndex(previous = -1, random = Math.random): number {
   if (previous < 0 || previous >= quotes.length) return Math.floor(random() * quotes.length);
   const next = Math.floor(random() * (quotes.length - 1));
   return next >= previous ? next + 1 : next;
+}
+
+export async function onlineQuote(signal: AbortSignal) {
+  const response = await fetch('https://dummyjson.com/quotes/random', {
+    signal, credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', cache: 'no-store',
+  });
+  if (!response.ok) throw Error('Quote unavailable');
+  const { quote, author } = await response.json();
+  if (typeof quote !== 'string' || !quote.trim() || quote.length > 150 ||
+      typeof author !== 'string' || !author.trim() || author.length > 60) throw Error('Invalid quote');
+  return { text: quote.trim(), author: author.trim(), work: '' };
 }

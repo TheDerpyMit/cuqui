@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Search, ArrowRight, RotateCcw, Shuffle } from 'lucide-react';
+import { Search, ArrowRight, RotateCcw, Shuffle, Lock, LockOpen, Plus, X, Minus, Square, ArrowLeft, RefreshCw, Menu, Star } from 'lucide-react';
 import type { CuquiGeckoBridge, ThemeDraft } from '../bridge/gecko';
 import { THEMES } from '../data/themes';
 import { ShaderBackdrop } from './ShaderBackdrop';
 import { generatePalette, minimumContrast, type PaletteMode } from '../data/themePalette';
 import './designer.css';
 
-const labels = { frame: 'Background', toolbar: 'Search & toolbar', ink: 'Text' };
+const labels = { frame: 'Background', toolbar: 'Search & toolbar', ink: 'Text', accent: 'Accent' };
 const keys = Object.keys(labels) as (keyof typeof labels)[];
 const seeds = [
   { frame: '#141a29', toolbar: '#2b3856', ink: '#f0f4ff', accent: '#a6caff' },
@@ -24,6 +24,10 @@ export function ThemeDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
   });
   const original = imported ?? editing ?? initial.savedThemes?.find(t => t.id === initial.customId) ?? seeds[0];
   const [colors, setColors] = useState(original);
+  const [locks, setLocks] = useState<Partial<Record<keyof typeof labels, boolean>>>({});
+  const fixed = Object.fromEntries(keys.filter(k => locks[k]).map(k => [k, colors[k]]));
+  const side = initial.layout !== 'compact-top-bar';
+  const compact = initial.layout === 'collapsed-sidebar';
   const [name, setName] = useState(imported?.name ?? editing?.name ?? '');
   const [error, setError] = useState('');
   const [mode, setMode] = useState<PaletteMode>('any');
@@ -50,6 +54,24 @@ export function ThemeDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
         aria-label="Live preview"
         style={{ ...palette.webui, colorScheme: palette.dark ? 'dark' : 'light' }}
       >
+        <div className="browser-model" aria-hidden="true" style={{ background: colors.frame, color: colors.ink }}>
+          <div className="model-title">
+            <img src="./cuqui-icon.png" width="18" alt="" />
+            {!side && <><span style={{ background: colors.toolbar }}>New tab <X size={12} /></span><Plus size={14} /></>}
+            <Minus size={13} style={{ marginLeft: 'auto' }} /><Square size={12} /><X size={14} />
+          </div>
+          <div className="model-tools">
+            <ArrowLeft size={16} /><ArrowRight size={16} /><RefreshCw size={14} />
+            <span style={{ background: colors.toolbar }}><Search size={14} /> Search or enter address <Star color={colors.accent} size={14} /></span>
+            <Menu size={16} />
+          </div>
+          <div className="model-body">
+            {side && <div className="model-tabs">
+              <span style={{ background: colors.toolbar, borderLeft: '3px solid ' + colors.accent }}>
+                <img src="./cuqui-icon.png" width="16" alt="" />{!compact && 'New tab'}
+              </span><Plus size={15} />
+            </div>}
+            <div className="model-page">
         <ShaderBackdrop
           themeId={palette.dark ? 'midnight-atlas' : 'morning-cuqui'}
           mood={initial.shader}
@@ -64,8 +86,11 @@ export function ThemeDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
           </h1>
           <div className="start-search">
             <Search size={20} />
-            <input aria-label="Preview search" placeholder="Search the web or enter an address" />
+            <input disabled aria-label="Preview search" placeholder="Search the web or enter an address" />
             <ArrowRight color="var(--accent-primary)" size={20} />
+          </div>
+        </div>
+            </div>
           </div>
         </div>
       </section>
@@ -97,7 +122,7 @@ export function ThemeDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
               style={{
                 background: `linear-gradient(120deg,${s.frame} 35%,${s.toolbar} 35% 68%,${s.accent} 68%)`,
               }}
-              onClick={() => setColors(s)}
+              onClick={() => setColors({ ...s, ...fixed })}
             />
           ))}
         </div>
@@ -108,20 +133,26 @@ export function ThemeDesigner({ bridge }: { bridge: CuquiGeckoBridge }) {
             <option value="dark">Dark</option>
             <option value="light">Light</option>
           </select>
-          <button type="button" onClick={() => setColors(generatePalette(mode))}>
+          <button type="button" disabled={keys.every(k => locks[k])}
+            onClick={() => setColors(generatePalette(mode, Math.random, fixed))}>
             <Shuffle size={16} aria-hidden="true" /> Generate colors
           </button>
         </div>
         {keys.map((key) => (
-          <label className="design-row" key={key}>
+          <div className="design-row" key={key}>
             {labels[key]}
             <code>{colors[key].toUpperCase()}</code>
             <input
-              type="color"
+              aria-label={labels[key]} type="color"
               value={colors[key]}
               onChange={(e) => setColors({ ...colors, [key]: e.target.value })}
             />
-          </label>
+            <button type="button" aria-label={'Lock ' + labels[key]} aria-pressed={!!locks[key]}
+              title={locks[key] ? 'Unlock color' : 'Keep color when generating'}
+              onClick={() => setLocks({ ...locks, [key]: !locks[key] })}>
+              {locks[key] ? <Lock size={15} /> : <LockOpen size={15} />}
+            </button>
+          </div>
         ))}
         <button type="button" className="design-reset" onClick={() => setColors(original)}>
           <RotateCcw size={14} /> Reset colors

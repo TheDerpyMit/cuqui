@@ -77,6 +77,8 @@ export type Data = {
   fahrenheit?: boolean;
   compact?: boolean;
   hideCharacter?: boolean;
+  hideAuthor?: boolean;
+  offlineQuotes?: boolean;
   seconds?: boolean;
   hour12?: boolean;
   work?: number;
@@ -385,6 +387,8 @@ function cleanData(v: unknown, imported: boolean): Data {
     date: str(v.date, 16),
     compact: v.compact === true,
     fahrenheit: v.fahrenheit === true,
+    hideAuthor: v.hideAuthor === true,
+    offlineQuotes: v.offlineQuotes === true,
     seconds: v.seconds === true,
     hideCharacter: typeof v.hideCharacter === 'boolean' ? v.hideCharacter : undefined,
   };

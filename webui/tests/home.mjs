@@ -110,8 +110,11 @@ test('all widgets fit at all breakpoints, even when imported into the same cell'
 test('quotes are available in imported and persisted layouts, with non-repeating shuffle', () => {
   assert.ok(kinds.includes('quote'));
   const item = create('quote');
+  item.data = { hideAuthor: true, offlineQuotes: true };
   const layout = { ...factory(), items: [item], flow: false };
   assert.equal(cleanLayout(layout, true).items[0].type, 'quote');
+  assert.equal(cleanLayout(layout, true).items[0].data.hideAuthor, true);
+  assert.equal(cleanLayout(layout, false).items[0].data.offlineQuotes, true);
   assert.ok(quotes.length >= 16);
   for (let previous = -1; previous < quotes.length; previous++) {
     for (const r of [0, 0.5, 0.99999]) {
@@ -632,4 +635,19 @@ test('native Updates opener uses a trusted route, reuses a settings tab and sele
   assert.equal(opener(win, 'theme', '#updates'), tab);
   assert.equal(loads.length, 1);
   assert.equal(tabs.length, 1);
+});
+
+test('online quotes omit credentials and reject malformed responses', async t => {
+  const { onlineQuote } = await import('../src/home/quotes.ts');
+  let value = { quote: ' Test ', author: ' Author ' };
+  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    assert.equal(url, 'https://dummyjson.com/quotes/random');
+    assert.equal(opts.credentials, 'omit');
+    assert.equal(opts.referrerPolicy, 'no-referrer');
+    return Response.json(value);
+  });
+  const signal = new AbortController().signal;
+  assert.deepEqual(await onlineQuote(signal), { text: 'Test', author: 'Author', work: '' });
+  value = { quote: 'a'.repeat(151), author: 'Author' };
+  await assert.rejects(onlineQuote(signal));
 });
