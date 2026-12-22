@@ -135,6 +135,7 @@ export function App() {
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.toggleAttribute('data-pure-glass', geckoState.pureGlass && (geckoPage === 'theme' || geckoPage === 'start'));
+    root.style.setProperty('--pure-tint', geckoState.pureTint);
     root.style.setProperty('--pure-blur', (4 + geckoState.pureFrost * 0.24) + 'px');
     const firefoxTheme = geckoState.firefoxTheme;
     const active = Boolean(firefoxTheme?.active || geckoState.customId);
@@ -150,7 +151,7 @@ export function App() {
       }
       root.style.removeProperty('color-scheme');
     };
-  }, [geckoState.firefoxTheme, geckoState.customId, geckoState.pureGlass, geckoState.pureFrost, geckoPage]);
+  }, [geckoState.firefoxTheme, geckoState.customId, geckoState.pureGlass, geckoState.pureFrost, geckoState.pureTint, geckoPage]);
 
   useLayoutEffect(() => {
     document.documentElement.setAttribute('data-theme', themeId);
@@ -159,10 +160,11 @@ export function App() {
 
   const pushAppearance = useCallback((patch: AppearancePatch) => {
     if (window.cuquiGecko) {
-      const { pureGlass, pureFrost, liveGlass, glassRadius, frostTint, frostColor, glassFollowTheme } = patch;
+      const { pureGlass, pureFrost, pureTint, liveGlass, glassRadius, frostTint, frostColor, glassFollowTheme } = patch;
       setGeckoState(state => ({
         ...state,
         pureGlass: pureGlass ?? state.pureGlass,
+        pureTint: pureTint ?? state.pureTint,
         pureFrost: pureFrost ?? state.pureFrost,
         liveGlass: liveGlass ?? state.liveGlass,
         glassRadius: glassRadius ?? state.glassRadius,
@@ -347,6 +349,7 @@ export function App() {
                 onSelectSpace={handleSelectSpace}
                 pureGlass={geckoState.pureGlass}
                 pureFrost={geckoState.pureFrost}
+                pureTint={geckoState.pureTint}
                 liveGlass={geckoState.liveGlass}
                 glassRadius={geckoState.glassRadius}
                 glassFollowTheme={geckoState.glassFollowTheme}

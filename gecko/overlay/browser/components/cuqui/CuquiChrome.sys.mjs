@@ -224,6 +224,7 @@ function getAppearanceFromPrefs() {
     ? "fluid-warp" : savedShader;
   const layout = Services.prefs.getStringPref("cuqui.layout", "compact-top-bar");
   // Live Glass is opt-in. Old backdrop preferences must not enable it implicitly.
+  const pureTint = Services.prefs.getStringPref("cuqui.pureTint", "#101116");
   const liveGlass = Services.prefs.getBoolPref("cuqui.liveGlass", false);
   return {
     savedThemes,
@@ -243,6 +244,7 @@ function getAppearanceFromPrefs() {
     startOptions: Services.prefs.getStringPref("cuqui.startOptions", "{}"),
     liveGlass,
     pureGlass: Services.appinfo.OS === "WINNT" && Services.prefs.getBoolPref("cuqui.pureGlass", false),
+    pureTint: isHexColor(pureTint) ? pureTint : "#101116",
     pureFrost: Math.max(0, Math.min(100, Services.prefs.getIntPref("cuqui.pureFrost", 55))),
     glassFollowTheme: Services.prefs.getBoolPref("cuqui.glassFollowTheme", !Services.prefs.prefHasUserValue("cuqui.frostColor")),
     glassRadius: Math.max(0, Math.min(24, Services.prefs.getIntPref("cuqui.glassRadius", 14))),
@@ -832,10 +834,40 @@ function syncGlassSheet(enabled) {
           --cuqui-mat: rgb(from currentColor clamp(14, (150 - g) * 5, 249) clamp(15, (150 - g) * 5, 249) clamp(19, (150 - g) * 5, 251) / .62);
           background-color: var(--cuqui-mat) !important;
         }
+        html:is([dark], [data-theme="dark"], [data-color-mode="dark"], .dark):not(:fullscreen) > body:not([contenteditable]) {
+          background-color: rgb(10 11 15 / .46) !important;
+        }
         body:not([contenteditable]) > :is(#app, #root, #__next, #__nuxt, #page, #wrapper, main, [role="main"], ytd-app, #react-root, #content, #site-content):not(:fullscreen),
         :is(#root, #app, #__next, #__nuxt, #react-root) > :is(main, [role="main"], .app, .layout),
         ytd-app :is(ytd-page-manager, ytd-browse, #page-manager, #primary, #secondary, ytd-watch-flexy) {
           background-color: transparent !important;
+        }
+      }
+    }
+    /* YouTube inherits black body text even in dark mode. Use its explicit
+       theme instead of inferring a light backing from that inherited colour. */
+    @-moz-document domain("youtube.com") {
+      @media (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
+        html[dark]:not(:fullscreen) > body:not([contenteditable]) {
+          background-color: rgb(9 10 14 / .46) !important;
+        }
+        html:not([dark]):not(:fullscreen) > body:not([contenteditable]) {
+          background-color: rgb(250 250 252 / .82) !important;
+        }
+        html[dark] :is(ytd-masthead, #masthead-container, ytd-mini-guide-renderer, ytd-feed-filter-chip-bar-renderer) {
+          background-color: transparent !important;
+        }
+        html[dark] :is(ytd-masthead, ytd-feed-filter-chip-bar-renderer) #background,
+        html[dark] ytd-search-header-renderer {
+          background-color: rgb(14 15 20 / .56) !important;
+          backdrop-filter: blur(20px) !important;
+        }
+        html[dark] :is(ytd-search, ytd-two-column-search-results-renderer, ytd-section-list-renderer, ytd-mini-guide-entry-renderer) {
+          background-color: transparent !important;
+        }
+        html[dark] :is(ytd-video-renderer, ytd-rich-grid-media, ytd-channel-renderer) {
+          --yt-spec-text-primary: #fafafa !important;
+          --yt-spec-text-secondary: #d5d6dc !important;
         }
       }
     }
@@ -846,7 +878,7 @@ function syncGlassSheet(enabled) {
         }
         :root[data-pure-glass] .home-back { display: none !important; }
         :root[data-pure-glass] :is(.settings-sidebar, .start-search, .performance-timeout, .performance-table-card, .update-card, .preferences-body > label, .glass-choice) {
-          background: rgb(26 27 33 / .48) !important;
+          background: color-mix(in srgb, var(--pure-tint, #101116) 12%, rgb(21 22 29 / .42)) !important;
           backdrop-filter: blur(var(--pure-blur)) !important;
           border-color: rgb(255 255 255 / .14) !important;
         }
@@ -857,11 +889,11 @@ function syncGlassSheet(enabled) {
   pureSheet = uri;
 }
 
-function applyWindowBackdrop(win, { liveGlass, glassFollowTheme, frostColor, frostTint, pureGlass, pureFrost }) {
+function applyWindowBackdrop(win, { liveGlass, glassFollowTheme, frostColor, frostTint, pureGlass, pureFrost, pureTint = "#101116" }) {
   if (pureGlass) {
     liveGlass = true;
     glassFollowTheme = false;
-    frostColor = "#101116";
+    frostColor = `color-mix(in srgb, ${pureTint} 40%, #101116)`;
     frostTint = Math.round(28 + pureFrost * .6);
   }
   const root = win.document.documentElement;
@@ -1277,6 +1309,7 @@ function attachWebUIBridge(doc) {
       }
       if (Services.appinfo.OS === "WINNT") {
         if (typeof patch.pureGlass === "boolean") Services.prefs.setBoolPref("cuqui.pureGlass", patch.pureGlass);
+        if (isHexColor(patch.pureTint)) Services.prefs.setStringPref("cuqui.pureTint", patch.pureTint);
         if (Number.isInteger(patch.pureFrost) && patch.pureFrost >= 0 && patch.pureFrost <= 100) {
           Services.prefs.setIntPref("cuqui.pureFrost", patch.pureFrost);
         }
@@ -1295,7 +1328,7 @@ function attachWebUIBridge(doc) {
         }
       }
       if (Object.keys(patch).length === 1 &&
-          ("pureFrost" in patch || "glassRadius" in patch || "frostTint" in patch || "frostColor" in patch)) {
+          ("pureTint" in patch || "pureFrost" in patch || "glassRadius" in patch || "frostTint" in patch || "frostColor" in patch)) {
         const appearance = getAppearanceFromPrefs();
         for (const win of Services.wm.getEnumerator("navigator:browser")) {
           if (win.closed) continue;

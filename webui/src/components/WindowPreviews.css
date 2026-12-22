@@ -78,3 +78,16 @@
     transition: background-color 200ms ease, border-color 200ms ease, border-radius 180ms ease, backdrop-filter 240ms ease;
   }
 }
+
+.preferences .pure-tint-row,
+.preferences .pure-tint-row > div {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.preferences .pure-tint-row { justify-content: space-between; padding: 14px 16px; }
+.preferences .pure-tint-row button {
+  width: 22px; height: 22px; min-width: 0; min-height: 0; padding: 0; border-radius: 50%;
+  border: 1px solid #ffffff59; cursor: pointer;
+}
+.preferences .pure-tint-row button[aria-pressed="true"] {
+  outline: 2px solid #fff; outline-offset: 2px;
+}

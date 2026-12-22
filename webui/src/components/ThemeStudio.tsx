@@ -38,6 +38,7 @@ interface ThemeStudioProps extends SpaceProps {
   showSpaces?: boolean;
   pureGlass?: boolean;
   pureFrost?: number;
+  pureTint?: string;
   liveGlass?: AppearancePatch['liveGlass'];
   glassRadius?: number;
   glassFollowTheme?: boolean;
@@ -86,7 +87,7 @@ export function ThemeStudio({
   onReplayOnboarding,
   geckoMode = false,
   spaces, activeSpace, onSelectSpace, onChangeSpaces, frameless,
-  lightweight = false, smoothScroll = true, showSpaces, pureGlass = false, pureFrost = 55, liveGlass, glassRadius = 14, glassFollowTheme = true, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
+  lightweight = false, smoothScroll = true, showSpaces, pureGlass = false, pureFrost = 55, pureTint = '#101116', liveGlass, glassRadius = 14, glassFollowTheme = true, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
   firefoxTheme, preferCuquiTheme = true, savedThemes = [], customId,
   nativeRustLoaded = false,
   rustVersion = 'cuqui-core 0.1.0',
@@ -253,13 +254,24 @@ export function ThemeStudio({
             onChange={e => onAppearance({ liveGlass: e.target.checked })} />
           </label>
           <GlassPreview layout={layout} enabled={pureGlass || !!liveGlass} radius={glassRadius}
-            color={pureGlass ? '#101116' : glassFollowTheme ? 'var(--bg-canvas-mid)' : frostColor} tint={pureGlass ? Math.round(28 + pureFrost * .6) : frostTint} />
+            color={pureGlass ? `color-mix(in srgb, ${pureTint} 40%, #101116)` : glassFollowTheme ? 'var(--bg-canvas-mid)' : frostColor} tint={pureGlass ? Math.round(28 + pureFrost * .6) : frostTint} />
         </div>}
         {windows && onAppearance && <label>
           <span>Pure Glass plus pro 5g 100% real<small>Pause the theme and frost the frame, new tabs and supported website backgrounds. Turn off to restore your theme.</small></span>
           <input type="checkbox" role="switch" checked={pureGlass}
             onChange={e => onAppearance({ pureGlass: e.target.checked })} />
         </label>}
+        {windows && onAppearance && pureGlass && <div className="pure-tint-row">
+          <label htmlFor="pure-glass-tint">Frost tint</label>
+          <div>
+            {Object.entries({ Graphite: '#101116', Slate: '#536985', Lavender: '#9074b5', Pine: '#417a6e', Amber: '#bd7852' }).map(([name, color]) =>
+              <button key={name} type="button" title={name} aria-label={name + ' frost tint'}
+                aria-pressed={pureTint.toLowerCase() === color} style={{ backgroundColor: color }}
+                onClick={() => onAppearance({ pureTint: color })} />)}
+            <input id="pure-glass-tint" type="color" value={pureTint} title="Custom frost tint"
+              onChange={e => onAppearance({ pureTint: e.target.value })} />
+          </div>
+        </div>}
         {windows && onAppearance && pureGlass && <label>
           <span>Frost<small>Higher values make the glass denser and blur Cuqui panels more.</small></span>
           <span className="window-transparency-control">

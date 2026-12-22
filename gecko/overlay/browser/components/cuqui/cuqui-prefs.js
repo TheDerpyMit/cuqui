@@ -72,6 +72,7 @@ pref("cuqui.glass", "crystal");
 pref("cuqui.liveGlass", false);
 pref("cuqui.pureGlass", false);
 pref("cuqui.pureFrost", 55);
+pref("cuqui.pureTint", "#101116");
 pref("cuqui.shader", "calm-mesh");
 pref("cuqui.layout", "compact-top-bar");
 pref("cuqui.shaderPaused", false);
