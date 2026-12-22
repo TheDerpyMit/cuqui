@@ -15,6 +15,7 @@ export type CuquiUpdateStage =
 
 export interface CuquiUpdateState {
   status: CuquiUpdateStage;
+  automatic?: boolean;
   offer?: number;
   tag?: string;
   version?: string;
@@ -132,6 +133,7 @@ export interface CuquiPerformanceSnapshot {
   cpuLimit: number;
   ramLimit: number;
   cpuStatus: string;
+  partial?: boolean;
   processes: CuquiProcessUsage[];
   tabs: CuquiTabUsage[];
 }
@@ -159,6 +161,7 @@ export interface CuquiGeckoBridge {
   setDefaultBrowser: () => void;
   buildInfo: () => { alpha: boolean; cuqui: string; gecko: string; patch: string; date: string };
   getUpdateState: () => CuquiUpdateState;
+  setAutoUpdates: (enabled: boolean) => CuquiUpdateState;
   downloadUpdate: (offer: number) => Promise<CuquiUpdateResult>;
   prepareUpdate: () => Promise<CuquiUpdateResult>;
   installUpdate: () => Promise<CuquiUpdateResult>;

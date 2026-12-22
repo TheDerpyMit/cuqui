@@ -51,18 +51,24 @@ test("Windows alpha updater rejects invalid, incomplete or foreign installer met
 });
 
 
-function harness({ failDigest = false, sourceText = source } = {}) {
+function harness({ failDigest = false, sourceText = source, disk = new Map(), automatic = false } = {}) {
   let download, completeDownload, verifyDownload, exitInstaller;
   const removed = [], launched = [], releases = [release("162.0.2", 12, 1)];
   const verify = new Promise(resolve => { verifyDownload = resolve; });
   const context = {
-    console: { error() {} }, AbortController, setTimeout, clearTimeout,
+    console: { error() {}, warn() {} }, AbortController, setTimeout, clearTimeout,
     fetch: async () => ({ ok: true, json: async () => releases }),
     Services: {
       appinfo: { OS: "WINNT", XPCOMABI: "x86_64-msvc", version: "162.0.1", processID: 42 },
       vc: { compare: (a,b) => a.localeCompare(b, undefined, { numeric: true }) },
       dirsvc: { get: name => ({ path: "/mock/" + name }) },
-      prefs: { setBoolPref: (...args) => launched.push(args) },
+      prefs: {
+        getBoolPref: name => name === "cuqui.autoUpdates" && automatic,
+        setBoolPref: (name, value) => {
+          if (name === "cuqui.autoUpdates") automatic = value;
+          else launched.push([name, value]);
+        },
+      },
       startup: { quit: () => launched.push("quit") },
     },
     Ci: { nsIFile: {}, nsIProcess: {}, nsIAppStartup: {eAttemptQuit: 1} },
@@ -74,19 +80,23 @@ function harness({ failDigest = false, sourceText = source } = {}) {
     },
     PathUtils: { tempDir: "/tmp", join: (...parts) => parts.join("/") },
     IOUtils: {
-      exists: async () => true,
-      readJSON: async () => installed,
-      createUniqueDirectory: async () => "/tmp/cuqui-update",
+      exists: async path => path.endsWith("cuqui-release.json") || disk.has(path),
+      readJSON: async path => path.endsWith("cuqui-release.json") ? installed : disk.get(path),
+      makeDirectory: async () => {},
+      writeJSON: async (path, record) => { disk.set(path, record); },
       stat: async () => ({ size: releases[0].assets[0].size }),
       computeHexDigest: () => verify,
-      remove: async (...args) => { removed.push(args); },
+      remove: async (path) => { if (disk.delete(path)) removed.push(path); },
     },
     ChromeUtils: { defineESModuleGetters(lazy) {
       lazy.Downloads = { async createDownload({source, target}) {
         assert.ok(source.startsWith("https://github.com/"));
         assert.ok(target.endsWith("Cuqui-Setup.exe"));
         download = { source: {}, currentBytes: 0, speed: 0, onchange: null,
-          start: () => new Promise(resolve => { completeDownload = resolve; }) };
+          start: () => new Promise(resolve => { completeDownload = () => {
+            disk.set(target, true);
+            resolve();
+          }; }) };
         return download;
       } };
     } },
@@ -100,7 +110,7 @@ function harness({ failDigest = false, sourceText = source } = {}) {
     }
     assert.fail("Expected " + status + ", got " + api.getState().status);
   };
-  return { context, api, waitUntil, removed, launched, releases,
+  return { context, api, waitUntil, removed, launched, releases, disk,
     progress(bytes, speed) {
       assert.equal(download.source.isPrivate, true);
       download.currentBytes = bytes;
@@ -188,7 +198,7 @@ test("matching Windows release uses the Gecko platform version and skips downloa
   h.context.Services.appinfo.version = "0.1.0";
   delete h.context.Services.vc;
   h.releases[0] = release("162.0.1", 10, 1);
-  h.context.IOUtils.createUniqueDirectory = () => assert.fail("unexpected download");
+  h.context.IOUtils.makeDirectory = () => assert.fail("unexpected download");
   assert.equal((await h.api.prepare()).status, "current");
 });
 
@@ -216,7 +226,7 @@ test("failed checks never confirm the installed release and can be retried", asy
 test("checking and stale approvals never stage or launch an installer", async () => {
   const h = harness();
   let staged = 0;
-  h.context.IOUtils.createUniqueDirectory = async () => { staged++; };
+  h.context.IOUtils.makeDirectory = async () => { staged++; };
   const first = await h.api.prepare();
   const second = await h.api.prepare();
   assert.equal(second.status, "available");
@@ -225,4 +235,99 @@ test("checking and stale approvals never stage or launch an installer", async ()
   assert.equal(staged, 0);
   assert.equal(h.launched.length, 0);
   assert.equal(h.api.getState().status, "available");
+});
+
+async function completeAutomaticDownload(h) {
+  const win = { closed: false, canQuitApplication: () => true };
+  const pending = h.api.checkAutomatically(win, {}, false);
+  await h.waitUntil("downloading");
+  await new Promise(resolve => setImmediate(resolve));
+  h.finishDownload();
+  await h.waitUntil("verifying");
+  h.finishVerification();
+  await pending;
+  return win;
+}
+
+test("automatic mode stages a verified release, then installs only on a new startup", async () => {
+  const h = harness({ automatic: true });
+  const win = await completeAutomaticDownload(h);
+  assert.equal(h.api.getState().status, "ready");
+  assert.equal(h.launched.length, 0);
+  assert.ok([...h.disk.keys()].some(path => path.endsWith("release.json")));
+  await h.api.checkAutomatically(win, {}, true);
+  assert.equal(h.launched.length, 0, "a same-process download must not auto-restart");
+
+  // The next process has no in-memory preparedUpdate. It revalidates the
+  // cached record against GitHub and hashes the existing installer.
+  const next = harness({ automatic: true, disk: h.disk });
+  next.finishVerification();
+  await next.api.checkAutomatically(win, {}, true);
+  assert.equal(next.api.getState().status, "installing");
+  assert.ok(next.launched.includes("quit"));
+  assert.ok(next.launched[0].includes("/SILENT"));
+  assert.ok(![...next.disk.keys()].some(path => path.endsWith("release.json")));
+});
+
+test("disabled automatic updates and background checks never install a cached release", async () => {
+  const first = harness({ automatic: true });
+  const win = await completeAutomaticDownload(first);
+  const off = harness({ automatic: false, disk: first.disk });
+  await off.api.checkAutomatically(win, {}, true);
+  assert.equal(off.api.getState().status, "idle");
+  assert.equal(off.launched.length, 0);
+  const later = harness({ automatic: true, disk: first.disk });
+  later.finishVerification();
+  await later.api.checkAutomatically(win, {}, false);
+  assert.equal(later.api.getState().status, "ready");
+  assert.equal(later.launched.length, 0);
+});
+
+test("startup refuses altered records, corrupt installers and unavailable release metadata", async () => {
+  const first = harness({ automatic: true });
+  const win = await completeAutomaticDownload(first);
+  const offline = harness({ automatic: true, disk: new Map(first.disk) });
+  offline.context.fetch = async () => { throw Error("offline"); };
+  await offline.api.checkAutomatically(win, {}, true);
+  assert.equal(offline.api.getState().status, "error");
+  assert.equal(offline.launched.length, 0);
+  assert.equal(offline.disk.size, first.disk.size);
+  const badRecord = new Map(first.disk);
+  const marker = [...badRecord.keys()].find(path => path.endsWith("release.json"));
+  badRecord.set(marker, { ...badRecord.get(marker), digest: "b".repeat(64), installer: "/outside.exe" });
+  const bad = harness({ automatic: true, disk: badRecord });
+  assert.equal((await bad.api.prepare()).status, "available");
+  assert.equal(bad.launched.length, 0);
+  assert.ok(!bad.disk.has(marker));
+  const corrupt = harness({ automatic: true, disk: new Map(first.disk), failDigest: true });
+  corrupt.finishVerification();
+  assert.equal((await corrupt.api.prepare()).status, "available");
+  assert.equal(corrupt.launched.length, 0);
+});
+
+test("periodic checks replace a staged update if a newer release appears", async () => {
+  const h = harness({ automatic: true });
+  const win = await completeAutomaticDownload(h);
+  h.releases[0] = release("162.0.3", 13, 1);
+  const check = h.api.checkAutomatically(win, {}, false);
+  await h.waitUntil("downloading");
+  await new Promise(resolve => setImmediate(resolve));
+  h.finishDownload();
+  await check;
+  assert.equal(h.api.getState().version, "162.0.3");
+  assert.equal(h.api.getState().status, "ready");
+  assert.equal(h.launched.length, 0);
+});
+
+test("an opt-out during startup verification prevents installation", async () => {
+  const first = harness({ automatic: true });
+  const win = await completeAutomaticDownload(first);
+  const next = harness({ automatic: true, disk: first.disk });
+  const check = next.api.checkAutomatically(win, {}, true);
+  await new Promise(resolve => setImmediate(resolve));
+  next.context.Services.prefs.setBoolPref("cuqui.autoUpdates", false);
+  next.finishVerification();
+  await check;
+  assert.equal(next.launched.length, 0);
+  assert.equal(next.api.getState().automatic, false);
 });

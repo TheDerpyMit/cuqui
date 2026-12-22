@@ -299,6 +299,20 @@ def replace_setting_once(src_dir: Path, relative_path: str, old: str, new: str) 
     path.write_text(source.replace(old, new, 1), encoding="utf-8")
 
 
+def apply_cuqui_guard_art(src_dir: Path) -> None:
+    panel = "browser/themes/shared/controlcenter/panel.css"
+    replace_setting_once(
+        src_dir, panel,
+        "--trustpanel-image-legacy: url(chrome://browser/skin/trustpanel-graphic-enabled.svg);",
+        "--trustpanel-image-legacy: url(chrome://cuqui/content/cuqui-guard.png);",
+    )
+    replace_setting_once(
+        src_dir, panel,
+        "--trustpanel-image-nova: url(chrome://browser/content/controlcenter/assets/breach-alert-shield-check.svg);",
+        "--trustpanel-image-nova: url(chrome://cuqui/content/cuqui-guard.png);",
+    )
+
+
 def apply_cuqui_menu_branding(src_dir: Path) -> None:
     menu = "browser/components/asrouter/modules/MenuMessage.sys.mjs"
     replace_setting_once(
@@ -814,6 +828,7 @@ def bootstrap(skip_fetch: bool = False, skip_webui: bool = False) -> Path:
         raise RuntimeError("Missing Cuqui build metadata marker")
     chrome.write_text(source.replace(marker, json.dumps(metadata)), encoding="utf-8")
     apply_illustration_overrides(src_dir)
+    apply_cuqui_guard_art(src_dir)
     apply_native_settings_overrides(src_dir)
     apply_cuqui_menu_branding(src_dir)
     apply_media_protection(src_dir)

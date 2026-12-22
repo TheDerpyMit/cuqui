@@ -102,7 +102,7 @@ export function PerformanceTables({ profile }: { profile: CuquiPerformanceSnapsh
             <th scope="row">{labels[process.type] || process.type}</th><td>{process.pid}</td>
             <td>{cpuText(process.cpu)}</td><td>{ramText(process.ram)}</td>
           </tr>)}</tbody>
-          <tfoot><tr><th scope="row" colSpan={2}>Browser total</th><td>{cpuText(totalCpu)}</td><td>{ramText(profile.ram)}</td></tr></tfoot>
+          <tfoot><tr><th scope="row" colSpan={2}>{profile.partial ? 'Main process only' : 'Browser total'}</th><td>{cpuText(totalCpu)}</td><td>{ramText(profile.ram)}</td></tr></tfoot>
         </table>
       </div>
       <small className="performance-note">CPU uses total system capacity. RAM is the summed process memory reported by Gecko.</small>

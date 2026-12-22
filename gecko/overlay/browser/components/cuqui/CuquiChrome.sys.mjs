@@ -1257,6 +1257,17 @@ function attachWebUIBridge(doc) {
       return Cu.cloneInto(CuquiUpdates.getState(), contentWin);
     },
 
+    setAutoUpdates(enabled) {
+      const win = getChromeWin();
+      if (typeof enabled !== "boolean" || homePrivate() ||
+          win?.gBrowser?.selectedBrowser?.contentWindow !== contentWin ||
+          doc.documentURI.split("#")[0] !== pageUrl("theme") ||
+          !contentWin.windowUtils.isHandlingUserInput) {
+        return Cu.cloneInto(CuquiUpdates.getState(), contentWin);
+      }
+      return Cu.cloneInto(CuquiUpdates.setAutomatic(enabled, win, BUILD), contentWin);
+    },
+
     async downloadUpdate(offer) {
       const win = getChromeWin();
       if (win?.gBrowser?.selectedBrowser?.contentWindow !== contentWin ||
@@ -1356,11 +1367,18 @@ function attachWebUIBridge(doc) {
     },
 
     async performanceProfile() {
-      const win = getChromeWin();
-      if (!win?.gBrowser || contentWin.location.href.split("#")[0] !== pageUrl("theme")) {
+      const browser = contentWin.browsingContext?.top?.embedderElement;
+      const win = browser?.ownerGlobal;
+      if (!win?.gBrowser || !win.gBrowser.getTabForBrowser(browser) ||
+          browser.contentDocument !== doc || doc.documentURI.split("#")[0] !== pageUrl("theme")) {
         throw new Error("Only available in Cuqui Settings");
       }
-      return Cu.cloneInto(await CuquiResources.profile(win), contentWin);
+      try {
+        return Cu.cloneInto(await CuquiResources.profile(win), contentWin);
+      } catch (error) {
+        console.warn("Cuqui could not read performance usage", error);
+        throw error;
+      }
     },
 
     async managePerformanceTab(id, action) {
@@ -1436,7 +1454,8 @@ function attachWebUIBridge(doc) {
     },
 
     async resources(patch) {
-      const result = patch ? await CuquiResources.configure(patch) : await CuquiResources.read();
+      const win = getChromeWin();
+      const result = patch ? await CuquiResources.configure(patch, win) : await CuquiResources.read(win);
       return Cu.cloneInto(result, contentWin);
     },
 
@@ -2723,6 +2742,22 @@ async function runSmokeTest(win) {
       throw new Error("Cuqui settings should reuse its tab and have an empty address bar");
     }
 
+    const updateDoc = themeTab.linkedBrowser.contentDocument;
+    if (!updateDoc.querySelector('input[role="switch"]') ||
+        updateDoc.defaultView.cuquiGecko.getUpdateState().automatic !== false) {
+      throw new Error("Automatic updates must be available and off by default");
+    }
+    updateDoc.querySelector('[data-settings-category="performance"]').click();
+    if (!await waitForTabReady(themeTab, tab =>
+      tab.linkedBrowser.contentDocument.querySelector(".performance-profiler"))) {
+      throw new Error("Performance profiler did not return live data");
+    }
+    const snapshot = await updateDoc.defaultView.cuquiGecko.performanceProfile();
+    if (snapshot.partial || !snapshot.processes.length || snapshot.ram <= 0 || !snapshot.tabs.length) {
+      throw new Error("Performance profiler did not return a complete process and tab sample");
+    }
+    report.performanceProfilerWorks = true;
+
     const appearanceLink = themeTab.linkedBrowser.contentDocument.querySelector('[data-settings-category="appearance"]');
     if (!appearanceLink) throw new Error("Settings category navigation missing");
     appearanceLink.click();
@@ -3108,6 +3143,7 @@ export const CuquiChrome = {
     try { registerSpotify(); } catch (error) { console.warn("Cuqui Spotify unavailable", error); }
     CuquiKeyboard.init(win);
     CuquiResources.init(win);
+    CuquiUpdates.init(win, BUILD);
     CuquiBrowserEffects.init(win);
 
     const gBrowser = win.gBrowser;
@@ -3178,6 +3214,7 @@ export const CuquiChrome = {
     win.__cuquiRemovePageListener?.();
     win.__cuquiRemoveBangs?.();
     CuquiResources.uninit(win);
+    CuquiUpdates.uninit(win);
     CuquiBrowserEffects.uninit(win);
     win.__cuquiClearCorner?.();
     CuquiKeyboard.uninit(win);

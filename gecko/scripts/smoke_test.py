@@ -221,6 +221,7 @@ def main() -> int:
         )
         assert report.get("geckoSettingsCleaned") is True, "Gecko Settings name or duplicate controls regressed"
         assert report.get("updateSettingsLinkWorks") is True, "Cuqui Updates settings anchor or tab reuse failed"
+        assert report.get("performanceProfilerWorks") is True, "Performance profiler did not return live process data"
         assert report.get("testPageLoaded") is True, "Failed to load local HTTP test page"
         assert counts["ok_hits"] >= 1, f"Expected /ok.js to load, got {counts}"
         assert report.get("spacesSwitched") is True, "Space switching failed"

@@ -75,6 +75,7 @@ pref("cuqui.layout", "compact-top-bar");
 pref("cuqui.shaderPaused", false);
 pref("cuqui.onboardingCompleted", false);
 pref("cuqui.idleSleepMs", 300000);
+pref("cuqui.autoUpdates", false);
 pref("cuqui.spaces", "[]");
 pref("cuqui.shortcuts", "[]");
 

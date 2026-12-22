@@ -6,12 +6,32 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from bootstrap import apply_cuqui_menu_branding, apply_gecko_settings_cleanup, build_metadata, version_cuqui_chrome
+from bootstrap import apply_cuqui_guard_art, apply_cuqui_menu_branding, apply_gecko_settings_cleanup, build_metadata, version_cuqui_chrome
 from firefox_release import patch_level
 from package_checks import include_cuqui_package_files, verify_windows_package_preferences
 
 
 class PackageChecksTest(unittest.TestCase):
+    def test_guard_art_rebrands_only_the_protected_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            panel = root / "browser/themes/shared/controlcenter/panel.css"
+            panel.parent.mkdir(parents=True)
+            panel.write_text(
+                '--trustpanel-image-legacy: url(chrome://browser/skin/trustpanel-graphic-enabled.svg);\n'
+                '--trustpanel-image-nova: url(chrome://browser/content/controlcenter/assets/breach-alert-shield-check.svg);\n'
+                '--trustpanel-image-legacy: url(chrome://browser/skin/trustpanel-graphic-warning.svg);\n'
+                '--trustpanel-image-nova: url(chrome://browser/content/controlcenter/assets/breach-alert-shield-cross.svg);\n',
+                encoding="utf-8",
+            )
+            apply_cuqui_guard_art(root)
+            patched = panel.read_text(encoding="utf-8")
+            apply_cuqui_guard_art(root)
+            self.assertEqual(patched, panel.read_text(encoding="utf-8"))
+            self.assertEqual(patched.count("chrome://cuqui/content/cuqui-guard.png"), 2)
+            self.assertIn("trustpanel-graphic-warning.svg", patched)
+            self.assertIn("breach-alert-shield-cross.svg", patched)
+
     def test_cuqui_menu_branding(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

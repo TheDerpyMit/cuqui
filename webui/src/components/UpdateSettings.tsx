@@ -14,7 +14,9 @@ function statusCopy(state: CuquiUpdateState): [string, string] {
     case 'verifying': return ['Verifying download', 'Checking the installer size and SHA-256 checksum.'];
     case 'ready': return ['Ready to restart', state.portable
       ? 'Restart to install Cuqui for your Windows account. Your profile will be kept.'
-      : 'The installer is verified. Restart Cuqui to apply the update and reopen your session.'];
+      : state.automatic
+        ? 'Downloaded and verified. Cuqui will install it the next time you open the browser after closing it.'
+        : 'The installer is verified. Restart Cuqui to apply the update and reopen your session.'];
     case 'rechecking': return ['Preparing to install', 'Checking the staged installer once more before restarting.'];
     case 'installing': return ['Installing update', 'Cuqui will close. Follow the Windows installer’s progress; Cuqui will reopen when it finishes.'];
     case 'current': return ['You’re up to date', 'No newer Windows release was found.'];
@@ -127,6 +129,11 @@ export function UpdateSettings({ windows }: { windows: boolean }) {
     state.status === 'downloading' ? Download : RefreshCw;
 
   return <>
+    {windows && bridge?.setAutoUpdates && <label>
+      <span>Automatic updates<small>Check for new releases in the background every 30 minutes, download verified installers, and install on the next launch. Portable copies update to an installed Windows copy.</small></span>
+      <input type="checkbox" role="switch" checked={!!state.automatic}
+        onChange={event => setState(bridge.setAutoUpdates(event.target.checked))} />
+    </label>}
     {confirmed && state.status === 'current' && (
       <div className="update-confirmation" role="status">
         <Check size={17} aria-hidden="true" /> No updates found
