@@ -1367,10 +1367,10 @@ function attachWebUIBridge(doc) {
     },
 
     async performanceProfile() {
-      const browser = contentWin.browsingContext?.top?.embedderElement;
-      const win = browser?.ownerGlobal;
-      if (!win?.gBrowser || !win.gBrowser.getTabForBrowser(browser) ||
-          browser.contentDocument !== doc || doc.documentURI.split("#")[0] !== pageUrl("theme")) {
+      const win = getChromeWin();
+      const browser = win?.gBrowser?.selectedBrowser;
+      if (!browser || browser.contentWindow !== contentWin || contentWin.document !== doc ||
+          doc.documentURI.split("#")[0] !== pageUrl("theme")) {
         throw new Error("Only available in Cuqui Settings");
       }
       try {
@@ -2743,19 +2743,24 @@ async function runSmokeTest(win) {
     }
 
     const updateDoc = themeTab.linkedBrowser.contentDocument;
-    if (!updateDoc.querySelector('input[role="switch"]') ||
+    const updateToggle = updateDoc.querySelector('input[role="switch"]');
+    const isWindows = Services.appinfo.OS === "WINNT";
+    if (Boolean(updateToggle) !== isWindows || updateToggle?.checked ||
         updateDoc.defaultView.cuquiGecko.getUpdateState().automatic !== false) {
-      throw new Error("Automatic updates must be available and off by default");
+      throw new Error("Unexpected automatic update control or default on " + Services.appinfo.OS);
     }
     updateDoc.querySelector('[data-settings-category="performance"]').click();
-    if (!await waitForTabReady(themeTab, tab =>
-      tab.linkedBrowser.contentDocument.querySelector(".performance-profiler"))) {
-      throw new Error("Performance profiler did not return live data");
-    }
+    const rendered = await waitForTabReady(themeTab, tab => {
+      const doc = tab.linkedBrowser.contentDocument;
+      return doc.querySelector(".performance-profiler") && doc.querySelector('.resource-grid[data-sample="full"]');
+    });
+    // Probe the same bridge even on a render timeout so CI captures native errors.
     const snapshot = await updateDoc.defaultView.cuquiGecko.performanceProfile();
     if (snapshot.partial || !snapshot.processes.length || snapshot.ram <= 0 || !snapshot.tabs.length) {
-      throw new Error("Performance profiler did not return a complete process and tab sample");
+      throw new Error("Incomplete profile " + JSON.stringify({ partial: snapshot.partial,
+        processes: snapshot.processes.length, tabs: snapshot.tabs.length, ram: snapshot.ram }));
     }
+    if (!rendered) throw new Error("Performance UI did not render a full sample, visibility=" + updateDoc.visibilityState);
     report.performanceProfilerWorks = true;
 
     const appearanceLink = themeTab.linkedBrowser.contentDocument.querySelector('[data-settings-category="appearance"]');

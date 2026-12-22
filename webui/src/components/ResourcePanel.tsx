@@ -70,7 +70,7 @@ export function ResourcePanel({ windows, idleSleepMs, onSelectIdleSleepMs }: {
     } catch { setError(true); }
   }
   return <>
-    <div className="resource-grid">
+    <div className="resource-grid" data-sample={usage.partial ? 'partial' : 'full'}>
       <Gauge title="RAM" value={usage.ram} partial={usage.partial} limit={usage.partial ? 0 : usage.ramLimit} max={4096} unit="MB" />
       <Gauge title="CPU" value={!usage.processes.some(row => row.cpu !== null) ? null : usage.cpu} partial={usage.partial} limit={usage.partial ? 0 : usage.cpuLimit} max={100} unit="%" />
     </div>
