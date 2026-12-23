@@ -215,6 +215,7 @@ function createSearch(win, openSettings) {
     ["Spaces", "workspace workspaces tab groups", () => openSettings("#spaces")],
     ["Sounds", "keyboard typing browser audio volume effects", () => openSettings("#sounds")],
     ["Performance", "ram cpu memory profiler sleep inactive tabs lightweight", () => openSettings("#performance")],
+    ["Tweaks", "spotify ad block adblock unlockify snapchat web chrome compatibility", () => openSettings("#tweaks")],
     ["Updates", "version update build gecko", () => openSettings("#updates")],
     ["General & privacy", "setup onboarding preferences", () => openSettings("#browser")],
     ["Privacy and security", "settings permissions passwords cookies", () => win.openPreferences("panePrivacy")],

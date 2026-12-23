@@ -25,6 +25,7 @@ test("Cuqui actions resolve to their destinations", () => {
     themes: "#appearance", mouse: "#cursors", "cuqui cursor settings": "#cursors",
     "import browser": "import", passwords: "about:logins", "saved passwords": "about:logins",
     "sleep tabs": "#performance", "keyboard sounds": "#sounds", updates: "#updates",
+    unlockify: "#tweaks", snapchat: "#tweaks", "spotify ad block": "#tweaks",
   })) {
     rank(q)[0].run();
     assert.equal(opened.at(-1), destination, q);

@@ -79,6 +79,8 @@ pref("cuqui.shaderPaused", false);
 pref("cuqui.onboardingCompleted", false);
 pref("cuqui.idleSleepMs", 300000);
 pref("cuqui.autoUpdates", false);
+// Opt in to Gecko's Snapchat Chrome UA intervention through Cuqui Tweaks.
+pref("extensions.webcompat.disabled_interventions.1892073", true);
 pref("cuqui.spaces", "[]");
 pref("cuqui.shortcuts", "[]");
 

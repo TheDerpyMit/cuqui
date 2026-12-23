@@ -16,7 +16,7 @@ function fixture() {
     ChromeUtils: { requestProcInfo: async () => ({ pid: 1, type: "browser", memory: 100 * 1048576, cpuTime: 1, children: [
       { pid: 2, childID: 1, type: "web", memory: 200 * 1048576, cpuTime: 1 },
     ] }) },
-    console, Date, clearInterval, setInterval,
+    console, Date, clearInterval, setInterval, clearTimeout, setTimeout,
   };
   const value = vm.runInNewContext(
     source.replace(/^import .*;$/gm, "").replace(/export (function|const) /g, "$1 ") +
@@ -27,7 +27,7 @@ function fixture() {
     linkedBrowser: { isRemoteBrowser: true, currentURI: { schemeIs: scheme => scheme === "https", host: label },
       browsingContext: { currentWindowGlobal: { osPid: 2 }, children: [] } },
   });
-  const win = (tabs, privateMode=false) => ({ private: privateMode, gBrowser: {
+  const win = (tabs, privateMode=false) => ({ ChromeUtils: context.ChromeUtils, private: privateMode, gBrowser: {
     tabs, selectedTab: tabs.find(tab => tab.selected), removeTab(target) { target.closing = true; tabs.splice(tabs.indexOf(target), 1); },
   } });
   return { ...value, tab, win };

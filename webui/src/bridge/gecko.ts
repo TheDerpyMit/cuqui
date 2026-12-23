@@ -86,6 +86,7 @@ export interface CuquiGeckoState {
   shortcuts: QuickShortcut[];
   nativeRustLoaded: boolean;
   rustVersion: string;
+  unlockify: boolean;
   spotifyAdBlock: boolean;
   idleSleepMs: number;
   onboardingCompleted: boolean;
@@ -183,6 +184,7 @@ export interface CuquiGeckoBridge {
   setBrowserSounds: (enabled: boolean) => boolean;
   setKeyboardSounds: (patch: KeyboardSoundsPatch) => CuquiKeyboardSettings;
   previewKeyboardSound: (code: string, phase: 'press' | 'release') => void;
+  setUnlockify: (enabled: boolean) => void;
   setSpotifyAdBlock: (enabled: boolean) => void;
   setIdleSleepMs: (ms: number) => void;
   performanceProfile: () => Promise<CuquiPerformanceSnapshot>;
@@ -246,6 +248,7 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   shortcuts: [],
   nativeRustLoaded: false,
   rustVersion: 'cuqui-core 0.1.0',
+  unlockify: false,
   spotifyAdBlock: false,
   idleSleepMs: 300_000,
   onboardingCompleted: false,

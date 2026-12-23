@@ -21,6 +21,9 @@ import { initMediaProtection } from "moz-src:///browser/components/cuqui/CuquiMe
 import { CuquiUpdates } from "moz-src:///browser/components/cuqui/CuquiUpdates.sys.mjs";
 
 const BUILD = /* CUQUI_BUILD */ {};
+// WebCompat 1892073 targets *.snapchat.com. Explicit false opts release
+// builds into the Chrome UA intervention. Cuqui defaults to disabled.
+const SNAPCHAT_DISABLED = "extensions.webcompat.disabled_interventions.1892073";
 const CUQUI_WEBUI_BASE = "chrome://cuqui/content/webui/index.html";
 const VALID_THEMES = new Set([
   "midnight-atlas",
@@ -737,6 +740,7 @@ function buildStateSnapshot(win) {
     activeSpace: win ? CuquiSpaces.getActiveSpace(win) : "personal",
     nativeRustLoaded: CuquiNative.isNativeLoaded(),
     rustVersion: CuquiNative.version(),
+    unlockify: !Services.prefs.getBoolPref(SNAPCHAT_DISABLED, true),
     spotifyAdBlock: Services.prefs.getBoolPref("cuqui.spotifyAdBlock", false),
     idleSleepMs: Services.prefs.getIntPref("cuqui.idleSleepMs", 300000),
   };
@@ -1453,6 +1457,12 @@ function attachWebUIBridge(doc) {
       if (!win) return false;
       if (homePrivate()) return "private";
       return await CuquiBrowserEffects.preview(win, action) || "unavailable";
+    },
+
+    setUnlockify(enabled) {
+      if (typeof enabled !== "boolean" || !settingsOwner(true)) return;
+      Services.prefs.setBoolPref(SNAPCHAT_DISABLED, !enabled);
+      broadcastState();
     },
 
     setSpotifyAdBlock(enabled) {
@@ -2901,6 +2911,32 @@ async function runSmokeTest(win) {
     }
     if (!rendered) throw new Error("Performance UI did not render a full sample, visibility=" + updateDoc.visibilityState);
     report.performanceProfilerWorks = true;
+
+    updateDoc.querySelector('[data-settings-category="tweaks"]').click();
+    if (!await waitForTabReady(themeTab, tab => Boolean(
+      tab.linkedBrowser.contentDocument.querySelector('input[aria-label="Unlockify"]') &&
+      tab.linkedBrowser.contentDocument.querySelector('input[aria-label="Spotify AD-Block"]')
+    ))) {
+      throw new Error("Tweaks settings did not render both switches");
+    }
+    const unlockToggle = updateDoc.querySelector('input[aria-label="Unlockify"]');
+    if (unlockToggle.checked || !Services.prefs.getBoolPref(SNAPCHAT_DISABLED, true)) {
+      throw new Error("Unlockify must be disabled by default");
+    }
+    const tweaksActivation = updateDoc.defaultView.windowUtils.setHandlingUserInput(true);
+    try {
+      for (const enabled of [true, false]) {
+        unlockToggle.click();
+        if (unlockToggle.checked !== enabled ||
+            Services.prefs.getBoolPref(SNAPCHAT_DISABLED) !== !enabled) {
+          throw new Error("Unlockify switch did not persist " + enabled);
+        }
+      }
+    } finally {
+      tweaksActivation.destruct();
+      Services.prefs.clearUserPref(SNAPCHAT_DISABLED);
+    }
+    report.tweaksSettingsWork = true;
 
     const appearanceLink = themeTab.linkedBrowser.contentDocument.querySelector('[data-settings-category="appearance"]');
     if (!appearanceLink) throw new Error("Settings category navigation missing");

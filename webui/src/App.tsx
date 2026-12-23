@@ -375,6 +375,7 @@ export function App() {
                 geckoMode
                 nativeRustLoaded={geckoState.nativeRustLoaded}
                 rustVersion={geckoState.rustVersion}
+                unlockify={geckoState.unlockify}
                 spotifyAdBlock={geckoState.spotifyAdBlock}
                 idleSleepMs={geckoState.idleSleepMs}
                 onSelectIdleSleepMs={(ms) => {

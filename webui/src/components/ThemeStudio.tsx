@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Check, Plus, Palette, PanelTop, House, Layers, Gauge, Volume2, Download, Settings, ChevronRight } from 'lucide-react';
+import { ArrowUpRight, Check, Plus, Palette, PanelTop, House, Layers, Gauge, Volume2, Download, SlidersHorizontal, Settings, ChevronRight } from 'lucide-react';
 import type { AppearancePatch, FirefoxThemeState, SavedTheme } from '../bridge/gecko';
 import { CustomActions, EffectGallery } from './Effects';
 import { LayoutPicker, GlassPreview } from './WindowPreviews';
@@ -51,6 +51,7 @@ interface ThemeStudioProps extends SpaceProps {
   onAppearance?: (patch: AppearancePatch) => void;
   nativeRustLoaded?: boolean;
   rustVersion?: string;
+  unlockify?: boolean;
   spotifyAdBlock?: boolean;
   idleSleepMs?: number;
   onSelectIdleSleepMs?: (ms: number) => void;
@@ -65,6 +66,7 @@ const CATEGORIES = [
   { id: 'spaces', label: 'Spaces', icon: Layers, group: 'Personalization' },
   { id: 'sounds', label: 'Sounds', icon: Volume2, group: 'Personalization' },
   { id: 'performance', label: 'Performance', icon: Gauge, group: 'Browser' },
+  { id: 'tweaks', label: 'Tweaks', icon: SlidersHorizontal, group: 'Browser' },
   { id: 'updates', label: 'Updates', icon: Download, group: 'Browser' },
   { id: 'browser', label: 'General & privacy', icon: Settings, group: 'Browser' },
 ] as const;
@@ -91,6 +93,7 @@ export function ThemeStudio({
   firefoxTheme, preferCuquiTheme = true, savedThemes = [], customId,
   nativeRustLoaded = false,
   rustVersion = 'cuqui-core 0.1.0',
+  unlockify = false,
   spotifyAdBlock = false,
   idleSleepMs = 300_000,
   onSelectIdleSleepMs,
@@ -102,7 +105,7 @@ export function ThemeStudio({
   const categories = CATEGORIES.filter(item => {
     if (item.id === 'spaces') return !!onChangeSpaces;
     if (item.id === 'performance') return !!onSelectIdleSleepMs;
-    if (item.id === 'sounds' || item.id === 'updates') return geckoMode;
+    if (item.id === 'sounds' || item.id === 'updates' || item.id === 'tweaks') return geckoMode;
     return true;
   });
   const category = categories.find(item => item.id === selected) ?? categories[0];
@@ -322,12 +325,19 @@ export function ThemeStudio({
         </>}
         {category.id === 'sounds' && <KeyboardSoundSettings />}
         {category.id === 'updates' && <UpdateSettings windows={!!windows} />}
-        {category.id === 'browser' && <>
-          {geckoMode && <label>
+        {category.id === 'tweaks' && <>
+          <label>
             <span>Spotify AD-Block<small>Hide display ads and mute detected ads on open.spotify.com. Ads may still play silently. Embedded players are excluded.</small></span>
             <input type="checkbox" role="switch" aria-label="Spotify AD-Block" checked={spotifyAdBlock}
               onChange={event => window.cuquiGecko?.setSpotifyAdBlock(event.target.checked)} />
-          </label>}
+          </label>
+          <label>
+            <span>Unlockify<small>Identify as Chrome on snapchat.com and its subdomains to help with unsupported browser warnings. Reload open Snapchat tabs after changing this.</small></span>
+            <input type="checkbox" role="switch" aria-label="Unlockify" checked={unlockify}
+              onChange={event => window.cuquiGecko?.setUnlockify(event.target.checked)} />
+          </label>
+        </>}
+        {category.id === 'browser' && <>
         {onNavigate && <button onClick={() => onNavigate('about:preferences')}>
           Gecko Settings <ArrowUpRight size={16} />
         </button>}
