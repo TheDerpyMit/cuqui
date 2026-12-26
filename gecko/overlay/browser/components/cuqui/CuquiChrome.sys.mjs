@@ -26,6 +26,7 @@ import { installTabSnap } from "moz-src:///browser/components/cuqui/CuquiTabSnap
 import { CuquiSpaces } from "moz-src:///browser/components/cuqui/CuquiSpaces.sys.mjs";
 import { initMediaProtection } from "moz-src:///browser/components/cuqui/CuquiMedia.sys.mjs";
 import { CuquiUpdates } from "moz-src:///browser/components/cuqui/CuquiUpdates.sys.mjs";
+import { buildWebsiteThemeCSS } from "moz-src:///browser/components/cuqui/CuquiWebsiteThemes.sys.mjs";
 
 const BUILD = /* CUQUI_BUILD */ {};
 // WebCompat 1892073 targets *.snapchat.com. Explicit false opts release
@@ -1014,233 +1015,19 @@ function syncWebsiteThemeSheet(win, enabled, isLight) {
     return;
   }
   const cs = win.getComputedStyle(win.document.documentElement);
-  const pick = (name, fallback) => cs.getPropertyValue(name).trim() || fallback;
-  const bg = pick("--cuqui-canvas", isLight ? "#faf4ec" : "#0b1120");
-  const surface = pick("--cuqui-canvas-mid", isLight ? "#f1e3d2" : "#17223b");
-  const elevated = pick("--cuqui-elevated-bg", surface);
-  const hover = pick("--cuqui-hover-bg", surface);
-  const border = pick("--cuqui-border", isLight ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.14)");
-  const ink = pick("--cuqui-ink", isLight ? "#222e4f" : "#f6efe7");
-  const muted = pick("--cuqui-ink-secondary", ink);
-  const accent = pick("--cuqui-accent", "#da9a63");
-
-  // Scope each well-known site's native CSS design tokens to matching polarity so
-  // contrast, thumbnails, players, and code blocks remain crisp and non-intrusive.
-  const ytRoot = isLight ? "html:not([dark])" : "html[dark]";
-  const ghRoot = isLight ? 'html[data-color-mode="light"], html[data-color-mode="auto"]' : 'html[data-color-mode="dark"], html[data-color-mode="auto"]';
-  const darkCheck = isLight ? "@media (prefers-color-scheme: light)" : "@media (prefers-color-scheme: dark)";
-
-  const css = `
-    /* Cuqui Website Theme Sync — curated design-token tinting for well-known sites */
-    @-moz-document domain("youtube.com") {
-      @media (forced-colors: none) {
-        ${ytRoot} {
-          --yt-spec-base-background: ${bg} !important;
-          --yt-spec-raised-background: ${surface} !important;
-          --yt-spec-menu-background: ${elevated} !important;
-          --yt-spec-general-background-a: ${bg} !important;
-          --yt-spec-general-background-b: ${surface} !important;
-          --yt-spec-general-background-c: ${surface} !important;
-          --yt-spec-additive-background: ${hover} !important;
-          --yt-spec-badge-chip-background: ${hover} !important;
-          --yt-spec-10-percent-layer: ${border} !important;
-          --yt-spec-text-primary: ${ink} !important;
-          --yt-spec-text-secondary: ${muted} !important;
-          --yt-spec-call-to-action: ${accent} !important;
-        }
-        ${ytRoot} body,
-        ${ytRoot} ytd-app,
-        ${ytRoot} #masthead-container,
-        ${ytRoot} ytd-masthead,
-        ${ytRoot} #guide-content,
-        ${ytRoot} ytd-mini-guide-renderer,
-        ${ytRoot} ytd-mini-guide-entry-renderer,
-        ${ytRoot} #chips-wrapper {
-          background-color: ${bg} !important;
-        }
-        ${ytRoot} ytd-masthead #background {
-          background-color: ${bg} !important;
-        }
-        ${ytRoot} #search-form #container,
-        ${ytRoot} .ytSearchboxComponentInputBox {
-          background-color: ${surface} !important;
-          border-color: ${border} !important;
-        }
-      }
-    }
-
-    @-moz-document domain("github.com") {
-      @media (forced-colors: none) {
-        ${ghRoot} {
-          --bgColor-default: ${bg} !important;
-          --bgColor-muted: ${surface} !important;
-          --bgColor-inset: ${surface} !important;
-          --bgColor-neutral-muted: ${hover} !important;
-          --borderColor-default: ${border} !important;
-          --borderColor-muted: ${border} !important;
-          --fgColor-default: ${ink} !important;
-          --fgColor-muted: ${muted} !important;
-          --fgColor-accent: ${accent} !important;
-          --color-canvas-default: ${bg} !important;
-          --color-canvas-subtle: ${surface} !important;
-          --color-header-bg: ${surface} !important;
-        }
-      }
-    }
-
-    @-moz-document domain("reddit.com") {
-      @media (forced-colors: none) {
-        ${darkCheck} {
-          :root, html, body {
-            --color-neutral-background: ${bg} !important;
-            --color-neutral-background-weak: ${surface} !important;
-            --color-neutral-background-medium: ${surface} !important;
-            --color-neutral-background-strong: ${elevated} !important;
-            --color-neutral-background-hover: ${hover} !important;
-            --color-secondary-background: ${surface} !important;
-            --color-neutral-border: ${border} !important;
-            --color-neutral-border-weak: ${border} !important;
-            --color-neutral-content: ${ink} !important;
-            --color-neutral-content-weak: ${muted} !important;
-            background-color: ${bg} !important;
-          }
-        }
-      }
-    }
-
-    @-moz-document domain("wikipedia.org") {
-      @media (forced-colors: none) {
-        ${darkCheck} {
-          :root, html, body {
-            --background-color-base: ${bg} !important;
-            --background-color-neutral-subtle: ${surface} !important;
-            --background-color-neutral: ${hover} !important;
-            --border-color-subtle: ${border} !important;
-            --border-color-base: ${border} !important;
-            --color-base: ${ink} !important;
-            --color-subtle: ${muted} !important;
-            --color-progressive: ${accent} !important;
-            background-color: ${bg} !important;
-          }
-          .mw-page-container, .vector-header-container, .vector-sticky-header {
-            background-color: ${bg} !important;
-          }
-        }
-      }
-    }
-
-    @-moz-document domain("chatgpt.com") {
-      @media (forced-colors: none) {
-        ${darkCheck} {
-          :root, html, body {
-            --main-surface-primary: ${bg} !important;
-            --main-surface-secondary: ${surface} !important;
-            --main-surface-tertiary: ${hover} !important;
-            --sidebar-surface-primary: ${surface} !important;
-            --sidebar-surface-secondary: ${hover} !important;
-            --composer-surface: ${surface} !important;
-            --border-light: ${border} !important;
-            --text-primary: ${ink} !important;
-            --text-secondary: ${muted} !important;
-          }
-        }
-      }
-    }
-
-    @-moz-document domain("claude.ai") {
-      @media (forced-colors: none) {
-        ${darkCheck} {
-          body {
-            background-color: ${bg} !important;
-          }
-        }
-      }
-    }
-
-    @-moz-document domain("discord.com") {
-      @media (forced-colors: none) {
-        ${darkCheck} {
-          :root, .theme-dark, .theme-light {
-            --background-primary: ${bg} !important;
-            --background-secondary: ${surface} !important;
-            --background-secondary-alt: ${surface} !important;
-            --background-tertiary: ${bg} !important;
-            --bg-base-primary: ${bg} !important;
-            --bg-base-secondary: ${surface} !important;
-            --bg-base-tertiary: ${bg} !important;
-            --channeltextarea-background: ${surface} !important;
-          }
-        }
-      }
-    }
-
-    @-moz-document domain("twitch.tv") {
-      @media (forced-colors: none) {
-        ${darkCheck} {
-          :root, body {
-            --color-background-base: ${surface} !important;
-            --color-background-body: ${bg} !important;
-            --color-background-alt: ${surface} !important;
-            --color-background-alt-2: ${hover} !important;
-            --color-background-top-nav-default: ${surface} !important;
-            --color-border-base: ${border} !important;
-          }
-        }
-      }
-    }
-
-    @-moz-document domain("open.spotify.com") {
-      @media (forced-colors: none) {
-        ${darkCheck} {
-          :root, body {
-            --background-base: ${bg} !important;
-            --background-highlight: ${surface} !important;
-            --background-elevated-base: ${surface} !important;
-            --background-elevated-highlight: ${hover} !important;
-            background-color: ${bg} !important;
-          }
-        }
-      }
-    }
-
-    @-moz-document domain("duckduckgo.com") {
-      @media (forced-colors: none) {
-        ${darkCheck} {
-          :root, html, body {
-            --theme-bg-home: ${bg} !important;
-            --theme-bg-results: ${bg} !important;
-            --theme-bg-header: ${surface} !important;
-            --theme-bg-card: ${surface} !important;
-            background-color: ${bg} !important;
-          }
-        }
-      }
-    }
-
-    @-moz-document domain("x.com"), domain("twitter.com") {
-      @media (forced-colors: none) {
-        ${darkCheck} {
-          html, body {
-            background-color: ${bg} !important;
-          }
-        }
-      }
-    }
-
-    @-moz-document url-prefix("https://www.google.com/search"), url-prefix("https://www.google.co.") {
-      @media (forced-colors: none) {
-        ${darkCheck} {
-          html, body, #searchform, .sfbg, #appbar, #top_nav, .appbar, #fbar, footer {
-            background-color: ${bg} !important;
-          }
-          .RNNXgb {
-            background-color: ${surface} !important;
-            border-color: ${border} !important;
-          }
-        }
-      }
-    }
-  `;
+  const pick = name => cs.getPropertyValue(name).trim();
+  const css = buildWebsiteThemeCSS({
+    canvas: pick("--cuqui-canvas"),
+    canvasMid: pick("--cuqui-canvas-mid"),
+    elevated: pick("--cuqui-elevated-bg"),
+    hover: pick("--cuqui-hover-bg"),
+    border: pick("--cuqui-border"),
+    borderSubtle: pick("--cuqui-border-subtle"),
+    ink: pick("--cuqui-ink"),
+    inkSecondary: pick("--cuqui-ink-secondary"),
+    inkMuted: pick("--cuqui-ink-muted"),
+    accent: pick("--cuqui-accent"),
+  }, isLight);
 
   const uri = Services.io.newURI("data:text/css;charset=utf-8," + encodeURIComponent(css));
   if (websiteThemeSheet?.equals(uri)) return;

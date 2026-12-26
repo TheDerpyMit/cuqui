@@ -25,6 +25,7 @@ MOZ_SRC_FILES += [
     "CuquiTabSnap.sys.mjs",
     "CuquiTypingEvent.sys.mjs",
     "CuquiUpdates.sys.mjs",
+    "CuquiWebsiteThemes.sys.mjs",
     "CuquiWindowsDefault.sys.mjs",
 ]
 
