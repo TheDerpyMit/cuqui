@@ -725,7 +725,7 @@ function createSearch(win, openSettings) {
     ["Spaces", "workspace workspaces tab groups", () => openSettings("#spaces")],
     ["Sounds", "keyboard typing browser audio volume effects", () => openSettings("#sounds")],
     ["Performance", "ram cpu memory profiler sleep inactive tabs lightweight", () => openSettings("#performance")],
-    ["Tweaks", "spotify ad block adblock unlockify snapchat web chrome compatibility behind the overlay popup", () => openSettings("#tweaks")],
+    ["Tweaks", "spotify ad block adblock unlockify snapchat web chrome compatibility behind the overlay popup inertia smooth scroll", () => openSettings("#tweaks")],
     ["Updates", "version update build gecko", () => openSettings("#updates")],
     ["What’s new", "release notes changelog updates changes fixes added removed", () => win.openTrustedLinkIn("chrome://cuqui/content/webui/index.html?page=whats-new", "tab")],
     ["General & privacy", "setup onboarding preferences attribution licenses", () => openSettings("#browser")],

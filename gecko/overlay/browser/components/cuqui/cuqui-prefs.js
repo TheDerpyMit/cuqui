@@ -107,6 +107,8 @@ pref("trailhead.firstrun.didSeeAboutWelcome", true);
 pref("cuqui.tabSnap", true);
 pref("cuqui.quickSearch", "{}");
 pref("cuqui.behindTheOverlay", false);
+pref("cuqui.inertiaScroll", false);
+pref("cuqui.inertiaGlide", "medium");
 pref("cuqui.themeWebsites", true);
 pref("cuqui.lastWhatsNewVersion", "");
 pref("general.smoothScroll", true);

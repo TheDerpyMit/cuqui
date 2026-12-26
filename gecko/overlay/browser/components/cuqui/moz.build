@@ -19,6 +19,8 @@ MOZ_SRC_FILES += [
     "CuquiResources.sys.mjs",
     "CuquiSearch.sys.mjs",
     "CuquiSearchGlass.sys.mjs",
+    "CuquiSmoothScroll.sys.mjs",
+    "CuquiSmoothScrollChild.sys.mjs",
     "CuquiSpaces.sys.mjs",
     "CuquiSpotify.sys.mjs",
     "CuquiSpotifyChild.sys.mjs",

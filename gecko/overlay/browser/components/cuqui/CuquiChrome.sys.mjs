@@ -13,6 +13,7 @@ import { CuquiAddons } from "moz-src:///browser/components/cuqui/CuquiAddons.sys
 import { attachBangs, matchBang } from "moz-src:///browser/components/cuqui/CuquiBangs.sys.mjs";
 import { CuquiBrowserEffects } from "moz-src:///browser/components/cuqui/CuquiBrowserEffects.sys.mjs";
 import { registerSpotify } from "moz-src:///browser/components/cuqui/CuquiSpotify.sys.mjs";
+import { registerSmoothScroll } from "moz-src:///browser/components/cuqui/CuquiSmoothScroll.sys.mjs";
 import { CuquiKeyboard } from "moz-src:///browser/components/cuqui/CuquiKeyboard.sys.mjs";
 import { installLiquidGlass } from "moz-src:///browser/components/cuqui/CuquiLiquidGlass.sys.mjs";
 import { CuquiResources } from "moz-src:///browser/components/cuqui/CuquiResources.sys.mjs";
@@ -797,6 +798,11 @@ function buildStateSnapshot(win) {
     rustVersion: CuquiNative.version(),
     unlockify: !Services.prefs.getBoolPref(SNAPCHAT_DISABLED, true),
     spotifyAdBlock: Services.prefs.getBoolPref("cuqui.spotifyAdBlock", false),
+    inertiaScroll: Services.prefs.getBoolPref("cuqui.inertiaScroll", false),
+    inertiaGlide: (() => {
+      const g = Services.prefs.getStringPref("cuqui.inertiaGlide", "medium");
+      return ["slow", "medium", "long"].includes(g) ? g : "medium";
+    })(),
     behindTheOverlay: Services.prefs.getBoolPref("cuqui.behindTheOverlay", false),
     idleSleepMs: Services.prefs.getIntPref("cuqui.idleSleepMs", 300000),
   };
@@ -1644,6 +1650,18 @@ function attachWebUIBridge(doc) {
     setSpotifyAdBlock(enabled) {
       if (typeof enabled !== "boolean" || !settingsOwner(true)) return;
       Services.prefs.setBoolPref("cuqui.spotifyAdBlock", enabled);
+      broadcastState();
+    },
+
+    setInertiaScroll(enabled) {
+      if (typeof enabled !== "boolean" || !settingsOwner(true)) return;
+      Services.prefs.setBoolPref("cuqui.inertiaScroll", enabled);
+      broadcastState();
+    },
+
+    setInertiaGlide(glide) {
+      if (!["slow", "medium", "long"].includes(glide) || !settingsOwner(true)) return;
+      Services.prefs.setStringPref("cuqui.inertiaGlide", glide);
       broadcastState();
     },
 
@@ -3596,6 +3614,7 @@ export const CuquiChrome = {
       cursorsLoaded = true;
     }
     try { registerSpotify(); } catch (error) { console.warn("Cuqui Spotify unavailable", error); }
+    try { registerSmoothScroll(); } catch (error) { console.warn("Cuqui SmoothScroll unavailable", error); }
     CuquiKeyboard.init(win);
     win.__cuquiRemoveLiquidGlass = installLiquidGlass(win);
     CuquiResources.init(win);

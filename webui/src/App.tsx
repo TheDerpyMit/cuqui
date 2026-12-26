@@ -470,6 +470,8 @@ export function App() {
                 rustVersion={geckoState.rustVersion}
                 unlockify={geckoState.unlockify}
                 spotifyAdBlock={geckoState.spotifyAdBlock}
+                inertiaScroll={geckoState.inertiaScroll}
+                inertiaGlide={geckoState.inertiaGlide}
                 behindTheOverlay={geckoState.behindTheOverlay}
                 idleSleepMs={geckoState.idleSleepMs}
                 onSelectIdleSleepMs={(ms) => {

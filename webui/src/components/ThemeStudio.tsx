@@ -58,6 +58,8 @@ interface ThemeStudioProps extends SpaceProps {
   rustVersion?: string;
   unlockify?: boolean;
   spotifyAdBlock?: boolean;
+  inertiaScroll?: boolean;
+  inertiaGlide?: 'slow' | 'medium' | 'long';
   behindTheOverlay?: boolean;
   idleSleepMs?: number;
   onSelectIdleSleepMs?: (ms: number) => void;
@@ -176,6 +178,8 @@ export function ThemeStudio({
   rustVersion = 'cuqui-core 0.1.0',
   unlockify = false,
   spotifyAdBlock = false,
+  inertiaScroll = false,
+  inertiaGlide = 'medium',
   behindTheOverlay = false,
   idleSleepMs = 300_000,
   onSelectIdleSleepMs,
@@ -485,6 +489,25 @@ export function ThemeStudio({
         {category.id === 'sounds' && <KeyboardSoundSettings />}
         {category.id === 'updates' && <UpdateSettings windows={!!windows} onNavigate={onNavigate} />}
         {category.id === 'tweaks' && <>
+          <label>
+            <span>Force Inertia Smooth Scroll<small>Apply buttery Lenis-style inertia scrolling to every website using frame-rate-independent momentum. Respects Ctrl/Meta zoom, reduced motion, and nested scroll areas.</small></span>
+            <input type="checkbox" role="switch" aria-label="Force Inertia Smooth Scroll" checked={inertiaScroll}
+              onChange={event => window.cuquiGecko?.setInertiaScroll?.(event.target.checked)} />
+          </label>
+          {inertiaScroll && (
+            <label>
+              <span>Scroll glide<small>How long scrolling coasts and settles after you stop moving the wheel.</small></span>
+              <select
+                aria-label="Scroll glide"
+                value={inertiaGlide}
+                onChange={event => window.cuquiGecko?.setInertiaGlide?.(event.target.value as 'slow' | 'medium' | 'long')}
+              >
+                <option value="slow">Slow</option>
+                <option value="medium">Medium</option>
+                <option value="long">Long</option>
+              </select>
+            </label>
+          )}
           <label>
             <span>Spotify AD-Block<small>Hide display ads and mute detected ads on open.spotify.com. Ads may still play silently. Embedded players are excluded.</small></span>
             <input type="checkbox" role="switch" aria-label="Spotify AD-Block" checked={spotifyAdBlock}
