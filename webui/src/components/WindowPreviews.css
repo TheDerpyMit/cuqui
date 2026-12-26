@@ -91,3 +91,74 @@
 .preferences .pure-tint-row button[aria-pressed="true"] {
   outline: 2px solid #fff; outline-offset: 2px;
 }
+
+.density-choices > div {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.density-choices .layout-caption small {
+  margin-top: 2px;
+  font-weight: 400;
+  font-size: 11px;
+}
+.mini-density {
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px;
+  height: clamp(92px, 16cqi, 118px);
+}
+.mini-density .mini-tabs {
+  width: 82%;
+  flex-direction: row;
+  gap: 4px;
+}
+.mini-density .mini-tabs > span {
+  flex: 1;
+  padding: 5px 6px;
+}
+.mini-density .mini-urlbar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 15px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--bg-canvas-mid);
+  border: 1px solid var(--border-glass-subtle);
+}
+.mini-density .mini-urlbar i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: .5;
+  flex: none;
+}
+.mini-density .mini-urlbar span {
+  flex: 1;
+  height: 3px;
+  border-radius: 3px;
+  background: currentColor;
+  opacity: .35;
+}
+.mini-density[data-compact="true"] {
+  gap: 3px;
+  padding: 5px 7px 7px;
+}
+.mini-density[data-compact="true"] .mini-tabs > span {
+  padding: 2.5px 5px;
+}
+.mini-density[data-compact="true"] .mini-tabs i {
+  width: 4px;
+  height: 4px;
+}
+.mini-density[data-compact="true"] .mini-urlbar {
+  height: 10px;
+  padding: 0 5px;
+}
+.mini-density[data-compact="true"] .mini-urlbar i {
+  width: 3.5px;
+  height: 3.5px;
+}
+.mini-density[data-compact="true"] .mini-document {
+  padding: 12px 10px;
+}

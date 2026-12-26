@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Check, Plus, Palette, PanelTop, House, Layers, Gauge, Volume2, Download, SlidersHorizontal, Settings, ChevronRight } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronDown, Plus, Palette, PanelTop, House, Layers, Gauge, Search, Volume2, Download, SlidersHorizontal, Settings, ChevronRight } from 'lucide-react';
 import type { AppearancePatch, FirefoxThemeState, SavedTheme } from '../bridge/gecko';
 import { CustomActions, EffectGallery } from './Effects';
-import { LayoutPicker, GlassPreview } from './WindowPreviews';
+import { LayoutPicker, DensityPicker, GlassPreview } from './WindowPreviews';
 import { CustomizationFileActions } from './CustomizationFileActions';
 import { CursorSettings } from './CursorSettings';
 import { UpdateSettings } from './UpdateSettings';
@@ -17,6 +17,7 @@ import {
 
 import { SpaceSettings, type SpaceProps } from './SpaceSettings';
 import { ResourcePanel } from './ResourcePanel';
+import { QuickSearchSettings } from './QuickSearchSettings';
 
 interface ThemeStudioProps extends SpaceProps {
   frameless?: boolean;
@@ -27,6 +28,7 @@ interface ThemeStudioProps extends SpaceProps {
   effects?: SavedEffect[];
   shader: ShaderMood;
   layout: ChromeLayout;
+  compactDensity?: boolean;
   shaderPaused: boolean;
   onSelectShader: (s: ShaderMood) => void;
   onSelectLayout: (l: ChromeLayout) => void;
@@ -38,6 +40,8 @@ interface ThemeStudioProps extends SpaceProps {
   showSpaces?: boolean;
   pureGlass?: boolean;
   pureFrost?: number;
+  pureBlur?: number;
+  reactiveGlass?: boolean;
   pureTint?: string;
   liveGlass?: AppearancePatch['liveGlass'];
   glassRadius?: number;
@@ -46,6 +50,7 @@ interface ThemeStudioProps extends SpaceProps {
   frostTint?: number;
   windows?: boolean;
   preferCuquiTheme?: boolean;
+  themeWebsites?: boolean;
   firefoxTheme?: FirefoxThemeState;
   lightweight?: boolean;
   onAppearance?: (patch: AppearancePatch) => void;
@@ -53,8 +58,13 @@ interface ThemeStudioProps extends SpaceProps {
   rustVersion?: string;
   unlockify?: boolean;
   spotifyAdBlock?: boolean;
+  behindTheOverlay?: boolean;
   idleSleepMs?: number;
   onSelectIdleSleepMs?: (ms: number) => void;
+  startOptions?: string;
+  onChangeStartOptions?: (json: string) => void;
+  quickSearchOptions?: string;
+  onChangeQuickSearchOptions?: (json: string) => void;
   onNavigate?: (url: string) => void;
 }
 
@@ -64,6 +74,7 @@ const CATEGORIES = [
   { id: 'layout', label: 'Layout & window', icon: PanelTop, group: 'Personalization' },
   { id: 'new-tab', label: 'New tab', icon: House, group: 'Personalization' },
   { id: 'spaces', label: 'Spaces', icon: Layers, group: 'Personalization' },
+  { id: 'quick-search', label: 'Quick search', icon: Search, group: 'Personalization' },
   { id: 'sounds', label: 'Sounds', icon: Volume2, group: 'Personalization' },
   { id: 'performance', label: 'Performance', icon: Gauge, group: 'Browser' },
   { id: 'tweaks', label: 'Tweaks', icon: SlidersHorizontal, group: 'Browser' },
@@ -77,11 +88,81 @@ function readCategory(): CategoryId {
   return CATEGORIES.find(item => item.id === hash)?.id ?? 'appearance';
 }
 
+const ATTRIBUTIONS = [
+  {
+    name: 'Mozilla Firefox & Gecko',
+    role: 'Browser rendering engine, native tab strip, split view, tab groups, and security architecture.',
+    license: 'MPL-2.0',
+    url: 'https://www.mozilla.org/en-US/MPL/2.0/',
+  },
+  {
+    name: 'Torii',
+    role: 'New Tab layout model, widget rendering, and storage adapters adapted for Cuqui.',
+    license: 'MIT',
+    url: 'https://github.com/dvmnum/torii',
+  },
+  {
+    name: 'GridStack',
+    role: 'Drag-and-drop responsive grid engine powering New Tab widget placement.',
+    license: 'MIT',
+    url: 'https://gridstackjs.com/',
+  },
+  {
+    name: 'Rust & windows-rs',
+    role: 'Native FFI core (cuqui-core, cuqui-ffi) and Windows Composition desktop backdrop.',
+    license: 'MIT / Apache-2.0',
+    url: 'https://github.com/microsoft/windows-rs',
+  },
+  {
+    name: 'rust-glass',
+    role: 'Optical Liquid Glass tone calibration, edge lighting, and spring physics reference.',
+    license: 'MIT / Apache-2.0',
+    url: 'https://github.com/MasterKPG/rust-glass',
+  },
+  {
+    name: 'React & Vite',
+    role: 'Cuqui WebUI interface framework and production bundling toolchain.',
+    license: 'MIT',
+    url: 'https://react.dev/',
+  },
+  {
+    name: 'Paper Shaders',
+    role: 'Ambient GPU WebGL shader backdrops for Cuqui themes.',
+    license: 'MIT',
+    url: 'https://github.com/paper-design/shaders',
+  },
+  {
+    name: 'Lucide Icons',
+    role: 'Interface iconography across Settings, Start Page, and browser chrome.',
+    license: 'ISC',
+    url: 'https://lucide.dev/',
+  },
+  {
+    name: 'Motion',
+    role: 'Fluid UI animations and reduced-motion accessibility primitives.',
+    license: 'MIT',
+    url: 'https://motion.dev/',
+  },
+  {
+    name: 'Color.js',
+    role: 'Perceptual color space and contrast calculations for Cuqui themes.',
+    license: 'MIT',
+    url: 'https://colorjs.io/',
+  },
+  {
+    name: 'Google Fonts',
+    role: 'Bundled Inter, League Spartan, Montserrat, Playfair Display, Roboto Mono, and Italianno typefaces.',
+    license: 'OFL-1.1',
+    url: 'https://fonts.google.com/',
+  },
+] as const;
+
 export function ThemeStudio({
   themeId = 'midnight-atlas',
   onSelectTheme,
   shader, effects,
   layout,
+  compactDensity = false,
   shaderPaused,
   onSelectShader,
   onSelectLayout,
@@ -89,18 +170,39 @@ export function ThemeStudio({
   onReplayOnboarding,
   geckoMode = false,
   spaces, activeSpace, onSelectSpace, onChangeSpaces, frameless,
-  lightweight = false, tabSnap = true, smoothScroll = true, showSpaces, pureGlass = false, pureFrost = 55, pureTint = '#101116', liveGlass, glassRadius = 14, glassFollowTheme = true, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
-  firefoxTheme, preferCuquiTheme = true, savedThemes = [], customId,
+  lightweight = false, tabSnap = true, smoothScroll = true, showSpaces, pureGlass = false, pureFrost = 35, pureBlur = 14, reactiveGlass = true, pureTint = '#101116', liveGlass, glassRadius = 14, glassFollowTheme = true, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
+  firefoxTheme, preferCuquiTheme = true, themeWebsites = true, savedThemes = [], customId,
   nativeRustLoaded = false,
   rustVersion = 'cuqui-core 0.1.0',
   unlockify = false,
   spotifyAdBlock = false,
+  behindTheOverlay = false,
   idleSleepMs = 300_000,
   onSelectIdleSleepMs,
+  startOptions = '{}',
+  onChangeStartOptions,
+  quickSearchOptions = '{}',
+  onChangeQuickSearchOptions,
   onNavigate,
 }: ThemeStudioProps) {
+  const parsedStartOptions = (() => {
+    try {
+      const parsed = JSON.parse(startOptions || '{}');
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  })() as { showCustomizeButton?: boolean; showSettingsButton?: boolean; [key: string]: unknown };
+  const showCustomizeButton = parsedStartOptions.showCustomizeButton !== false;
+  const showSettingsButton = parsedStartOptions.showSettingsButton !== false;
+  const updateStartOption = (patch: { showCustomizeButton?: boolean; showSettingsButton?: boolean }) => {
+    const next = JSON.stringify({ ...parsedStartOptions, ...patch });
+    onChangeStartOptions?.(next);
+  };
   const selectedTheme = savedThemes.find(t => t.id === customId);
   const [selected, setSelected] = useState<CategoryId>(() => geckoMode ? readCategory() : 'appearance');
+  const [overlayBusy, setOverlayBusy] = useState(false);
+  const [overlayError, setOverlayError] = useState<string | null>(null);
   const content = useRef<HTMLDivElement>(null);
   const categories = CATEGORIES.filter(item => {
     if (item.id === 'spaces') return !!onChangeSpaces;
@@ -155,10 +257,6 @@ export function ThemeStudio({
             </div>
           ))}
         </nav>
-        <div className="settings-sidebar-footer">
-          <span className="settings-engine-dot" data-loaded={nativeRustLoaded} />
-          <div>Cuqui Browser<small>{nativeRustLoaded ? 'Native engine loaded' : 'Browser settings'}</small></div>
-        </div>
       </aside>
       <div className="settings-content" ref={content}>
       <section className="preferences-body" key={category.id} aria-labelledby={category.id}>
@@ -174,6 +272,11 @@ export function ThemeStudio({
           <span>Use Cuqui theme throughout<small>Apply Cuqui colors across browser controls and internal pages, overriding the Firefox theme.</small></span>
           <input type="checkbox" role="switch" checked={preferCuquiTheme}
             onChange={event => onAppearance({ preferCuquiTheme: event.target.checked })} />
+        </label>}
+        {onAppearance && !firefoxTheme?.active && <label>
+          <span>Match supported websites to theme<small>Gently tint well-known sites (YouTube, GitHub, Reddit, Wikipedia, ChatGPT, Discord, Spotify, Twitch, Google Search) using your active Cuqui theme colors.</small></span>
+          <input type="checkbox" role="switch" checked={themeWebsites}
+            onChange={event => onAppearance({ themeWebsites: event.target.checked })} />
         </label>}
         {firefoxTheme?.active ? (
           <p className="theme-override-note" role="status">
@@ -233,6 +336,12 @@ export function ThemeStudio({
         </>}
         {category.id === 'layout' && <>
         <LayoutPicker layout={layout} select={onSelectLayout} />
+        {onAppearance && (
+          <DensityPicker
+            compact={compactDensity}
+            select={compact => onAppearance({ compactDensity: compact })}
+          />
+        )}
         {onAppearance && <>
           <label>Frameless mode (Ctrl + Alt + F)
             <input type="checkbox" role="switch" checked={frameless}
@@ -280,14 +389,29 @@ export function ThemeStudio({
               onChange={e => onAppearance({ pureTint: e.target.value })} />
           </div>
         </div>}
-        {windows && onAppearance && pureGlass && <label>
-          <span>Frost<small>Higher values make the glass denser and blur Cuqui panels more.</small></span>
-          <span className="window-transparency-control">
-            <input type="range" min={0} max={100} value={pureFrost} aria-label="Frost"
-              aria-valuetext={pureFrost + '%'} onChange={e => onAppearance({ pureFrost: e.target.valueAsNumber })} />
-            <span aria-hidden="true">{pureFrost}%</span>
-          </span>
-        </label>}
+        {windows && onAppearance && pureGlass && <>
+          <label>
+            <span>Desktop blur radius<small>True GPU blur radius over the live Windows desktop (0px = crystal clear glass).</small></span>
+            <span className="window-transparency-control">
+              <input type="range" min={0} max={45} value={pureBlur} aria-label="Desktop blur radius"
+                aria-valuetext={pureBlur + ' pixels'} onChange={e => onAppearance({ pureBlur: e.target.valueAsNumber })} />
+              <span aria-hidden="true">{pureBlur}px</span>
+            </span>
+          </label>
+          <label>
+            <span>Frost density<small>Higher values make the glass tint denser and blur UI panels more.</small></span>
+            <span className="window-transparency-control">
+              <input type="range" min={0} max={100} value={pureFrost} aria-label="Frost density"
+                aria-valuetext={pureFrost + '%'} onChange={e => onAppearance({ pureFrost: e.target.valueAsNumber })} />
+              <span aria-hidden="true">{pureFrost}%</span>
+            </span>
+          </label>
+          <label>
+            <span>Reactive Liquid Glass<small>Button-only optical exposure glints and elastic spring physics while Pure Glass is on.</small></span>
+            <input type="checkbox" role="switch" checked={reactiveGlass}
+              onChange={e => onAppearance({ reactiveGlass: e.target.checked })} />
+          </label>
+        </>}
         {windows && onAppearance && liveGlass && !pureGlass && <>
           <label>Follow browser theme
             <input type="checkbox" role="switch" checked={glassFollowTheme}
@@ -312,6 +436,13 @@ export function ThemeStudio({
         </label>}
           <SpaceSettings {...{spaces, activeSpace, onSelectSpace, onChangeSpaces}} />
         </>}
+        {category.id === 'quick-search' && (
+          <QuickSearchSettings
+            value={quickSearchOptions}
+            onChange={onChangeQuickSearchOptions}
+            geckoMode={geckoMode}
+          />
+        )}
         {category.id === 'new-tab' && <>
         <EffectGallery themeId={themeId} shader={shader} effects={effects} select={onSelectShader}
           colors={firefoxTheme?.active || customId ? firefoxTheme?.shaderColors : undefined}
@@ -319,17 +450,40 @@ export function ThemeStudio({
         <label><span>Animate background{lightweight && <small>Paused by lightweight mode</small>}</span>
           <input type="checkbox" role="switch" disabled={lightweight} checked={!lightweight && !shaderPaused} onChange={onToggleShaderPause} />
         </label>
+        <button type="button" onClick={() => {
+          if (window.cuquiGecko?.openNewTabCustomize) {
+            window.cuquiGecko.openNewTabCustomize();
+          } else {
+            onNavigate?.('cuqui://start');
+          }
+        }}>
+          <span>Customize New Tab widgets<small>Open a new tab with the widget layout and editor panel open.</small></span>
+          <ArrowUpRight size={16} />
+        </button>
+        {onChangeStartOptions && <>
+          <label>
+            <span>Show Customize button on New Tab<small>Show the Customize button in the bottom-right corner of the Start Page.</small></span>
+            <input type="checkbox" role="switch" checked={showCustomizeButton}
+              onChange={e => updateStartOption({ showCustomizeButton: e.target.checked })} />
+          </label>
+          <label>
+            <span>Show Settings button on New Tab<small>Show the Settings cog in the bottom-right corner of the Start Page.</small></span>
+            <input type="checkbox" role="switch" checked={showSettingsButton}
+              onChange={e => updateStartOption({ showSettingsButton: e.target.checked })} />
+          </label>
         </>}
-        {category.id === 'performance' && onSelectIdleSleepMs && <>
-          {onAppearance && <label>
-            <span>Lightweight mode<small>Use a static background and reduce blur to save GPU work.</small></span>
-            <input type="checkbox" role="switch" checked={lightweight}
-              onChange={event => onAppearance({ lightweight: event.target.checked })} />
-          </label>}
-          <ResourcePanel windows={windows} idleSleepMs={idleSleepMs} onSelectIdleSleepMs={onSelectIdleSleepMs} />
         </>}
+        {category.id === 'performance' && onSelectIdleSleepMs && (
+          <ResourcePanel
+            windows={windows}
+            lightweight={lightweight}
+            onAppearance={onAppearance}
+            idleSleepMs={idleSleepMs}
+            onSelectIdleSleepMs={onSelectIdleSleepMs}
+          />
+        )}
         {category.id === 'sounds' && <KeyboardSoundSettings />}
-        {category.id === 'updates' && <UpdateSettings windows={!!windows} />}
+        {category.id === 'updates' && <UpdateSettings windows={!!windows} onNavigate={onNavigate} />}
         {category.id === 'tweaks' && <>
           <label>
             <span>Spotify AD-Block<small>Hide display ads and mute detected ads on open.spotify.com. Ads may still play silently. Embedded players are excluded.</small></span>
@@ -341,8 +495,46 @@ export function ThemeStudio({
             <input type="checkbox" role="switch" aria-label="Unlockify" checked={unlockify}
               onChange={event => window.cuquiGecko?.setUnlockify(event.target.checked)} />
           </label>
+          <label>
+            <span>
+              Behind The Overlay
+              <small>
+                {overlayBusy
+                  ? 'Updating Behind The Overlay add-on from Mozilla Add-ons…'
+                  : overlayError
+                    ? overlayError
+                    : 'Install and enable the Behind The Overlay Firefox add-on to close intrusive signup/login overlays with one click or Ctrl + Shift + X.'}
+              </small>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label="Behind The Overlay"
+              disabled={overlayBusy}
+              checked={behindTheOverlay}
+              onChange={async event => {
+                const next = event.target.checked;
+                setOverlayBusy(true);
+                setOverlayError(null);
+                try {
+                  const res = await window.cuquiGecko?.setBehindTheOverlay?.(next);
+                  if (res && !res.ok) {
+                    setOverlayError('Could not download Behind The Overlay from Mozilla Add-ons. Check your connection and try again.');
+                  }
+                } catch {
+                  setOverlayError('Could not update Behind The Overlay right now.');
+                } finally {
+                  setOverlayBusy(false);
+                }
+              }}
+            />
+          </label>
         </>}
         {category.id === 'browser' && <>
+        {onNavigate && <button type="button" onClick={() => onNavigate('cuqui://whats-new')}>
+          <span>What’s new in Cuqui<small>See the latest release highlights, changes, fixes, and removals.</small></span>
+          <ArrowUpRight size={16} />
+        </button>}
         {onNavigate && <button onClick={() => onNavigate('about:preferences')}>
           Gecko Settings <ArrowUpRight size={16} />
         </button>}
@@ -352,7 +544,41 @@ export function ThemeStudio({
           <button onClick={() => onNavigate('about:addons')}>Extensions and themes <ArrowUpRight size={16} /></button>
         </>}
         <button onClick={onReplayOnboarding}>Run setup again <ArrowUpRight size={16} /></button>
-        <small>{rustVersion} · {nativeRustLoaded ? 'Native engine loaded' : 'Preview'}</small>
+        <details className="attribution-card">
+          <summary>
+            <span>
+              <strong>Attribution &amp; open-source licenses</strong>
+              <small>Projects, libraries, and licenses that help power Cuqui Browser.</small>
+            </span>
+            <ChevronDown size={16} className="attribution-chevron" aria-hidden="true" />
+          </summary>
+          <ul className="attribution-list">
+            {ATTRIBUTIONS.map(item => (
+              <li key={item.name} className="attribution-item">
+                <div>
+                  <div className="attribution-head">
+                    <strong>{item.name}</strong>
+                    <span className="attribution-license">{item.license}</span>
+                  </div>
+                  <small>{item.role}</small>
+                </div>
+                {onNavigate && (
+                  <button
+                    type="button"
+                    className="attribution-link"
+                    aria-label={`Open ${item.name} website`}
+                    onClick={() => onNavigate(item.url)}
+                  >
+                    <ArrowUpRight size={14} aria-hidden="true" />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <footer className="attribution-footer">
+            <small>Cuqui Browser itself is licensed under MPL-2.0. {rustVersion} · {nativeRustLoaded ? 'Native engine loaded' : 'Preview'}</small>
+          </footer>
+        </details>
         </>}
       </section>
       </div>

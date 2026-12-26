@@ -2,7 +2,7 @@ import { ChromeLayout, GlassDensity, ShaderMood, ThemeId } from '../data/themes'
 import { CuquiSpace, DEFAULT_SPACES, QuickShortcut } from '../data/customize';
 
 export type SpaceKey = string;
-export type GeckoPageMode = 'start' | 'theme' | 'welcome' | 'reading';
+export type GeckoPageMode = 'start' | 'theme' | 'welcome' | 'reading' | 'whats-new';
 
 export type CuquiUpdateResult =
   | { status: 'available'; offer: number }
@@ -65,13 +65,17 @@ export interface CuquiGeckoState {
   effects?: import('../data/themes').SavedEffect[];
   shader: ShaderMood;
   layout: ChromeLayout;
+  compactDensity: boolean;
   tabSnap: boolean;
   smoothScroll: boolean;
   showSpaces: boolean;
   frameless: boolean;
   startOptions: string;
+  quickSearchOptions: string;
   pureGlass: boolean;
   pureFrost: number;
+  pureBlur: number;
+  reactiveGlass: boolean;
   pureTint: string;
   liveGlass: boolean;
   glassRadius: number;
@@ -80,6 +84,7 @@ export interface CuquiGeckoState {
   frostTint: number;
   windows: boolean;
   preferCuquiTheme: boolean;
+  themeWebsites: boolean;
   lightweight: boolean;
   shaderPaused: boolean;
   activeSpace: SpaceKey;
@@ -89,6 +94,7 @@ export interface CuquiGeckoState {
   rustVersion: string;
   unlockify: boolean;
   spotifyAdBlock: boolean;
+  behindTheOverlay: boolean;
   idleSleepMs: number;
   onboardingCompleted: boolean;
 }
@@ -98,12 +104,15 @@ export interface AppearancePatch {
   glass?: GlassDensity;
   shader?: ShaderMood;
   layout?: ChromeLayout;
+  compactDensity?: boolean;
   tabSnap?: boolean;
   smoothScroll?: boolean;
   showSpaces?: boolean;
   frameless?: boolean;
   pureGlass?: boolean;
   pureFrost?: number;
+  pureBlur?: number;
+  reactiveGlass?: boolean;
   pureTint?: string;
   liveGlass?: CuquiGeckoState['liveGlass'];
   glassRadius?: number;
@@ -113,6 +122,7 @@ export interface AppearancePatch {
   lightweight?: boolean;
   shaderPaused?: boolean;
   preferCuquiTheme?: boolean;
+  themeWebsites?: boolean;
   onboardingCompleted?: boolean;
 }
 
@@ -188,6 +198,7 @@ export interface CuquiGeckoBridge {
   previewKeyboardSound: (code: string, phase: 'press' | 'release') => void;
   setUnlockify: (enabled: boolean) => void;
   setSpotifyAdBlock: (enabled: boolean) => void;
+  setBehindTheOverlay?: (enabled: boolean) => Promise<{ enabled: boolean; ok: boolean }>;
   setIdleSleepMs: (ms: number) => void;
   performanceProfile: () => Promise<CuquiPerformanceSnapshot>;
   managePerformanceTab: (id: string, action: 'sleep' | 'terminate') => Promise<{ status: CuquiTabActionStatus }>;
@@ -198,6 +209,13 @@ export interface CuquiGeckoBridge {
   restoreHomeTab: (id:number) => void;
   getStartOptions: () => string;
   setStartOptions: (json: string) => void;
+  getQuickSearchOptions?: () => string;
+  setQuickSearchOptions?: (json: string) => void;
+  clearRecentSearches?: () => Promise<boolean>;
+  openQuickSearch?: () => boolean;
+  getQuickSearchGlassStatus?: () => string;
+  preloadQuickSearchGlass?: () => Promise<{ status: string }>;
+  openNewTabCustomize?: () => boolean;
   setShortcuts: (shortcuts: QuickShortcut[]) => void;
   navigate: (input: string) => void;
   bangHint: (input: string) => {
@@ -229,13 +247,17 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   glass: 'crystal',
   shader: 'calm-mesh',
   layout: 'compact-top-bar',
+  compactDensity: false,
   tabSnap: true,
   smoothScroll: true,
   showSpaces: true,
   frameless: false,
   startOptions: '{}',
+  quickSearchOptions: '{}',
   pureGlass: false,
-  pureFrost: 55,
+  pureFrost: 35,
+  pureBlur: 14,
+  reactiveGlass: true,
   pureTint: '#101116',
   liveGlass: false,
   glassRadius: 14,
@@ -244,6 +266,7 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   frostTint: 16,
   windows: false,
   preferCuquiTheme: true,
+  themeWebsites: true,
   lightweight: false,
   shaderPaused: false,
   activeSpace: 'personal',
@@ -253,6 +276,7 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   rustVersion: 'cuqui-core 0.1.0',
   unlockify: false,
   spotifyAdBlock: false,
+  behindTheOverlay: false,
   idleSleepMs: 300_000,
   onboardingCompleted: false,
 };
@@ -263,7 +287,7 @@ export function getGeckoPageMode(): GeckoPageMode | null {
   }
   const params = new URLSearchParams(window.location.search);
   const page = params.get('page');
-  if (page === 'start' || page === 'theme' || page === 'welcome' || page === 'reading') {
+  if (page === 'start' || page === 'theme' || page === 'welcome' || page === 'reading' || page === 'whats-new') {
     return page;
   }
   return null;

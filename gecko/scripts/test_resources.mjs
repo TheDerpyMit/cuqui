@@ -155,12 +155,12 @@ test("Pure Glass restores tab attributes, removes its shared sheet and keeps Liv
   const win = { document: { documentElement: root } };
   for (const pureFrost of [0, 100]) {
     api.applyWindowBackdrop(win, { pureGlass: true, liveGlass: false, pureFrost });
-    assert.equal(values["--cuqui-window-tint"], pureFrost ? "88%" : "28%");
+    assert.equal(values["--cuqui-window-tint"], pureFrost ? "60%" : "4%");
     assert.equal(root.dataset.cuquiBackdrop, "frost");
   }
   api.applyWindowBackdrop(win, { pureGlass: true, pureFrost: 100, pureTint: "#536985" });
-  assert.equal(values["--cuqui-window-color"], "color-mix(in srgb, #536985 40%, #101116)");
-  assert.equal(values["--cuqui-window-tint"], "88%");
+  assert.equal(values["--cuqui-window-color"], "color-mix(in srgb, #536985 65%, #0c0e14)");
+  assert.equal(values["--cuqui-window-tint"], "60%");
   api.applyWindowBackdrop(win, { pureGlass: false, liveGlass: false, frostTint: 16 });
   assert.equal(root.dataset.cuquiBackdrop, "solid");
   assert.equal(values["--cuqui-window-tint"], "16%");

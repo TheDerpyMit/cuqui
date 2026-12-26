@@ -197,6 +197,7 @@ function LogoImage({ media, revision, fallback }: { media?: string; revision: nu
 
 export function StartPage({
   themeId,
+  startOptions,
   shortcuts,
   onChangeShortcuts,
   onOpenCommandPalette,
@@ -205,6 +206,17 @@ export function StartPage({
   onCover,
 }: StartPageProps) {
   const isolated = window.cuquiGecko?.homePrivate?.() ?? false;
+  const parsedStartOptions = (() => {
+    try {
+      const raw = startOptions ?? window.cuquiGecko?.getStartOptions();
+      const parsed = raw ? JSON.parse(raw) : readStoredJson('cuqui.startOptions', {});
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  })() as { showCustomizeButton?: boolean; showSettingsButton?: boolean };
+  const showCustomizeButton = parsedStartOptions.showCustomizeButton !== false;
+  const showSettingsButton = parsedStartOptions.showSettingsButton !== false;
   const [legacy] = useState(() => (isolated ? defaults : loadOptions()));
   const [initial] = useState(() => fromLegacy(legacy));
   const { profile, update, ready, issue, mediaRevision } = useProfile(initial, isolated);
@@ -213,6 +225,12 @@ export function StartPage({
   const [editing, setEditing] = useState(false);
   const panelPosition = useRef<{ x: number; y: number } | null>(null);
   const [panel, show] = useState(false);
+  useEffect(() => {
+    if (isolated || !ready || window.location.hash !== '#customize') return;
+    setEditing(true);
+    show(true);
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }, [isolated, ready]);
   const [selection, setSelection] = useState<string[]>([]);
   const selected = selection.at(-1) || '';
   useEffect(() => setSelection([]), [active]);
@@ -757,22 +775,26 @@ export function StartPage({
           )}
         </div>
       )}
-      <div className="start-tools">
-        {editing && !panel && <button onClick={() => select('')}>Widgets</button>}
-        {!isolated && (
-          <button disabled={!ready} onClick={() => toggle()} aria-expanded={editing}>
-            {editing ? <X size={16} /> : <SlidersHorizontal size={16} />}
-            {editing ? 'Done' : 'Customize'}
-          </button>
-        )}
-        <button
-          onClick={() => onNavigate('cuqui://theme')}
-          aria-label="Cuqui settings"
-          title="Cuqui settings"
-        >
-          <Settings size={18} />
-        </button>
-      </div>
+      {(editing || (!isolated && showCustomizeButton) || showSettingsButton) && (
+        <div className="start-tools">
+          {editing && !panel && <button onClick={() => select('')}>Widgets</button>}
+          {!isolated && (editing || showCustomizeButton) && (
+            <button disabled={!ready} onClick={() => toggle()} aria-expanded={editing}>
+              {editing ? <X size={16} /> : <SlidersHorizontal size={16} />}
+              {editing ? 'Done' : 'Customize'}
+            </button>
+          )}
+          {showSettingsButton && (
+            <button
+              onClick={() => onNavigate('cuqui://theme')}
+              aria-label="Cuqui settings"
+              title="Cuqui settings"
+            >
+              <Settings size={18} />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

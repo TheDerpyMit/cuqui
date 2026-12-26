@@ -21,6 +21,12 @@ const CUQUI_DEFAULT_ADDONS = [
   },
 ];
 
+const BEHIND_THE_OVERLAY = {
+  slug: "behind_the_overlay",
+  guid: "jid1-Y3WfE7td45aWDw@jetpack",
+  name: "Behind The Overlay",
+};
+
 const BOOTSTRAP_PREF = "cuqui.addons.bootstrapped";
 let installStarted = false;
 
@@ -192,8 +198,42 @@ export async function importBrowserExtensions(migratorKey, extensionIDs, deps) {
 
 export const CuquiAddons = {
   defaultAddons: CUQUI_DEFAULT_ADDONS,
+  behindTheOverlayAddon: BEHIND_THE_OVERLAY,
   listChromiumExtensions,
   importBrowserExtensions,
+
+  async setBehindTheOverlay(enabled) {
+    const { AddonManager } = ChromeUtils.importESModule(
+      "resource://gre/modules/AddonManager.sys.mjs"
+    );
+    try {
+      await AddonManager.ready;
+    } catch {
+      // Ready promise is optional in some builds.
+    }
+
+    const existing = await AddonManager.getAddonByID(BEHIND_THE_OVERLAY.guid);
+    if (enabled) {
+      if (existing) {
+        if (existing.userDisabled) {
+          await existing.enable();
+        }
+        return true;
+      }
+      const url = `https://addons.mozilla.org/firefox/downloads/latest/${BEHIND_THE_OVERLAY.slug}/latest.xpi`;
+      const install = await AddonManager.getInstallForURL(url, {
+        name: BEHIND_THE_OVERLAY.name,
+      });
+      await install.install();
+      console.info(`Cuqui: installed ${BEHIND_THE_OVERLAY.name}`);
+      return true;
+    }
+
+    if (existing && !existing.userDisabled) {
+      await existing.disable();
+    }
+    return false;
+  },
 
   /**
    * Install the missing default add-ons once per profile.

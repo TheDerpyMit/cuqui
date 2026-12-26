@@ -1,38 +1,6 @@
-import { Check, Circle, Plus, Trash2 } from 'lucide-react';
+import { Check, Layers, Plus, Trash2 } from 'lucide-react';
 import { MAX_SPACES, slugifySpace, type CuquiSpace } from '../data/customize';
-
-const rowStyle = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: '8px',
-} as const;
-
-const inputStyle = {
-  flex: 1,
-  minWidth: 0,
-  padding: '7px 10px',
-  borderRadius: 'var(--radius-control, 9px)',
-  fontFamily: 'var(--font-sans)',
-  fontSize: '12px',
-} as const;
-
-const smallIconButton = {
-  width: '26px',
-  height: '26px',
-  borderRadius: '8px',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  flexShrink: 0,
-  color: 'var(--ink-secondary)',
-} as const;
-
-const sectionLabel = {
-  fontFamily: 'var(--font-sans)',
-  fontSize: '10px',
-  letterSpacing: '0.08em',
-  color: 'var(--ink-muted)',
-} as const;
+import './SpaceSettings.css';
 
 export interface SpaceProps {
   spaces?: CuquiSpace[];
@@ -41,15 +9,21 @@ export interface SpaceProps {
   onChangeSpaces?: (spaces: CuquiSpace[]) => void;
 }
 
-export function SpaceSettings({ spaces = [], activeSpace, onSelectSpace, onChangeSpaces }: SpaceProps) {
+export function SpaceSettings({
+  spaces = [],
+  activeSpace,
+  onSelectSpace,
+  onChangeSpaces,
+}: SpaceProps) {
   if (!onChangeSpaces) return null;
+
   const updateSpaceLabel = (id: string, label: string) => {
-    onChangeSpaces(spaces.map((space) => (space.id === id ? { ...space, label } : space)));
+    onChangeSpaces(spaces.map(space => (space.id === id ? { ...space, label } : space)));
   };
 
   const addSpace = () => {
     if (spaces.length >= MAX_SPACES) return;
-    const used = new Set(spaces.map((space) => space.id));
+    const used = new Set(spaces.map(space => space.id));
     let n = 1;
     let label = String(n);
     while (used.has(slugifySpace(label)) || spaces.some(space => space.label === label)) {
@@ -61,70 +35,83 @@ export function SpaceSettings({ spaces = [], activeSpace, onSelectSpace, onChang
 
   const removeSpace = (id: string) => {
     if (spaces.length <= 1) return;
-    const next = spaces.filter((space) => space.id !== id);
+    const next = spaces.filter(space => space.id !== id);
     onChangeSpaces(next);
     if (activeSpace === id) onSelectSpace?.(next[0].id);
   };
 
   return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={sectionLabel}>Spaces</span>
+    <section className="spaces-card" aria-label="Spaces list">
+      <header className="spaces-card-head">
+        <div className="spaces-card-title">
+          <span className="spaces-card-icon" aria-hidden="true">
+            <Layers size={15} />
+          </span>
+          <div>
+            <strong>Your Spaces</strong>
+            <small>
+              {spaces.length} of {MAX_SPACES} workspaces
+            </small>
+          </div>
+        </div>
+        <button
+          type="button"
+          className="spaces-add-btn"
+          onClick={addSpace}
+          disabled={spaces.length >= MAX_SPACES}
+        >
+          <Plus size={14} aria-hidden="true" />
+          <span>Add space</span>
+        </button>
+      </header>
+
+      <div className="spaces-list">
+        {spaces.map((space, index) => {
+          const isActive = space.id === activeSpace;
+          return (
+            <div key={space.id} className="space-row" data-active={isActive || undefined}>
               <button
                 type="button"
-                onClick={addSpace}
-                disabled={spaces.length >= MAX_SPACES}
-                style={{
-                  ...smallIconButton,
-                  width: 'auto',
-                  padding: '0 8px',
-                  gap: '4px',
-                  fontFamily: 'var(--font-sans)',
-                  fontSize: '10px',
-                  opacity: spaces.length >= MAX_SPACES ? 0.45 : 1,
-                }}
-                className="cuqui-inset"
+                className="space-select-btn"
+                title={isActive ? 'Active space' : `Switch to ${space.label}`}
+                aria-pressed={isActive}
+                onClick={() => onSelectSpace?.(space.id)}
               >
-                <Plus size={11} /> Add
+                {isActive ? <Check size={13} aria-hidden="true" /> : <span>{index + 1}</span>}
+              </button>
+
+              <input
+                type="text"
+                className="space-name-input"
+                value={space.label}
+                maxLength={24}
+                placeholder={`Space ${index + 1}`}
+                aria-label={`Space name for ${space.label}`}
+                onChange={e => updateSpaceLabel(space.id, e.target.value)}
+              />
+
+              <span className="space-shortcut-hint" aria-hidden="true">
+                {isActive ? 'Active' : `Ctrl+Alt+${index + 1}`}
+              </span>
+
+              <button
+                type="button"
+                className="space-delete-btn"
+                title={spaces.length <= 1 ? 'At least one space is required' : `Remove ${space.label}`}
+                aria-label={`Remove ${space.label}`}
+                onClick={() => removeSpace(space.id)}
+                disabled={spaces.length <= 1}
+              >
+                <Trash2 size={14} aria-hidden="true" />
               </button>
             </div>
-            {spaces.map((space) => (
-              <div key={space.id} style={rowStyle}>
-                <button
-                  type="button"
-                  title={space.id === activeSpace ? 'Active space' : `Switch to ${space.label}`}
-                  onClick={() => onSelectSpace?.(space.id)}
-                  className="cuqui-inset"
-                  style={{
-                    ...smallIconButton,
-                    borderRadius: '999px',
-                    color:
-                      space.id === activeSpace ? 'var(--accent-primary)' : 'var(--ink-muted)',
-                  }}
-                >
-                  {space.id === activeSpace ? <Check size={12} /> : <Circle size={10} />}
-                </button>
-                <input
-                  type="text"
-                  value={space.label}
-                  maxLength={24}
-                  aria-label={`Space name for ${space.label}`}
-                  onChange={(e) => updateSpaceLabel(space.id, e.target.value)}
-                  className="cuqui-inset"
-                  style={inputStyle}
-                />
-                <button
-                  type="button"
-                  title={`Remove ${space.label}`}
-                  onClick={() => removeSpace(space.id)}
-                  disabled={spaces.length <= 1}
-                  style={{ ...smallIconButton, opacity: spaces.length <= 1 ? 0.35 : 1 }}
-                >
-                  <Trash2 size={12} />
-                </button>
-              </div>
-            ))}
-          </div>
+          );
+        })}
+      </div>
 
+      <footer className="spaces-card-footer">
+        <small>Switch Spaces anytime with Ctrl + Alt + 1–6 or Ctrl + Alt + Left/Right.</small>
+      </footer>
+    </section>
   );
 }

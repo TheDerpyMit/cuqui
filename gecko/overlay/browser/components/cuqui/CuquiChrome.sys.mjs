@@ -14,8 +14,14 @@ import { attachBangs, matchBang } from "moz-src:///browser/components/cuqui/Cuqu
 import { CuquiBrowserEffects } from "moz-src:///browser/components/cuqui/CuquiBrowserEffects.sys.mjs";
 import { registerSpotify } from "moz-src:///browser/components/cuqui/CuquiSpotify.sys.mjs";
 import { CuquiKeyboard } from "moz-src:///browser/components/cuqui/CuquiKeyboard.sys.mjs";
+import { installLiquidGlass } from "moz-src:///browser/components/cuqui/CuquiLiquidGlass.sys.mjs";
 import { CuquiResources } from "moz-src:///browser/components/cuqui/CuquiResources.sys.mjs";
-import { toggleQuickSearch } from "moz-src:///browser/components/cuqui/CuquiSearch.sys.mjs";
+import {
+  clearSyncedRecentSearches,
+  getQuickSearchGlassStatus,
+  preloadQuickSearchGlass,
+  toggleQuickSearch,
+} from "moz-src:///browser/components/cuqui/CuquiSearch.sys.mjs";
 import { installTabSnap } from "moz-src:///browser/components/cuqui/CuquiTabSnap.sys.mjs";
 import { CuquiSpaces } from "moz-src:///browser/components/cuqui/CuquiSpaces.sys.mjs";
 import { initMediaProtection } from "moz-src:///browser/components/cuqui/CuquiMedia.sys.mjs";
@@ -25,6 +31,8 @@ const BUILD = /* CUQUI_BUILD */ {};
 // WebCompat 1892073 targets *.snapchat.com. Explicit false opts release
 // builds into the Chrome UA intervention. Cuqui defaults to disabled.
 const SNAPCHAT_DISABLED = "extensions.webcompat.disabled_interventions.1892073";
+const WHATS_NEW_PREF = "cuqui.lastWhatsNewVersion";
+const WHATS_NEW_RELEASE_KEY = "2026-12-liquid-spotlight";
 const CUQUI_WEBUI_BASE = "chrome://cuqui/content/webui/index.html";
 const SIGNATURE_THEMES = new Set(["cerulean-horizon", "ember-satin", "verdant-pulse", "petal-prism", "glacial-current", "solar-fault", "mulberry-dusk", "ultraviolet-fold", "aurora-flutes", "cobalt-reverie"]);
 const VALID_THEMES = new Set([
@@ -124,12 +132,31 @@ function cursorState(pack) {
 }
 let transparencyStateTimer;
 
+function currentWhatsNewVersion() {
+  return BUILD.cuqui ? `${BUILD.cuqui}:${WHATS_NEW_RELEASE_KEY}` : WHATS_NEW_RELEASE_KEY;
+}
+
+function maybeOpenWhatsNew(win) {
+  if (!win || win.closed || Services.env.exists("CUQUI_SMOKE_TEST_OUT")) return;
+  if (win.browsingContext?.usePrivateBrowsing) return;
+  if (!Services.prefs.getBoolPref("cuqui.onboardingCompleted", false)) return;
+  const current = currentWhatsNewVersion();
+  const seen = Services.prefs.getStringPref(WHATS_NEW_PREF, "");
+  if (seen === current) return;
+  Services.prefs.setStringPref(WHATS_NEW_PREF, current);
+  setTimeout(() => {
+    if (!win.closed && win.gBrowser) {
+      openOrFocusWebUIPage(win, "whats-new");
+    }
+  }, 700);
+}
+
 function pageUrl(page) {
   return `${CUQUI_WEBUI_BASE}?page=${page}`;
 }
 
 function isCuquiWebUIRoute(uri) {
-  return ["start", "theme", "reading", "welcome", "designer", "effects"]
+  return ["start", "theme", "reading", "welcome", "whats-new", "designer", "effects"]
     .some(page => uri?.split("#")[0] === pageUrl(page));
 }
 
@@ -144,7 +171,7 @@ function webNavigationURL(value) {
 }
 
 function isTrustedNavigationTarget(url) {
-  return ["start", "theme", "reading", "welcome"].some(page => url === pageUrl(page)) ||
+  return ["start", "theme", "reading", "welcome", "whats-new"].some(page => url === pageUrl(page)) ||
     ["about:addons", "about:preferences", "about:preferences#privacy", "about:preferences#search"].includes(url);
 }
 
@@ -157,6 +184,7 @@ function resolveInputToUrl(raw) {
   if (trimmed === "cuqui://theme") return pageUrl("theme");
   if (trimmed === "cuqui://reading") return pageUrl("reading");
   if (trimmed === "cuqui://welcome") return pageUrl("welcome");
+  if (trimmed === "cuqui://whats-new") return pageUrl("whats-new");
 
   if (["about:addons", "about:preferences", "about:preferences#privacy", "about:preferences#search"].includes(trimmed)) return trimmed;
   if (/^https?:/i.test(trimmed)) return webNavigationURL(trimmed);
@@ -261,21 +289,26 @@ function getAppearanceFromPrefs() {
     effects,
     shader: VALID_SHADERS.has(shader) || effects.some(e => e.id === shader) ? shader : "calm-mesh",
     layout: VALID_LAYOUTS.has(layout) ? layout : "compact-top-bar",
+    compactDensity: Services.prefs.getIntPref("browser.uidensity", 0) === 1,
     tabSnap: Services.prefs.getBoolPref("cuqui.tabSnap", true),
     smoothScroll: Services.prefs.getBoolPref("general.smoothScroll", true),
     showSpaces: Services.prefs.getBoolPref("cuqui.showSpaces", true),
     frameless: Services.prefs.getBoolPref("cuqui.frameless", false),
     startOptions: Services.prefs.getStringPref("cuqui.startOptions", "{}"),
+    quickSearchOptions: Services.prefs.getStringPref("cuqui.quickSearch", "{}"),
     liveGlass,
     pureGlass: Services.appinfo.OS === "WINNT" && Services.prefs.getBoolPref("cuqui.pureGlass", false),
     pureTint: isHexColor(pureTint) ? pureTint : "#101116",
-    pureFrost: Math.max(0, Math.min(100, Services.prefs.getIntPref("cuqui.pureFrost", 55))),
+    pureFrost: Math.max(0, Math.min(100, Services.prefs.getIntPref("cuqui.pureFrost", 35))),
+    pureBlur: Math.max(0, Math.min(45, Services.prefs.getIntPref("cuqui.pureBlur", 14))),
+    reactiveGlass: Services.prefs.getBoolPref("cuqui.reactiveGlass", true),
     glassFollowTheme: Services.prefs.getBoolPref("cuqui.glassFollowTheme", !Services.prefs.prefHasUserValue("cuqui.frostColor")),
     glassRadius: Math.max(0, Math.min(24, Services.prefs.getIntPref("cuqui.glassRadius", 14))),
     frostColor: readFrostColor(),
     frostTint: Math.max(0, Math.min(100, Services.prefs.getIntPref("cuqui.frostTint", 16))),
     windows: Services.appinfo.OS === "WINNT",
     preferCuquiTheme: Services.prefs.getBoolPref("cuqui.preferCuquiTheme", true),
+    themeWebsites: Services.prefs.getBoolPref("cuqui.themeWebsites", true),
     lightweight: Services.prefs.getBoolPref("cuqui.lightweight", lightweightDefault),
     shaderPaused: Services.prefs.getBoolPref("cuqui.shaderPaused", false),
     onboardingCompleted: Services.prefs.getBoolPref(
@@ -763,6 +796,7 @@ function buildStateSnapshot(win) {
     rustVersion: CuquiNative.version(),
     unlockify: !Services.prefs.getBoolPref(SNAPCHAT_DISABLED, true),
     spotifyAdBlock: Services.prefs.getBoolPref("cuqui.spotifyAdBlock", false),
+    behindTheOverlay: Services.prefs.getBoolPref("cuqui.behindTheOverlay", false),
     idleSleepMs: Services.prefs.getIntPref("cuqui.idleSleepMs", 300000),
   };
 }
@@ -860,7 +894,7 @@ function syncGlassSheet(enabled) {
           background-color: var(--cuqui-mat) !important;
         }
         html:is([dark], [data-theme="dark"], [data-color-mode="dark"], .dark):not(:fullscreen) > body:not([contenteditable]) {
-          background-color: rgb(10 11 15 / .46) !important;
+          background-color: rgb(10 12 18 / .34) !important;
         }
         body:not([contenteditable]) > :is(#app, #root, #__next, #__nuxt, #page, #wrapper, main, [role="main"], ytd-app, #react-root, #content, #site-content):not(:fullscreen),
         :is(#root, #app, #__next, #__nuxt, #react-root) > :is(main, [role="main"], .app, .layout),
@@ -874,7 +908,7 @@ function syncGlassSheet(enabled) {
     @-moz-document domain("youtube.com") {
       @media (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
         html[dark]:not(:fullscreen) > body:not([contenteditable]) {
-          background-color: rgb(9 10 14 / .46) !important;
+          background-color: rgb(9 11 16 / .36) !important;
         }
         html:not([dark]):not(:fullscreen) > body:not([contenteditable]) {
           background-color: rgb(250 250 252 / .82) !important;
@@ -902,10 +936,64 @@ function syncGlassSheet(enabled) {
           background: transparent !important;
         }
         :root[data-pure-glass] .home-back { display: none !important; }
-        :root[data-pure-glass] :is(.settings-sidebar, .start-search, .performance-timeout, .performance-table-card, .update-card, .preferences-body > label, .glass-choice) {
-          background: color-mix(in srgb, var(--pure-tint, #101116) 12%, rgb(21 22 29 / .42)) !important;
-          backdrop-filter: blur(var(--pure-blur)) !important;
-          border-color: rgb(255 255 255 / .14) !important;
+        /* Calibrated to rust-glass Material::REGULAR dark face (#1C1C1E) + edge_sides top/bottom rim light */
+        :root[data-pure-glass] :is(
+          .settings-sidebar, .start-search, .start-tools,
+          .performance-table-card, .perf-metric-card, .perf-controls-card,
+          .spaces-card, .update-card, .preferences-body > label,
+          .preferences-body > button, .glass-choice, .typing-test
+        ) {
+          position: relative;
+          background: color-mix(in srgb, var(--pure-tint, #1c1c1e) 22%, rgb(28 28 30 / var(--pure-surface-alpha, .20))) !important;
+          backdrop-filter: blur(var(--pure-blur, 16px)) saturate(185%) brightness(1.06) !important;
+          border: 1px solid transparent !important;
+          box-shadow:
+            inset 0 1px 0 rgb(255 255 255 / .17),
+            inset 0 -1px 0 rgb(255 255 255 / .07),
+            inset 0 -6px 14px rgb(0 0 0 / .16),
+            0 12px 30px -8px rgb(0 0 0 / .36) !important;
+        }
+        :root[data-pure-glass] .start-tools {
+          border-radius: 999px !important;
+          padding: 4px !important;
+        }
+        :root[data-pure-glass] .start-tools button {
+          border-radius: 999px !important;
+          border: none !important;
+          box-shadow: none !important;
+        }
+        :root[data-pure-glass] .start-tools button:hover {
+          background: rgb(255 255 255 / .10) !important;
+        }
+        :root[data-pure-glass] .settings-sidebar {
+          border-radius: 0 !important;
+          border: 0 !important;
+          border-inline-end: 1px solid rgb(255 255 255 / .06) !important;
+          box-shadow: none !important;
+        }
+        :root[data-pure-glass] :is(.settings-nav-group button[aria-current="page"], .perf-view-tabs button[aria-selected="true"]) {
+          background: rgb(255 255 255 / .10) !important;
+          border-color: transparent !important;
+          box-shadow: inset 0 1px 0 rgb(255 255 255 / .20), inset 0 -1px 0 rgb(255 255 255 / .06), 0 4px 12px rgb(0 0 0 / .22) !important;
+        }
+        /* Button-only rust-glass exposure lift (0.27 ambient + 0.73 local) and spring press */
+        :root[data-pure-glass][data-reactive-glass] [data-lg-hover="true"] {
+          background:
+            radial-gradient(170px circle at var(--lg-x, 50%) var(--lg-y, 50%), rgb(255 255 255 / .16), transparent 72%),
+            color-mix(in srgb, var(--pure-tint, #1c1c1e) 22%, rgb(38 40 46 / calc(var(--pure-surface-alpha, .20) + .06))) !important;
+          box-shadow:
+            inset 0 1px 0 rgb(255 255 255 / .28),
+            inset 0 -1px 0 rgb(255 255 255 / .12),
+            0 12px 30px -6px rgb(0 0 0 / .36) !important;
+        }
+        :root[data-pure-glass][data-reactive-glass] :is(.preferences-body > button, .start-tools, .spaces-add-btn) {
+          transition: transform 280ms cubic-bezier(.34, 1.56, .64, 1), box-shadow 220ms ease !important;
+        }
+        :root[data-pure-glass][data-reactive-glass] .start-tools[data-lg-hover="true"] {
+          transform: translate(calc(var(--lg-nx, 0) * 1.5px), calc(var(--lg-ny, 0) * 1px)) scale(1.018) !important;
+        }
+        :root[data-pure-glass][data-reactive-glass] :is(.preferences-body > button, .start-tools button, .spaces-add-btn):active {
+          transform: scale(.965) !important;
         }
       }
     }`;
@@ -914,26 +1002,282 @@ function syncGlassSheet(enabled) {
   pureSheet = uri;
 }
 
-function applyWindowBackdrop(win, { liveGlass, glassFollowTheme, frostColor, frostTint, pureGlass, pureFrost, pureTint = "#101116" }) {
+let websiteThemeSheet = null;
+
+function syncWebsiteThemeSheet(win, enabled, isLight) {
+  const sheets = Cc["@mozilla.org/content/style-sheet-service;1"].getService(Ci.nsIStyleSheetService);
+  if (!enabled || !win || win.closed) {
+    if (websiteThemeSheet) {
+      try { sheets.unregisterSheet(websiteThemeSheet, sheets.USER_SHEET); } catch {}
+      websiteThemeSheet = null;
+    }
+    return;
+  }
+  const cs = win.getComputedStyle(win.document.documentElement);
+  const pick = (name, fallback) => cs.getPropertyValue(name).trim() || fallback;
+  const bg = pick("--cuqui-canvas", isLight ? "#faf4ec" : "#0b1120");
+  const surface = pick("--cuqui-canvas-mid", isLight ? "#f1e3d2" : "#17223b");
+  const elevated = pick("--cuqui-elevated-bg", surface);
+  const hover = pick("--cuqui-hover-bg", surface);
+  const border = pick("--cuqui-border", isLight ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.14)");
+  const ink = pick("--cuqui-ink", isLight ? "#222e4f" : "#f6efe7");
+  const muted = pick("--cuqui-ink-secondary", ink);
+  const accent = pick("--cuqui-accent", "#da9a63");
+
+  // Scope each well-known site's native CSS design tokens to matching polarity so
+  // contrast, thumbnails, players, and code blocks remain crisp and non-intrusive.
+  const ytRoot = isLight ? "html:not([dark])" : "html[dark]";
+  const ghRoot = isLight ? 'html[data-color-mode="light"], html[data-color-mode="auto"]' : 'html[data-color-mode="dark"], html[data-color-mode="auto"]';
+  const darkCheck = isLight ? "@media (prefers-color-scheme: light)" : "@media (prefers-color-scheme: dark)";
+
+  const css = `
+    /* Cuqui Website Theme Sync — curated design-token tinting for well-known sites */
+    @-moz-document domain("youtube.com") {
+      @media (forced-colors: none) {
+        ${ytRoot} {
+          --yt-spec-base-background: ${bg} !important;
+          --yt-spec-raised-background: ${surface} !important;
+          --yt-spec-menu-background: ${elevated} !important;
+          --yt-spec-general-background-a: ${bg} !important;
+          --yt-spec-general-background-b: ${surface} !important;
+          --yt-spec-general-background-c: ${surface} !important;
+          --yt-spec-additive-background: ${hover} !important;
+          --yt-spec-badge-chip-background: ${hover} !important;
+          --yt-spec-10-percent-layer: ${border} !important;
+          --yt-spec-text-primary: ${ink} !important;
+          --yt-spec-text-secondary: ${muted} !important;
+          --yt-spec-call-to-action: ${accent} !important;
+        }
+        ${ytRoot} body,
+        ${ytRoot} ytd-app,
+        ${ytRoot} #masthead-container,
+        ${ytRoot} ytd-masthead,
+        ${ytRoot} #guide-content,
+        ${ytRoot} ytd-mini-guide-renderer,
+        ${ytRoot} ytd-mini-guide-entry-renderer,
+        ${ytRoot} #chips-wrapper {
+          background-color: ${bg} !important;
+        }
+        ${ytRoot} ytd-masthead #background {
+          background-color: ${bg} !important;
+        }
+        ${ytRoot} #search-form #container,
+        ${ytRoot} .ytSearchboxComponentInputBox {
+          background-color: ${surface} !important;
+          border-color: ${border} !important;
+        }
+      }
+    }
+
+    @-moz-document domain("github.com") {
+      @media (forced-colors: none) {
+        ${ghRoot} {
+          --bgColor-default: ${bg} !important;
+          --bgColor-muted: ${surface} !important;
+          --bgColor-inset: ${surface} !important;
+          --bgColor-neutral-muted: ${hover} !important;
+          --borderColor-default: ${border} !important;
+          --borderColor-muted: ${border} !important;
+          --fgColor-default: ${ink} !important;
+          --fgColor-muted: ${muted} !important;
+          --fgColor-accent: ${accent} !important;
+          --color-canvas-default: ${bg} !important;
+          --color-canvas-subtle: ${surface} !important;
+          --color-header-bg: ${surface} !important;
+        }
+      }
+    }
+
+    @-moz-document domain("reddit.com") {
+      @media (forced-colors: none) {
+        ${darkCheck} {
+          :root, html, body {
+            --color-neutral-background: ${bg} !important;
+            --color-neutral-background-weak: ${surface} !important;
+            --color-neutral-background-medium: ${surface} !important;
+            --color-neutral-background-strong: ${elevated} !important;
+            --color-neutral-background-hover: ${hover} !important;
+            --color-secondary-background: ${surface} !important;
+            --color-neutral-border: ${border} !important;
+            --color-neutral-border-weak: ${border} !important;
+            --color-neutral-content: ${ink} !important;
+            --color-neutral-content-weak: ${muted} !important;
+            background-color: ${bg} !important;
+          }
+        }
+      }
+    }
+
+    @-moz-document domain("wikipedia.org") {
+      @media (forced-colors: none) {
+        ${darkCheck} {
+          :root, html, body {
+            --background-color-base: ${bg} !important;
+            --background-color-neutral-subtle: ${surface} !important;
+            --background-color-neutral: ${hover} !important;
+            --border-color-subtle: ${border} !important;
+            --border-color-base: ${border} !important;
+            --color-base: ${ink} !important;
+            --color-subtle: ${muted} !important;
+            --color-progressive: ${accent} !important;
+            background-color: ${bg} !important;
+          }
+          .mw-page-container, .vector-header-container, .vector-sticky-header {
+            background-color: ${bg} !important;
+          }
+        }
+      }
+    }
+
+    @-moz-document domain("chatgpt.com") {
+      @media (forced-colors: none) {
+        ${darkCheck} {
+          :root, html, body {
+            --main-surface-primary: ${bg} !important;
+            --main-surface-secondary: ${surface} !important;
+            --main-surface-tertiary: ${hover} !important;
+            --sidebar-surface-primary: ${surface} !important;
+            --sidebar-surface-secondary: ${hover} !important;
+            --composer-surface: ${surface} !important;
+            --border-light: ${border} !important;
+            --text-primary: ${ink} !important;
+            --text-secondary: ${muted} !important;
+          }
+        }
+      }
+    }
+
+    @-moz-document domain("claude.ai") {
+      @media (forced-colors: none) {
+        ${darkCheck} {
+          body {
+            background-color: ${bg} !important;
+          }
+        }
+      }
+    }
+
+    @-moz-document domain("discord.com") {
+      @media (forced-colors: none) {
+        ${darkCheck} {
+          :root, .theme-dark, .theme-light {
+            --background-primary: ${bg} !important;
+            --background-secondary: ${surface} !important;
+            --background-secondary-alt: ${surface} !important;
+            --background-tertiary: ${bg} !important;
+            --bg-base-primary: ${bg} !important;
+            --bg-base-secondary: ${surface} !important;
+            --bg-base-tertiary: ${bg} !important;
+            --channeltextarea-background: ${surface} !important;
+          }
+        }
+      }
+    }
+
+    @-moz-document domain("twitch.tv") {
+      @media (forced-colors: none) {
+        ${darkCheck} {
+          :root, body {
+            --color-background-base: ${surface} !important;
+            --color-background-body: ${bg} !important;
+            --color-background-alt: ${surface} !important;
+            --color-background-alt-2: ${hover} !important;
+            --color-background-top-nav-default: ${surface} !important;
+            --color-border-base: ${border} !important;
+          }
+        }
+      }
+    }
+
+    @-moz-document domain("open.spotify.com") {
+      @media (forced-colors: none) {
+        ${darkCheck} {
+          :root, body {
+            --background-base: ${bg} !important;
+            --background-highlight: ${surface} !important;
+            --background-elevated-base: ${surface} !important;
+            --background-elevated-highlight: ${hover} !important;
+            background-color: ${bg} !important;
+          }
+        }
+      }
+    }
+
+    @-moz-document domain("duckduckgo.com") {
+      @media (forced-colors: none) {
+        ${darkCheck} {
+          :root, html, body {
+            --theme-bg-home: ${bg} !important;
+            --theme-bg-results: ${bg} !important;
+            --theme-bg-header: ${surface} !important;
+            --theme-bg-card: ${surface} !important;
+            background-color: ${bg} !important;
+          }
+        }
+      }
+    }
+
+    @-moz-document domain("x.com"), domain("twitter.com") {
+      @media (forced-colors: none) {
+        ${darkCheck} {
+          html, body {
+            background-color: ${bg} !important;
+          }
+        }
+      }
+    }
+
+    @-moz-document url-prefix("https://www.google.com/search"), url-prefix("https://www.google.co.") {
+      @media (forced-colors: none) {
+        ${darkCheck} {
+          html, body, #searchform, .sfbg, #appbar, #top_nav, .appbar, #fbar, footer {
+            background-color: ${bg} !important;
+          }
+          .RNNXgb {
+            background-color: ${surface} !important;
+            border-color: ${border} !important;
+          }
+        }
+      }
+    }
+  `;
+
+  const uri = Services.io.newURI("data:text/css;charset=utf-8," + encodeURIComponent(css));
+  if (websiteThemeSheet?.equals(uri)) return;
+  sheets.loadAndRegisterSheet(uri, sheets.USER_SHEET);
+  if (websiteThemeSheet) {
+    try { sheets.unregisterSheet(websiteThemeSheet, sheets.USER_SHEET); } catch {}
+  }
+  websiteThemeSheet = uri;
+}
+
+function applyWindowBackdrop(win, { liveGlass, glassFollowTheme, frostColor, frostTint, pureGlass, pureFrost, pureBlur = 14, reactiveGlass = true, lightweight = false, pureTint = "#101116" }) {
   if (pureGlass) {
     liveGlass = true;
     glassFollowTheme = false;
-    frostColor = `color-mix(in srgb, ${pureTint} 40%, #101116)`;
-    frostTint = Math.round(28 + pureFrost * .6);
+    frostColor = `color-mix(in srgb, ${pureTint} 65%, #0c0e14)`;
+    frostTint = Math.round(4 + pureFrost * .56);
   }
   const root = win.document.documentElement;
   root.style.setProperty("--cuqui-window-tint", frostTint + "%");
   root.style.setProperty("--cuqui-window-color", glassFollowTheme ? "var(--cuqui-canvas)" : frostColor);
   const mode = liveGlass ? "frost" : "solid";
-  if (root.dataset.cuquiBackdrop === mode) return;
+  const reactive = Boolean(pureGlass && reactiveGlass && !lightweight);
+  const key = `${mode}:${pureGlass ? 1 : 0}:${pureBlur}:${reactive ? 1 : 0}`;
+  if (root.dataset.cuquiBackdropKey === key) return;
   if (liveGlass && Services.prefs.getIntPref("widget.windows.mica.toplevel-backdrop", 0) === 2) {
     if (!pureGlass) Services.prefs.setBoolPref("cuqui.liveGlass", true);
     Services.prefs.setIntPref("widget.windows.mica.toplevel-backdrop", 0);
   }
   root.removeAttribute("windowsmica");
-  const active = CuquiNative.applyBackdrop(win, mode);
+  const active = CuquiNative.applyBackdrop(win, mode, {
+    customBackdrop: pureGlass,
+    blurRadius: pureBlur,
+    reactive,
+  });
   root.toggleAttribute("cuqui-dwm", liveGlass && active);
   root.dataset.cuquiBackdrop = liveGlass && !active ? "unavailable" : mode;
+  root.dataset.cuquiBackdropKey = liveGlass && !active ? "unavailable" : key;
 }
 
 function applyAppearanceToWindow(win) {
@@ -941,9 +1285,10 @@ function applyAppearanceToWindow(win) {
   const doc = win.document;
   const root = doc.documentElement;
   const appearance = getAppearanceFromPrefs();
-  const { glass, layout, showSpaces, windows, pureGlass } = appearance;
+  const { glass, layout, showSpaces, windows, pureGlass, reactiveGlass, lightweight } = appearance;
   const theme = pureGlass ? "midnight-atlas" : appearance.theme;
   root.toggleAttribute("cuqui-pure-glass", pureGlass);
+  root.toggleAttribute("cuqui-reactive-glass", pureGlass && reactiveGlass && !lightweight);
   syncGlassSheet(pureGlass);
   for (const tab of win.gBrowser?.tabs ?? []) syncGlassBrowser(tab.linkedBrowser, pureGlass);
   const isLight = LIGHT_THEMES.has(theme);
@@ -1005,6 +1350,11 @@ function applyAppearanceToWindow(win) {
   themeSidebar(win);
   syncSpaceBarPlacement(win, layout);
   syncToolbarButtons(win);
+  syncWebsiteThemeSheet(
+    win,
+    Boolean(appearance.themeWebsites && !appearance.pureGlass && !firefoxTheme.active),
+    isLight
+  );
 }
 
 function applyLayoutToWindow(win, layout) {
@@ -1323,6 +1673,9 @@ function attachWebUIBridge(doc) {
         const win = getChromeWin();
         applyLayoutToWindow(win, patch.layout);
       }
+      if (typeof patch.compactDensity === "boolean") {
+        Services.prefs.setIntPref("browser.uidensity", patch.compactDensity ? 1 : 0);
+      }
       if (typeof patch.tabSnap === "boolean") {
         Services.prefs.setBoolPref("cuqui.tabSnap", patch.tabSnap);
       }
@@ -1338,11 +1691,17 @@ function attachWebUIBridge(doc) {
       if (Number.isInteger(patch.glassRadius) && patch.glassRadius >= 0 && patch.glassRadius <= 24) {
         Services.prefs.setIntPref("cuqui.glassRadius", patch.glassRadius);
       }
+      if (typeof patch.reactiveGlass === "boolean") {
+        Services.prefs.setBoolPref("cuqui.reactiveGlass", patch.reactiveGlass);
+      }
       if (Services.appinfo.OS === "WINNT") {
         if (typeof patch.pureGlass === "boolean") Services.prefs.setBoolPref("cuqui.pureGlass", patch.pureGlass);
         if (isHexColor(patch.pureTint)) Services.prefs.setStringPref("cuqui.pureTint", patch.pureTint);
         if (Number.isInteger(patch.pureFrost) && patch.pureFrost >= 0 && patch.pureFrost <= 100) {
           Services.prefs.setIntPref("cuqui.pureFrost", patch.pureFrost);
+        }
+        if (Number.isInteger(patch.pureBlur) && patch.pureBlur >= 0 && patch.pureBlur <= 45) {
+          Services.prefs.setIntPref("cuqui.pureBlur", patch.pureBlur);
         }
         if (typeof patch.liveGlass === "boolean") {
           Services.prefs.setBoolPref("cuqui.liveGlass", patch.liveGlass);
@@ -1359,7 +1718,7 @@ function attachWebUIBridge(doc) {
         }
       }
       if (Object.keys(patch).length === 1 &&
-          ("pureTint" in patch || "pureFrost" in patch || "glassRadius" in patch || "frostTint" in patch || "frostColor" in patch)) {
+          ("pureTint" in patch || "pureFrost" in patch || "pureBlur" in patch || "glassRadius" in patch || "frostTint" in patch || "frostColor" in patch)) {
         const appearance = getAppearanceFromPrefs();
         for (const win of Services.wm.getEnumerator("navigator:browser")) {
           if (win.closed) continue;
@@ -1373,6 +1732,9 @@ function attachWebUIBridge(doc) {
       }
       if (typeof patch.preferCuquiTheme === "boolean") {
         Services.prefs.setBoolPref("cuqui.preferCuquiTheme", patch.preferCuquiTheme);
+      }
+      if (typeof patch.themeWebsites === "boolean") {
+        Services.prefs.setBoolPref("cuqui.themeWebsites", patch.themeWebsites);
       }
       if (typeof patch.lightweight === "boolean") {
         Services.prefs.setBoolPref("cuqui.lightweight", patch.lightweight);
@@ -1496,6 +1858,23 @@ function attachWebUIBridge(doc) {
       if (typeof enabled !== "boolean" || !settingsOwner(true)) return;
       Services.prefs.setBoolPref("cuqui.spotifyAdBlock", enabled);
       broadcastState();
+    },
+
+    async setBehindTheOverlay(enabled) {
+      if (typeof enabled !== "boolean" || !settingsOwner(true)) {
+        return Cu.cloneInto({ enabled: Services.prefs.getBoolPref("cuqui.behindTheOverlay", false), ok: false }, contentWin);
+      }
+      try {
+        const active = await CuquiAddons.setBehindTheOverlay(enabled);
+        Services.prefs.setBoolPref("cuqui.behindTheOverlay", active);
+        broadcastState();
+        return Cu.cloneInto({ enabled: active, ok: true }, contentWin);
+      } catch (err) {
+        console.warn("Cuqui: could not toggle Behind The Overlay", err);
+        const fallback = Services.prefs.getBoolPref("cuqui.behindTheOverlay", false);
+        broadcastState();
+        return Cu.cloneInto({ enabled: fallback, ok: false }, contentWin);
+      }
     },
 
     getBrowserSounds() {
@@ -1626,6 +2005,49 @@ function attachWebUIBridge(doc) {
       }
     },
 
+    getQuickSearchOptions() {
+      return Services.prefs.getStringPref("cuqui.quickSearch", "{}");
+    },
+
+    setQuickSearchOptions(json) {
+      if (typeof json === "string" && json.length < 16384) {
+        Services.prefs.setStringPref("cuqui.quickSearch", json);
+        broadcastState();
+      }
+    },
+
+    async clearRecentSearches() {
+      if (homePrivate()) return false;
+      return clearSyncedRecentSearches();
+    },
+
+    openQuickSearch() {
+      const win = settingsOwner(true);
+      if (!win) return false;
+      toggleQuickSearch(win, fragment => openOrFocusWebUIPage(win, "theme", fragment));
+      return true;
+    },
+
+    getQuickSearchGlassStatus() {
+      const win = settingsOwner(true);
+      return win ? getQuickSearchGlassStatus(win) : "idle";
+    },
+
+    async preloadQuickSearchGlass() {
+      const win = settingsOwner(true);
+      if (!win) return Cu.cloneInto({ status: "idle" }, contentWin);
+      const status = await preloadQuickSearchGlass(win, fragment => openOrFocusWebUIPage(win, "theme", fragment));
+      return Cu.cloneInto({ status }, contentWin);
+    },
+
+    openNewTabCustomize() {
+      const win = settingsOwner(true);
+      if (!win?.gBrowser || homePrivate()) return false;
+      const tab = win.gBrowser.addTrustedTab(pageUrl("start") + "#customize");
+      win.gBrowser.selectedTab = tab;
+      return true;
+    },
+
     setShortcuts(shortcuts) {
       const normalized = normalizeShortcuts(shortcuts);
       Services.prefs.setStringPref(
@@ -1706,6 +2128,7 @@ function attachWebUIBridge(doc) {
       if (doc.documentURI !== pageUrl("welcome") || homePrivate() ||
           !contentWin.windowUtils.isHandlingUserInput) return;
       Services.prefs.setBoolPref("cuqui.onboardingCompleted", true);
+      Services.prefs.setStringPref(WHATS_NEW_PREF, currentWhatsNewVersion());
       const win = getChromeWin();
       if (win?.gBrowser) {
         win.__cuquiSetupTab = null;
@@ -3334,6 +3757,7 @@ export const CuquiChrome = {
       }
     }
     setTimeout(() => CuquiAddons.ensureDefaultAddons(), 3000);
+    maybeOpenWhatsNew(win);
 
     const layout = Services.prefs.getStringPref(
       "cuqui.layout",
@@ -3386,6 +3810,7 @@ export const CuquiChrome = {
     }
     try { registerSpotify(); } catch (error) { console.warn("Cuqui Spotify unavailable", error); }
     CuquiKeyboard.init(win);
+    win.__cuquiRemoveLiquidGlass = installLiquidGlass(win);
     CuquiResources.init(win);
     CuquiUpdates.init(win, BUILD);
     CuquiBrowserEffects.init(win);
@@ -3465,6 +3890,8 @@ export const CuquiChrome = {
     CuquiUpdates.uninit(win);
     CuquiBrowserEffects.uninit(win);
     win.__cuquiClearCorner?.();
+    win.__cuquiRemoveLiquidGlass?.();
+    CuquiNative.destroyBackdrop(win);
     CuquiKeyboard.uninit(win);
     win.__cuquiRemoveThemeSync?.();
     win.__cuquiRemoveSetupGuard?.();

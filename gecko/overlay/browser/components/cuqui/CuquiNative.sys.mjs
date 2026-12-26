@@ -66,12 +66,40 @@ function findLibraryPath() {
 }
 
 class CuquiNativeBridge {
-  applyBackdrop(win, mode) {
+  #nativeHandle(win) {
+    const baseWindow = win.docShell.treeOwner.QueryInterface(Ci.nsIBaseWindow);
+    return ctypes.uintptr_t(ctypes.UInt64(baseWindow.nativeHandle));
+  }
+
+  applyBackdrop(win, mode, options = {}) {
     if (AppConstants.platform !== "win") return false;
+    this.init();
     let library;
     try {
-      const baseWindow = win.docShell.treeOwner.QueryInterface(Ci.nsIBaseWindow);
-      const handle = ctypes.uintptr_t(ctypes.UInt64(baseWindow.nativeHandle));
+      const handle = this.#nativeHandle(win);
+      const customBackdrop = Boolean(options.customBackdrop);
+      const blurRadius = Number.isFinite(options.blurRadius) ? options.blurRadius : 14;
+      const reactive = Boolean(options.reactive);
+
+      // Prefer our native Windows.UI.Composition HostBackdropBrush engine when
+      // Pure Glass is active so blur radius (0-45px) and reactive desktop
+      // lensing run natively on the GPU without Windows 11's milky Acrylic wash.
+      if (mode === "frost" && customBackdrop && this.#fns?.backdropSet) {
+        if (win.__cuquiAccentBlur) {
+          setAccentBlur(handle, false);
+          delete win.__cuquiAccentBlur;
+        }
+        if (this.#fns.backdropSet(handle, true, blurRadius, reactive)) {
+          win.__cuquiCustomBackdrop = true;
+          return true;
+        }
+      }
+
+      if (win.__cuquiCustomBackdrop && this.#fns?.backdropDestroy) {
+        this.#fns.backdropDestroy(handle);
+        delete win.__cuquiCustomBackdrop;
+      }
+
       library = ctypes.open("dwmapi.dll");
       const setAttribute = library.declare("DwmSetWindowAttribute", ctypes.winapi_abi,
         ctypes.int32_t, ctypes.uintptr_t, ctypes.uint32_t, ctypes.int32_t.ptr, ctypes.uint32_t);
@@ -109,6 +137,30 @@ class CuquiNativeBridge {
     }
   }
 
+  setBackdropPointer(win, x, y, active) {
+    if (AppConstants.platform !== "win" || !win?.__cuquiCustomBackdrop || !this.#fns?.backdropSetPointer) {
+      return;
+    }
+    try {
+      this.#fns.backdropSetPointer(this.#nativeHandle(win), x, y, Boolean(active));
+    } catch {
+      // Ignore pointer updates during teardown.
+    }
+  }
+
+  destroyBackdrop(win) {
+    if (AppConstants.platform !== "win" || !win?.__cuquiCustomBackdrop || !this.#fns?.backdropDestroy) {
+      return;
+    }
+    try {
+      this.#fns.backdropDestroy(this.#nativeHandle(win));
+    } catch {
+      // Ignore teardown errors.
+    } finally {
+      delete win.__cuquiCustomBackdrop;
+    }
+  }
+
   #lib = null;
   #fns = null;
   #loaded = false;
@@ -142,6 +194,34 @@ class CuquiNativeBridge {
           ctypes.uint64_t
         ),
       };
+      try {
+        this.#fns.backdropSet = this.#lib.declare(
+          "cuqui_backdrop_set",
+          ctypes.default_abi,
+          ctypes.bool,
+          ctypes.uintptr_t,
+          ctypes.bool,
+          ctypes.float,
+          ctypes.bool
+        );
+        this.#fns.backdropSetPointer = this.#lib.declare(
+          "cuqui_backdrop_set_pointer",
+          ctypes.default_abi,
+          ctypes.void_t,
+          ctypes.uintptr_t,
+          ctypes.float,
+          ctypes.float,
+          ctypes.bool
+        );
+        this.#fns.backdropDestroy = this.#lib.declare(
+          "cuqui_backdrop_destroy",
+          ctypes.default_abi,
+          ctypes.void_t,
+          ctypes.uintptr_t
+        );
+      } catch {
+        // Older DLL without custom backdrop exports falls back cleanly.
+      }
 
       const verPtr = this.#fns.version();
       if (verPtr && !verPtr.isNull()) {
