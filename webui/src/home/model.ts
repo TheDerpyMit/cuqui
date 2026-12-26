@@ -76,7 +76,6 @@ export type Data = {
   place?: WeatherCity;
   fahrenheit?: boolean;
   compact?: boolean;
-  hideCharacter?: boolean;
   hideAuthor?: boolean;
   offlineQuotes?: boolean;
   seconds?: boolean;
@@ -390,7 +389,6 @@ function cleanData(v: unknown, imported: boolean): Data {
     hideAuthor: v.hideAuthor === true,
     offlineQuotes: v.offlineQuotes === true,
     seconds: v.seconds === true,
-    hideCharacter: typeof v.hideCharacter === 'boolean' ? v.hideCharacter : undefined,
   };
   if (typeof v.hour12 === 'boolean') d.hour12 = v.hour12;
   if (!imported) {

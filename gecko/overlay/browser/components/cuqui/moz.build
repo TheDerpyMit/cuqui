@@ -20,6 +20,7 @@ MOZ_SRC_FILES += [
     "CuquiSpaces.sys.mjs",
     "CuquiSpotify.sys.mjs",
     "CuquiSpotifyChild.sys.mjs",
+    "CuquiTabSnap.sys.mjs",
     "CuquiTypingEvent.sys.mjs",
     "CuquiUpdates.sys.mjs",
     "CuquiWindowsDefault.sys.mjs",
@@ -28,6 +29,16 @@ MOZ_SRC_FILES += [
 JS_PREFERENCE_FILES += [
     "cuqui-prefs.js",
 ]
+
+# The precompiled XUL library still looks up these startup observers.
+if CONFIG["MOZ_ARTIFACT_BUILDS"] and CONFIG["OS_ARCH"] == "WINNT":
+    if not CONFIG["MOZ_CRASHREPORTER"]:
+        EXTRA_JS_MODULES += ["/toolkit/components/crashes/CrashService.sys.mjs"]
+    if not CONFIG["MOZ_UPDATER"]:
+        EXTRA_JS_MODULES += [
+            "/toolkit/mozapps/update/UpdateLog.sys.mjs",
+            "/toolkit/mozapps/update/UpdateServiceStub.sys.mjs",
+        ]
 
 if CONFIG["OS_ARCH"] == "WINNT":
     FINAL_TARGET_FILES[".."] += ["native/cuqui_ffi.dll"]

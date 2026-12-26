@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { Check, Code2, Pause, Play, Plus, Search } from 'lucide-react';
 import type { CuquiGeckoBridge } from '../bridge/gecko';
 import { getThemeMeta, SHADER_MOODS, type SavedEffect, type ShaderMood, type ThemeId } from '../data/themes';
+import { signatureForShader } from '../data/signatureThemes';
 import { ShaderBackdrop } from './ShaderBackdrop';
 import { EffectCanvas, type Palette } from './EffectCanvas';
 import { CustomizationFileActions } from './CustomizationFileActions';
@@ -113,7 +114,7 @@ export function EffectGallery({
               select(o.id);
             }}
           >
-            <span style={{ background: swatches[o.id] ?? `linear-gradient(120deg,${a},${c})` }}>
+            <span style={{ background: signatureForShader(o.id)?.preview ?? swatches[o.id] ?? `linear-gradient(120deg,${a},${c})` }}>
               {'source' in o &&
                 (o.thumbnail ? (
                   <img className="effect-thumb" src={o.thumbnail} alt="" />

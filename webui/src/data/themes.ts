@@ -1,11 +1,14 @@
-export type ThemeId = 'midnight-atlas' | 'hearth-espresso' | 'subaru-ember' | 'morning-cuqui' | 'meadow-collar' | 'violet-night' | 'deep-tide' | 'astolfo-blossom' | 'astolfo-white' | 'alya' | 'peach-bloom' | 'blue-mist';
+import { SIGNATURES, SIGNATURE_SHADERS, type SignatureId, type SignatureShader } from './signatureThemes.ts';
+
+export type ThemeId = 'midnight-atlas' | 'hearth-espresso' | 'morning-cuqui' | 'meadow-collar' | 'violet-night' | 'deep-tide' | 'peach-bloom' | 'blue-mist' | SignatureId;
 export type GlassDensity = 'soft' | 'crystal' | 'mist';
-export type ShaderMood = 'calm-mesh' | 'tactile-grain' | 'fluid-warp' | `effect-${string}`;
+export type ShaderMood = 'calm-mesh' | 'tactile-grain' | 'fluid-warp' | SignatureShader | `effect-${string}`;
 export type SavedEffect = { id: `effect-${string}`; label: string; source: string; thumbnail?: string };
 export type ChromeLayout = 'compact-top-bar' | 'vertical-sidebar' | 'collapsed-sidebar';
 
 export interface ThemeMeta {
   id: ThemeId;
+  signature?: boolean;
   name: string;
   shortName: string;
   subtitle: string;
@@ -62,25 +65,6 @@ export const THEMES: ThemeMeta[] = [
     grainBack: '#140D0A',
     grainColors: ['#4E352D', '#B4754C', '#D69B78'],
     warpColors: ['#140D0A', '#34241F', '#674337', '#DA9A63'],
-  },
-  {
-    id: 'subaru-ember',
-    name: 'Subaru Ember',
-    shortName: 'Subaru',
-    subtitle: 'Charcoal with tracksuit orange',
-    mode: 'Dark',
-    swatches: ['#141419', '#34343E', '#FFAD52', '#F4F2F5'],
-    previewBg: 'linear-gradient(135deg, #141419, #41414B)',
-    previewInk: '#F4F2F5',
-    previewMuted: '#C3C1CB',
-    previewSidebar: '#23232B',
-    previewViewport: '#19191F',
-    previewAccent: '#FFAD52',
-    previewHttps: '#FFAD52',
-    meshColors: ['#141419', '#23232D', '#444451', '#B3632D'],
-    grainBack: '#141419',
-    grainColors: ['#34343E', '#71452C', '#FFAD52'],
-    warpColors: ['#141419', '#272731', '#454554', '#A95628'],
   },
   {
     id: 'morning-cuqui',
@@ -177,64 +161,7 @@ export const THEMES: ThemeMeta[] = [
     grainColors: ['#FADED1', '#F6BEAA', '#F9D9CC'],
     warpColors: ['#FFF3EC', '#FADED1', '#F6BEAA', '#F9D9CC'],
   },
-  {
-    id: 'astolfo-blossom',
-    name: 'Astolfo Blossom',
-    shortName: 'Astolfo',
-    subtitle: 'Rose pink and soft blush',
-    mode: 'Light',
-    swatches: ['#FFF0F5', '#F19AAE', '#943655', '#462335'],
-    previewBg: 'linear-gradient(135deg, #FFF0F5, #F19AAE)',
-    previewInk: '#462335',
-    previewMuted: '#462335B8',
-    previewSidebar: '#F7C2D3',
-    previewViewport: '#FFF7FB',
-    previewAccent: '#943655',
-    previewHttps: '#943655',
-    meshColors: ['#FFF0F5', '#F9CDDA', '#F19AAE', '#F7C2D3'],
-    grainBack: '#FFF0F5',
-    grainColors: ['#F9CDDA', '#F19AAE', '#F7C2D3'],
-    warpColors: ['#FFF0F5', '#F9CDDA', '#F19AAE', '#F7C2D3'],
-  },
-  {
-    id: 'alya',
-    name: 'Alya',
-    shortName: 'Alya',
-    subtitle: 'Soft pink and pearlescent silver',
-    mode: 'Light',
-    swatches: ['#FFF2F6', '#E6AFC8', '#A34270', '#40251F'],
-    previewBg: 'linear-gradient(135deg, #FFF2F6, #E6AFC8)',
-    previewInk: '#40251F',
-    previewMuted: '#40251FB8',
-    previewSidebar: '#F4D6E3',
-    previewViewport: '#FFFAFC',
-    previewAccent: '#A34270',
-    previewHttps: '#A34270',
-    meshColors: ['#FFF2F6', '#F3D4E2', '#E6AFC8', '#F4D6E3'],
-    grainBack: '#FFF2F6',
-    grainColors: ['#F3D4E2', '#E6AFC8', '#F4D6E3'],
-    warpColors: ['#FFF2F6', '#F3D4E2', '#E6AFC8', '#F4D6E3'],
-  },
 
-  {
-    id: 'astolfo-white',
-    name: 'Astolfo White',
-    shortName: 'White',
-    subtitle: 'White with a full-screen wallpaper',
-    mode: 'Light',
-    swatches: ['#FFFFFF', '#F1DFE7', '#943655', '#462335'],
-    previewBg: 'linear-gradient(135deg, #FFFFFF, #F1DFE7)',
-    previewInk: '#462335',
-    previewMuted: '#462335B8',
-    previewSidebar: '#FBF8FA',
-    previewViewport: '#FFFFFF',
-    previewAccent: '#943655',
-    previewHttps: '#943655',
-    meshColors: ['#FFFFFF', '#F7F3F5', '#F1DFE7', '#FBF8FA'],
-    grainBack: '#FFFFFF',
-    grainColors: ['#F7F3F5', '#F1DFE7', '#FBF8FA'],
-    warpColors: ['#FFFFFF', '#F7F3F5', '#F1DFE7', '#FBF8FA'],
-  },
   {
     id: 'blue-mist',
     name: 'Blue Mist',
@@ -254,21 +181,33 @@ export const THEMES: ThemeMeta[] = [
     grainColors: ['#DCE9F8', '#BED4EF', '#D5E5F6'],
     warpColors: ['#EFF6FD', '#DCE9F8', '#BED4EF', '#D5E5F6'],
   },
+  ...SIGNATURES.map((s): ThemeMeta => ({
+    id: s.id, name: s.name, shortName: s.name, subtitle: s.subtitle,
+    mode: s.mood, signature: true,
+    swatches: [s.frame, s.toolbar, s.accent, s.ink],
+    previewBg: s.preview, previewInk: s.ink,
+    previewMuted: s.ink + 'B8', previewSidebar: s.toolbar,
+    previewViewport: s.frame, previewAccent: s.accent, previewHttps: s.accent,
+    meshColors: [s.colors[0], s.colors[1], s.colors[2], s.colors[3]],
+    grainBack: s.colors[0], grainColors: [s.colors[1], s.colors[2], s.colors[3]],
+    warpColors: [s.colors[0], s.colors[1], s.colors[2], s.colors[3]],
+  })),
 ];
 
 export const SHADER_MOODS: { id: ShaderMood; label: string }[] = [
   { id: 'calm-mesh', label: 'Calm Mesh' },
   { id: 'tactile-grain', label: 'Tactile Grain' },
   { id: 'fluid-warp', label: 'Fluid Warp' },
+  ...SIGNATURE_SHADERS,
 ];
 
 export function getThemeMeta(id: ThemeId): ThemeMeta {
   return THEMES.find((t) => t.id === id) ?? THEMES[0];
 }
 
-export const searchBarCharacters: Partial<Record<ThemeId, string>> = {
-  "astolfo-blossom": "./astolfo.webp",
-  "astolfo-white": "./astolfo.webp",
-  "subaru-ember": "./subaru.webp",
-  "alya": "./alya.webp",
-};
+// A signature preset always selects its companion shader. Leaving the collection
+// restores Calm Mesh if a signature shader was selected; custom effects survive.
+export function shaderForTheme(id: ThemeId, current: ShaderMood): ShaderMood {
+  return getThemeMeta(id).signature ? ('signature-' + id) as SignatureShader
+    : current.startsWith('signature-') ? 'calm-mesh' : current;
+}

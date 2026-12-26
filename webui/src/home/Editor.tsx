@@ -144,7 +144,6 @@ export default function Editor({
   profile,
   layout,
   space,
-  hideCharacter,
   selected,
   selection,
   select,
@@ -157,7 +156,6 @@ export default function Editor({
   profile: Profile;
   layout: Layout;
   space: string;
-  hideCharacter: boolean;
   selected: string;
   selection: string[];
   select: (id: string) => void;
@@ -412,16 +410,6 @@ export default function Editor({
               </label>
               {shortcuts}
             </>
-          )}
-          {item.type === 'search' && (
-            <label>
-              Hide theme character
-              <input
-                type="checkbox"
-                checked={item.data.hideCharacter ?? hideCharacter}
-                onChange={(e) => data({ hideCharacter: e.target.checked })}
-              />
-            </label>
           )}
           {['logo', 'pic', 'text', 'countdown'].includes(item.type) && (
             <label>

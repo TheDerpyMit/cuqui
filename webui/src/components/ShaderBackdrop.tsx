@@ -1,6 +1,7 @@
 import React, { Component, useEffect, useState } from 'react';
 
 import { EffectCanvas } from './EffectCanvas';
+import { signatureForShader, signatureSource } from '../data/signatureThemes';
 import { getThemeMeta } from '../data/themes';
 import type { ShaderMood, ThemeId } from '../data/themes';
 
@@ -56,6 +57,7 @@ export function ShaderBackdrop({ themeId, mood, paused, colors, source }: Shader
   }, []);
 
   const frozen = paused || reducedMotion || documentHidden;
+  const signature = signatureForShader(mood);
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 0 }}>
@@ -64,7 +66,9 @@ export function ShaderBackdrop({ themeId, mood, paused, colors, source }: Shader
         style={{
           position: 'fixed',
           inset: 0,
-          background: colors && `linear-gradient(145deg, ${colors.join(', ')})`,
+          background: signature
+            ? `radial-gradient(ellipse at 50% 50%, ${signature.frame} 0%, ${signature.frame}A6 22%, transparent 66%), ${signature.preview}`
+            : colors && `linear-gradient(145deg, ${colors.join(', ')})`,
         }}
       />
       <WebGLErrorBoundary key={source ? 'custom' : mood} fallback={null}>
@@ -75,6 +79,10 @@ export function ShaderBackdrop({ themeId, mood, paused, colors, source }: Shader
               colors={colors ?? getThemeMeta(themeId).meshColors}
               paused={frozen}
             />
+          </div>
+        ) : signature ? (
+          !frozen && <div style={{ position: 'absolute', inset: 0 }}>
+            <EffectCanvas source={signatureSource(signature)} colors={signature.colors.slice(0, 4) as [string, string, string, string]} />
           </div>
         ) : (
           !frozen && (

@@ -15,7 +15,7 @@ import {
 import { usePhoto, useProfile } from '../home/profile';
 import type { Change } from '../home/Editor';
 import '../home/home.css';
-import { searchBarCharacters, type ThemeId } from '../data/themes';
+import { type ThemeId } from '../data/themes';
 import {
   lazy,
   Suspense,
@@ -38,7 +38,6 @@ import {
 
 const defaults = {
   wordmarkColors: {} as Partial<Record<ThemeId, string>>,
-  hiddenSearchCharacters: {} as Partial<Record<ThemeId, boolean>>,
   logo: true,
   compact: false,
   tiles: true,
@@ -109,12 +108,7 @@ const Widget = lazy(() => import('../home/Widgets'));
 function SearchBox({
   onOpenCommandPalette,
   onNavigate,
-  themeId,
-  showSearchCharacter,
-}: Pick<StartPageProps, 'onOpenCommandPalette' | 'onNavigate' | 'themeId'> & {
-  showSearchCharacter: boolean;
-}) {
-  const searchCharacter = searchBarCharacters[themeId];
+}: Pick<StartPageProps, 'onOpenCommandPalette' | 'onNavigate'>) {
   const [query, setQuery] = useState('');
   const bang = query.trim() ? window.cuquiGecko?.bangHint?.(query) : null;
   const handleSubmit = (e: FormEvent) => {
@@ -129,9 +123,6 @@ function SearchBox({
 
   return (
     <form className="start-search" onSubmit={handleSubmit}>
-      {searchCharacter && showSearchCharacter && (
-        <img className="start-search-character" src={searchCharacter} alt="" draggable={false} />
-      )}
       <Search size={20} />
       <input
         type="text"
@@ -518,18 +509,14 @@ export function StartPage({
           <LogoImage
             media={item.data.media}
             revision={mediaRevision}
-            fallback={themeId === 'astolfo-blossom' ? './cuqui-astolfo.png' : './cuqui-icon.png'}
+            fallback={'./cuqui-icon.png'}
           />
           {item.data.text?.trim() || 'Cuqui'}
         </h1>
       ) : type === 'search' ? (
         <SearchBox
-          themeId={themeId}
           onNavigate={onNavigate}
           onOpenCommandPalette={onOpenCommandPalette}
-          showSearchCharacter={
-            !(item.data.hideCharacter ?? (original && legacy.hiddenSearchCharacters?.[themeId]))
-          }
         />
       ) : type === 'links' ? (
         <div
@@ -745,7 +732,6 @@ export function StartPage({
             profile={profile}
             layout={layout}
             space={activeSpace}
-            hideCharacter={!!layout.legacy && !!legacy.hiddenSearchCharacters?.[themeId]}
             selection={selection}
             select={select}
             selected={selected}

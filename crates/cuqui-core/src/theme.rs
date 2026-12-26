@@ -11,7 +11,16 @@ pub enum ThemeId {
     DeepTide,
     PeachBloom,
     BlueMist,
-    Alya,
+    CeruleanHorizon,
+    EmberSatin,
+    VerdantPulse,
+    PetalPrism,
+    GlacialCurrent,
+    SolarFault,
+    MulberryDusk,
+    UltravioletFold,
+    AuroraFlutes,
+    CobaltReverie,
 }
 
 impl ThemeId {
@@ -26,7 +35,16 @@ impl ThemeId {
             Self::DeepTide => "deep-tide",
             Self::PeachBloom => "peach-bloom",
             Self::BlueMist => "blue-mist",
-            Self::Alya => "alya",
+            Self::CeruleanHorizon => "cerulean-horizon",
+            Self::EmberSatin => "ember-satin",
+            Self::VerdantPulse => "verdant-pulse",
+            Self::PetalPrism => "petal-prism",
+            Self::GlacialCurrent => "glacial-current",
+            Self::SolarFault => "solar-fault",
+            Self::MulberryDusk => "mulberry-dusk",
+            Self::UltravioletFold => "ultraviolet-fold",
+            Self::AuroraFlutes => "aurora-flutes",
+            Self::CobaltReverie => "cobalt-reverie",
         }
     }
 
@@ -41,7 +59,19 @@ impl ThemeId {
             "deep-tide" => Some(Self::DeepTide),
             "peach-bloom" => Some(Self::PeachBloom),
             "blue-mist" => Some(Self::BlueMist),
-            "alya" => Some(Self::Alya),
+            "cerulean-horizon" => Some(Self::CeruleanHorizon),
+            "ember-satin" => Some(Self::EmberSatin),
+            "verdant-pulse" => Some(Self::VerdantPulse),
+            "petal-prism" => Some(Self::PetalPrism),
+            "glacial-current" => Some(Self::GlacialCurrent),
+            "solar-fault" => Some(Self::SolarFault),
+            "mulberry-dusk" => Some(Self::MulberryDusk),
+            "ultraviolet-fold" => Some(Self::UltravioletFold),
+            "aurora-flutes" => Some(Self::AuroraFlutes),
+            "cobalt-reverie" => Some(Self::CobaltReverie),
+            "subaru-ember" => Some(Self::HearthEspresso),
+            "astolfo-blossom" | "alya" => Some(Self::PeachBloom),
+            "astolfo-white" => Some(Self::MorningCuqui),
             _ => None,
         }
     }
@@ -50,7 +80,11 @@ impl ThemeId {
     pub fn is_light(self) -> bool {
         matches!(
             self,
-            Self::MorningCuqui | Self::MeadowCollar | Self::PeachBloom | Self::BlueMist | Self::Alya
+            Self::MorningCuqui
+                | Self::MeadowCollar
+                | Self::PeachBloom
+                | Self::BlueMist
+                | Self::PetalPrism
         )
     }
 }
@@ -90,6 +124,16 @@ pub enum ShaderMood {
     CalmMesh,
     TactileGrain,
     FluidWarp,
+    SignatureCeruleanHorizon,
+    SignatureEmberSatin,
+    SignatureVerdantPulse,
+    SignaturePetalPrism,
+    SignatureGlacialCurrent,
+    SignatureSolarFault,
+    SignatureMulberryDusk,
+    SignatureUltravioletFold,
+    SignatureAuroraFlutes,
+    SignatureCobaltReverie,
     AuroraDrift,
     LiquidSilk,
 }
@@ -101,6 +145,16 @@ impl ShaderMood {
             Self::CalmMesh => "calm-mesh",
             Self::TactileGrain => "tactile-grain",
             Self::FluidWarp => "fluid-warp",
+            Self::SignatureCeruleanHorizon => "signature-cerulean-horizon",
+            Self::SignatureEmberSatin => "signature-ember-satin",
+            Self::SignatureVerdantPulse => "signature-verdant-pulse",
+            Self::SignaturePetalPrism => "signature-petal-prism",
+            Self::SignatureGlacialCurrent => "signature-glacial-current",
+            Self::SignatureSolarFault => "signature-solar-fault",
+            Self::SignatureMulberryDusk => "signature-mulberry-dusk",
+            Self::SignatureUltravioletFold => "signature-ultraviolet-fold",
+            Self::SignatureAuroraFlutes => "signature-aurora-flutes",
+            Self::SignatureCobaltReverie => "signature-cobalt-reverie",
             Self::AuroraDrift => "aurora-drift",
             Self::LiquidSilk => "liquid-silk",
         }
@@ -112,6 +166,16 @@ impl ShaderMood {
             "calm-mesh" => Some(Self::CalmMesh),
             "tactile-grain" => Some(Self::TactileGrain),
             "fluid-warp" => Some(Self::FluidWarp),
+            "signature-cerulean-horizon" => Some(Self::SignatureCeruleanHorizon),
+            "signature-ember-satin" => Some(Self::SignatureEmberSatin),
+            "signature-verdant-pulse" => Some(Self::SignatureVerdantPulse),
+            "signature-petal-prism" => Some(Self::SignaturePetalPrism),
+            "signature-glacial-current" => Some(Self::SignatureGlacialCurrent),
+            "signature-solar-fault" => Some(Self::SignatureSolarFault),
+            "signature-mulberry-dusk" => Some(Self::SignatureMulberryDusk),
+            "signature-ultraviolet-fold" => Some(Self::SignatureUltravioletFold),
+            "signature-aurora-flutes" => Some(Self::SignatureAuroraFlutes),
+            "signature-cobalt-reverie" => Some(Self::SignatureCobaltReverie),
             "aurora-drift" => Some(Self::AuroraDrift),
             "liquid-silk" | "ripple-rings" => Some(Self::LiquidSilk),
             _ => None,
@@ -193,7 +257,7 @@ mod tests {
         assert!(!ThemeId::HearthEspresso.is_light());
         assert!(ThemeId::MorningCuqui.is_light());
         assert!(ThemeId::MeadowCollar.is_light());
-        assert!(ThemeId::Alya.is_light());
+        assert!(ThemeId::PetalPrism.is_light());
     }
 
     #[test]
@@ -203,17 +267,40 @@ mod tests {
             ThemeId::HearthEspresso,
             ThemeId::MorningCuqui,
             ThemeId::MeadowCollar,
-            ThemeId::Alya,
+            ThemeId::CeruleanHorizon,
+            ThemeId::EmberSatin,
+            ThemeId::VerdantPulse,
+            ThemeId::PetalPrism,
+            ThemeId::GlacialCurrent,
+            ThemeId::SolarFault,
+            ThemeId::MulberryDusk,
+            ThemeId::UltravioletFold,
+            ThemeId::AuroraFlutes,
+            ThemeId::CobaltReverie,
         ] {
             assert_eq!(ThemeId::from_data_attr(theme.data_attr()), Some(theme));
         }
-        for glass in [GlassDensity::Soft, GlassDensity::Crystal, GlassDensity::Mist] {
+        for glass in [
+            GlassDensity::Soft,
+            GlassDensity::Crystal,
+            GlassDensity::Mist,
+        ] {
             assert_eq!(GlassDensity::from_data_attr(glass.data_attr()), Some(glass));
         }
         for shader in [
             ShaderMood::CalmMesh,
             ShaderMood::TactileGrain,
             ShaderMood::FluidWarp,
+            ShaderMood::SignatureCeruleanHorizon,
+            ShaderMood::SignatureEmberSatin,
+            ShaderMood::SignatureVerdantPulse,
+            ShaderMood::SignaturePetalPrism,
+            ShaderMood::SignatureGlacialCurrent,
+            ShaderMood::SignatureSolarFault,
+            ShaderMood::SignatureMulberryDusk,
+            ShaderMood::SignatureUltravioletFold,
+            ShaderMood::SignatureAuroraFlutes,
+            ShaderMood::SignatureCobaltReverie,
         ] {
             assert_eq!(ShaderMood::from_data_attr(shader.data_attr()), Some(shader));
         }
@@ -222,7 +309,10 @@ mod tests {
             ChromeLayout::VerticalSidebar,
             ChromeLayout::CollapsedSidebar,
         ] {
-            assert_eq!(ChromeLayout::from_data_attr(layout.data_attr()), Some(layout));
+            assert_eq!(
+                ChromeLayout::from_data_attr(layout.data_attr()),
+                Some(layout)
+            );
         }
     }
 }

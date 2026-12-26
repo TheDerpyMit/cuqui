@@ -6,12 +6,33 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from bootstrap import apply_cuqui_guard_art, apply_cuqui_menu_branding, apply_gecko_settings_cleanup, build_metadata, version_cuqui_chrome
+from bootstrap import apply_startup_compatibility, apply_cuqui_guard_art, apply_cuqui_menu_branding, apply_gecko_settings_cleanup, build_metadata, version_cuqui_chrome
 from firefox_release import patch_level
 from package_checks import include_cuqui_package_files, verify_windows_package_preferences
 
 
 class PackageChecksTest(unittest.TestCase):
+    def test_startup_observers_respect_disabled_services_on_repeated_builds(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            crash = root / "toolkit/components/crashes/CrashService.sys.mjs"
+            update = root / "toolkit/mozapps/update/UpdateServiceStub.sys.mjs"
+            installer = root / "browser/components/installerprefs/InstallerPrefs.sys.mjs"
+            for path in (crash, update, installer):
+                path.parent.mkdir(parents=True)
+            crash.write_text(
+                '    if (processType === Ci.nsIXULRuntime.PROCESS_TYPE_IPDLUNITTEST) {\n'
+                '        // Side-effect is the singleton is instantiated.\n        Services.crashmanager;',
+                encoding="utf-8")
+            update.write_text('  get updateDisabled() {\n    return (', encoding="utf-8")
+            installer.write_text('const INSTALLER_PREFS_LIST = ["installer.taskbarpin.win10.enabled"];',
+                                 encoding="utf-8")
+            for _ in range(2):
+                apply_startup_compatibility(root)
+            self.assertEqual(crash.read_text().count("AppConstants.MOZ_CRASHREPORTER"), 2)
+            self.assertEqual(update.read_text().count("if (!AppConstants.MOZ_UPDATER) return true;"), 1)
+            self.assertIn("INSTALLER_PREFS_LIST = [];", installer.read_text())
+
     def test_guard_art_rebrands_only_the_protected_state(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

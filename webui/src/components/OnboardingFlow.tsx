@@ -43,7 +43,7 @@ export function OnboardingFlow({
 
   const pageSize = 4;
   const pageCount = Math.ceil(THEMES.length / pageSize);
-  const pageOf = (id: ThemeId) => Math.floor(THEMES.findIndex(theme => theme.id === id) / pageSize);
+  const pageOf = (id: ThemeId) => Math.max(0, Math.floor(THEMES.findIndex(theme => theme.id === id) / pageSize));
   const [page, setPage] = useState(() => pageOf(themeId));
   const turn = (delta: number) => setPage(current => (current + delta + pageCount) % pageCount);
 
@@ -308,7 +308,7 @@ export function OnboardingFlow({
                 </h2>
               </div>
 
-              <div className="setup-picker" role="group" aria-label="Themes">
+              <div className="setup-picker" role="group" aria-label={THEMES[page * pageSize]?.signature ? "Signature Themes" : "Cuqui themes"}>
                 <button type="button" className="setup-turn" aria-label="Previous themes" onClick={() => turn(-1)}>
                   <ChevronLeft size={19} />
                 </button>
@@ -317,11 +317,11 @@ export function OnboardingFlow({
                     <button type="button" key={t.id} aria-pressed={themeId === t.id}
                       onClick={() => onSelectTheme(t.id)}>
                       <span className="setup-swatch" style={{
-                        background: `radial-gradient(ellipse at 90% 110%, ${t.meshColors[3]}, transparent 58%),
+                        background: t.signature ? t.previewBg : `radial-gradient(ellipse at 90% 110%, ${t.meshColors[3]}, transparent 58%),
                           linear-gradient(125deg, ${t.meshColors.slice(0, 3).join(', ')})`,
                       }} />
                       <strong>{t.name}</strong>
-                      <small>{t.mode}</small>
+                      <small>{t.signature ? "Signature · " : ""}{t.mode}</small>
                     </button>)}
                 </div>
                 <button type="button" className="setup-turn" aria-label="Next themes" onClick={() => turn(1)}>
@@ -329,9 +329,9 @@ export function OnboardingFlow({
                 </button>
               </div>
               <div className="setup-effects" role="group" aria-label="Animated backdrop">
-                {[...SHADER_MOODS, ...effects].map(m =>
+                {[...SHADER_MOODS.filter(m => !m.id.startsWith("signature-") || m.id === shader || m.id === "signature-" + themeId), ...effects].map(m =>
                   <button type="button" key={m.id} aria-pressed={shader === m.id}
-                    onClick={() => onSelectShader(m.id)}>{m.id.startsWith('effect-') ? m.label : m.label.split(' ').at(-1)}</button>)}
+                    onClick={() => onSelectShader(m.id)}>{m.id.startsWith('effect-') || m.id.startsWith('signature-') ? m.label : m.label.split(' ').at(-1)}</button>)}
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>

@@ -361,22 +361,6 @@
   flex: none;
 }
 
-.start-search:has(.start-search-character) { position: relative; }
-.start-search-character {
-  display: block;
-  position: absolute;
-  width: clamp(92px, 21vw, 230px);
-  height: auto;
-  inset-inline-end: -8%;
-  top: 0;
-  transform: translateY(-60%);
-  pointer-events: none;
-  z-index: 1;
-}
-@media (max-width: 560px) {
-  .start-search-character { inset-inline-end: 0; }
-}
-
 /* Mandatory alpha acknowledgment */
 .setup-agreement {
   width: min(100%, 560px);
@@ -453,22 +437,9 @@
   .setup-cards button:hover { transform: translateY(-3px); }
 }
 
-[data-theme="astolfo-blossom"] .start-content h1 {
-  color: #A32C60;
-}
 
-[data-theme="astolfo-white"] .start-page {
-  background: #fff url("../../public/astolfo-white-wallpaper.webp") center / cover no-repeat;
-}
 
-[data-theme="astolfo-white"] .start-search {
-  background: #fffffff0;
-}
 
-[data-theme="astolfo-white"] .start-content h1 {
-  color: #40251F;
-  text-shadow: 0 1px 12px #fff, 0 1px 3px #fff;
-}
 
 .start-wallpaper-picker {
   flex-wrap: wrap;
@@ -497,13 +468,8 @@
   text-shadow: 0 1px 6px #0004;
 }
 
-[data-theme="subaru-ember"] .start-search-character {
-  width: clamp(90px, 15vw, 176px);
-  inset-inline-end: -3%;
-  transform: translateY(-62%);
-}
 
-.character-themes-heading {
+.signature-themes-heading {
   margin: 14px 0 8px;
   padding-top: 12px;
   border-top: 1px solid var(--border-glass);
@@ -512,18 +478,6 @@
   font-weight: 600;
 }
 
-[data-theme="alya"] .start-search-character {
-  width: auto;
-  height: clamp(152px, 25vh, 252px);
-  inset-inline-end: -3%;
-  transform: translateY(-61%);
-}
-@media (max-width: 560px) {
-  [data-theme="alya"] .start-search-character {
-    inset-inline-end: 0;
-    height: clamp(110px, 22vh, 170px);
-  }
-}
 .typing-test {
   background: var(--glass-inset); border: 1px solid var(--border-glass);
   border-radius: 16px; padding: 14px 18px 18px; margin: 10px 0;
@@ -965,3 +919,13 @@
 }
 .update-card-actions { flex-wrap: wrap; }
 .update-card-actions button:not(.update-primary) { padding: 10px 16px; border-radius: 10px; }
+
+.signature-options { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 14px; }
+.signature-options .theme-preview { height: 94px; }
+.signature-options .signature-name { display: flex; flex-direction: column; gap: 3px; font-weight: 600; padding: 4px 0; }
+.signature-options .signature-name small { color: var(--ink-muted); font-size: 11px; font-weight: 400; }
+
+.signature-options { grid-template-columns: repeat(auto-fit, minmax(142px, 1fr)); gap: 14px; }
+.signature-options .theme-preview { height: 98px; }
+.signature-options .theme-preview > span:last-of-type { border: 1px solid #ffffff22; }
+.signature-options .theme-preview svg { filter: drop-shadow(0 1px 3px #0009); }
