@@ -7,6 +7,56 @@ use cuqui_core::json::{serialize_runtime_snapshot, serialize_u64_list};
 use cuqui_core::spaces::{SpaceId, SpaceManager, DEFAULT_IDLE_SLEEP_MS};
 use cuqui_core::theme::{AppearanceState, ChromeLayout, GlassDensity, ShaderMood, ThemeId};
 
+#[cfg(windows)]
+mod backdrop;
+
+/// Configures the native Windows DirectComposition desktop backdrop (true custom blur radius
+/// and optional cursor-reactive desktop refraction lens) behind `hwnd`.
+#[no_mangle]
+pub extern "C" fn cuqui_backdrop_set(
+    hwnd: usize,
+    enabled: bool,
+    blur_radius: f32,
+    reactive: bool,
+) -> bool {
+    #[cfg(windows)]
+    {
+        backdrop::set_backdrop(hwnd, enabled, blur_radius, reactive)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (hwnd, enabled, blur_radius, reactive);
+        false
+    }
+}
+
+/// Updates pointer coordinates (in physical pixels relative to the window) for the reactive
+/// Liquid Glass desktop lens and specular sheen.
+#[no_mangle]
+pub extern "C" fn cuqui_backdrop_set_pointer(hwnd: usize, x: f32, y: f32, active: bool) {
+    #[cfg(windows)]
+    {
+        backdrop::set_pointer(hwnd, x, y, active);
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (hwnd, x, y, active);
+    }
+}
+
+/// Tears down the native backdrop companion window associated with `hwnd`.
+#[no_mangle]
+pub extern "C" fn cuqui_backdrop_destroy(hwnd: usize) {
+    #[cfg(windows)]
+    {
+        backdrop::destroy_backdrop(hwnd);
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = hwnd;
+    }
+}
+
 static VERSION_CSTR: &[u8] = b"cuqui-core 0.1.0\0";
 
 unsafe fn cstr_to_opt_str<'a>(ptr: *const c_char) -> Option<&'a str> {

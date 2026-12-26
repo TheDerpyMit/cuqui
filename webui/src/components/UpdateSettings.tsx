@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { AlertCircle, Check, Download, RefreshCw, ShieldCheck } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, Check, Download, RefreshCw, ShieldCheck } from 'lucide-react';
 import type { CuquiUpdateState } from '../bridge/gecko';
 import { ACTIVE_UPDATE_STAGES, UPDATE_STEPS, activeStep, downloadPercent, formatBytes, formatETA } from '../data/updateProgress';
 
@@ -38,7 +38,7 @@ function statusCopy(state: CuquiUpdateState): [string, string] {
   }
 }
 
-export function UpdateSettings({ windows }: { windows: boolean }) {
+export function UpdateSettings({ windows, onNavigate }: { windows: boolean; onNavigate?: (url: string) => void }) {
   const bridge = window.cuquiGecko;
   const info = useMemo(() => {
     try { return bridge?.buildInfo?.(); } catch { return undefined; }
@@ -201,6 +201,12 @@ export function UpdateSettings({ windows }: { windows: boolean }) {
         </button>
       </div>}
     </div>
+    {onNavigate && (
+      <button type="button" onClick={() => onNavigate('cuqui://whats-new')}>
+        <span>What’s new in this release<small>View animated release highlights, additions, fixes, and changes.</small></span>
+        <ArrowUpRight size={16} />
+      </button>
+    )}
     {info && <>
       <h2>Installed version</h2>
       <dl className="build-versions">

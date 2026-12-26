@@ -1,18 +1,60 @@
-import { Play, RotateCcw } from 'lucide-react';
+import { Headphones, Play, RotateCcw } from 'lucide-react';
 import { TypingTest } from './TypingTest';
 import { SwitchCarousel } from './SwitchCarousel';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { KeyboardSoundsPatch } from '../bridge/gecko';
+import './SpatialKeyboardVisual.css';
+
+const SPATIAL_ZONES = [
+  { zone: -2, label: 'Far left', keys: 'Q W A S', code: 'KeyQ', left: 94, right: 18 },
+  { zone: -1, label: 'Left', keys: 'E R D F', code: 'KeyE', left: 76, right: 36 },
+  { zone: 0, label: 'Center', keys: 'T Y G H', code: 'KeyG', left: 62, right: 62 },
+  { zone: 1, label: 'Right', keys: 'I O J K', code: 'KeyI', left: 36, right: 76 },
+  { zone: 2, label: 'Far right', keys: 'P L ; ↵', code: 'KeyP', left: 18, right: 94 },
+] as const;
+
+const CODE_TO_ZONE = new Map<string, number>();
+for (const [zone, codes] of [
+  [-2, 'Backquote Digit1 Digit2 KeyQ KeyW KeyA KeyS KeyZ'],
+  [-1, 'Digit3 Digit4 KeyE KeyR KeyD KeyF KeyX KeyC'],
+  [1, 'Digit8 Digit9 KeyI KeyO KeyJ KeyK KeyM Comma'],
+  [2, 'Digit0 Minus Equal Backspace Delete KeyP BracketLeft BracketRight Backslash KeyL Semicolon Quote Enter Period Slash'],
+] as const) {
+  for (const code of codes.split(' ')) CODE_TO_ZONE.set(code, zone);
+}
+
+function zoneForCode(code: string): number {
+  if (code.startsWith('Numpad')) return 2;
+  return CODE_TO_ZONE.get(code) ?? 0;
+}
 
 export function KeyboardSoundSettings({ compact = false }: { compact?: boolean }) {
   const bridge = window.cuquiGecko;
   const [settings, setSettings] = useState(() => bridge?.getKeyboardSounds?.());
   const [browserSounds, setBrowserSounds] = useState(() => bridge?.getBrowserSounds?.() ?? false);
+  const [activeHit, setActiveHit] = useState<{ zone: number; seq: number } | null>(null);
+  const decayTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(decayTimer.current), []);
+
   if (!settings || !bridge) return null;
 
   function change(patch: KeyboardSoundsPatch) {
     if (bridge) setSettings(bridge.setKeyboardSounds(patch));
   }
+
+  function triggerVisual(code: string) {
+    const zone = zoneForCode(code);
+    setActiveHit(prev => ({ zone, seq: (prev?.seq ?? 0) + 1 }));
+    window.clearTimeout(decayTimer.current);
+    decayTimer.current = window.setTimeout(() => setActiveHit(null), 380);
+  }
+
+  const activeZoneMeta = activeHit
+    ? SPATIAL_ZONES.find(z => z.zone === activeHit.zone) ?? SPATIAL_ZONES[2]
+    : null;
+  const leftLevel = !activeZoneMeta ? 18 : settings.spatial ? activeZoneMeta.left : 64;
+  const rightLevel = !activeZoneMeta ? 18 : settings.spatial ? activeZoneMeta.right : 64;
 
   return <>
     {!compact && <h2>Sound effects</h2>}
@@ -38,12 +80,69 @@ export function KeyboardSoundSettings({ compact = false }: { compact?: boolean }
           <span aria-hidden="true">{settings.volume}%</span>
         </span>
       </label>
-      <label>
-        <span>3D Sound<small>Hear keys to the left, centre and right, just below you. Best with headphones.</small></span>
-        <input type="checkbox" role="switch" checked={settings.spatial}
-          onChange={event => change({ spatial: event.target.checked })} />
-      </label>
+      <div className="spatial-card">
+        <label>
+          <span>3D Sound<small>Hear keys to the left, centre and right, just below you. Best with headphones.</small></span>
+          <input type="checkbox" role="switch" checked={settings.spatial}
+            onChange={event => change({ spatial: event.target.checked })} />
+        </label>
+        <div className="spatial-stage" aria-label="3D keyboard spatial audio preview">
+          <div className="spatial-head-row">
+            <div className="spatial-ear left">
+              <span>L</span>
+              <span className="spatial-meter" aria-hidden="true">
+                <span style={{ width: `${leftLevel}%`, opacity: activeZoneMeta ? 1 : 0.35 }} />
+              </span>
+            </div>
+            <div className="spatial-listener" data-active={Boolean(activeZoneMeta)}>
+              <span className={activeZoneMeta && leftLevel >= 55 ? 'spatial-arc left lit' : 'spatial-arc left'} aria-hidden="true" />
+              <Headphones size={20} strokeWidth={1.8} aria-hidden="true" />
+              <span className={activeZoneMeta && rightLevel >= 55 ? 'spatial-arc right lit' : 'spatial-arc right'} aria-hidden="true" />
+            </div>
+            <div className="spatial-ear right">
+              <span className="spatial-meter" aria-hidden="true">
+                <span style={{ width: `${rightLevel}%`, opacity: activeZoneMeta ? 1 : 0.35 }} />
+              </span>
+              <span>R</span>
+            </div>
+          </div>
+
+          <div className="spatial-deck" role="group" aria-label="Test 3D sound zones">
+            {SPATIAL_ZONES.map(item => {
+              const isHit = activeHit?.zone === item.zone;
+              return (
+                <button
+                  key={item.zone}
+                  type="button"
+                  className="spatial-zone-btn"
+                  data-hit={isHit ? 'true' : undefined}
+                  aria-label={`Preview ${item.label} zone (${item.keys})`}
+                  onClick={() => {
+                    triggerVisual(item.code);
+                    if (settings.volume > 0) {
+                      bridge.previewKeyboardSound(item.code, 'press');
+                      window.setTimeout(() => bridge.previewKeyboardSound(item.code, 'release'), 75);
+                    }
+                  }}
+                >
+                  {isHit && <span key={activeHit.seq} className="spatial-ripple" aria-hidden="true" />}
+                  <span className="spatial-zone-keys">{item.keys}</span>
+                  <span className="spatial-zone-label">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="spatial-caption">
+            <span>Click any key zone above or type below to test stereo positioning.</span>
+            <span className={settings.spatial ? 'spatial-mode-badge on' : 'spatial-mode-badge'}>
+              {settings.spatial ? '3D Stereo · 5 zones' : 'Centered Mono'}
+            </span>
+          </div>
+        </div>
+      </div>
       <TypingTest preview={(code, phase) => {
+        if (phase === 'press') triggerVisual(code);
         if (settings.volume > 0) bridge.previewKeyboardSound(code, phase);
       }} />
     </>}

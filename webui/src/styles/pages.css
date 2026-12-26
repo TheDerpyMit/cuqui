@@ -133,22 +133,8 @@
 .start-links button:active { cursor: grabbing; }
 .start-content .cuqui-card input:focus-visible { outline: 2px solid var(--accent-primary); }
 
-.resource-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.resource-gauge {
-  background: var(--glass-elevated);
-  border: 1px solid var(--border-glass);
-  border-radius: 18px;
-  padding: 18px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.resource-gauge svg { display: block; width: min(100%, 180px); margin: 16px auto 8px; }
-.resource-gauge path { fill: none; stroke-width: 9; stroke-linecap: round; }
-.resource-gauge line { transform-origin: 90px 87px; stroke-width: 3; stroke-linecap: round; }
-.resource-gauge b { font-size: clamp(16px, 3vw, 23px); }
 .shortcut-edit { padding: 8px; background: var(--glass-elevated); border-radius: 10px; }
 @media (prefers-reduced-motion: no-preference) {
-  .resource-gauge line, .resource-gauge path { transition: transform 550ms ease-out, stroke-dashoffset 550ms ease-out; }
   .shortcut-edit, .start-links button { animation: arrive 180ms ease-out backwards; }
   .start-links button { transition: transform 130ms ease-out, background 130ms; }
   .start-links button:hover { transform: translateY(-3px); }
@@ -573,23 +559,6 @@
 }
 .settings-nav-chevron { opacity: 0; }
 .settings-nav-group button[aria-current=page] .settings-nav-chevron { opacity: 1; }
-.settings-sidebar-footer {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 14px 8px 2px;
-  font-size: 12px;
-  color: var(--ink-secondary);
-}
-.settings-engine-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--ink-muted);
-  flex: none;
-}
-.settings-engine-dot[data-loaded=true] { background: var(--status-https); }
-.settings-sidebar-footer small { font-size: 10px; margin-top: 3px; }
 .settings-content {
   min-height: 0;
   min-width: 0;
@@ -621,6 +590,79 @@
 .settings-layout .preferences-body > label { padding-block: 16px; }
 .settings-layout .preferences-body > :is(label, button) > span:first-child { min-width: 0; }
 .settings-layout .preferences-body input[type=text] { width: auto; }
+
+.attribution-card {
+  margin-block: 10px 6px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg-canvas-mid) 78%, var(--bg-canvas));
+  border: 1px solid var(--border-glass);
+  overflow: hidden;
+}
+.attribution-card > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 16px;
+  cursor: pointer;
+}
+.attribution-card > summary::-webkit-details-marker { display: none; }
+.attribution-card > summary strong { display: block; font-size: 14px; font-weight: 550; }
+.attribution-chevron { color: var(--ink-secondary); flex: none; transition: transform 180ms ease; }
+.attribution-card[open] .attribution-chevron { transform: rotate(180deg); }
+.attribution-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border-glass-subtle);
+}
+.attribution-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-glass-subtle);
+}
+.attribution-item:last-child { border-bottom: 0; }
+.attribution-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.attribution-head strong { font-size: 13px; font-weight: 600; color: var(--ink-primary); }
+.attribution-license {
+  font-size: 10px;
+  font-weight: 650;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--glass-active);
+  color: var(--accent-primary);
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 26%, transparent);
+}
+.attribution-item small { margin-top: 3px; font-size: 12px; line-height: 1.4; }
+.preferences .attribution-link {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  flex: none;
+  border-radius: 8px;
+  border: 1px solid var(--border-glass);
+  background: var(--glass-inset);
+  color: var(--ink-secondary);
+}
+.preferences .attribution-link:hover { color: var(--accent-primary); background: var(--glass-hover); }
+.attribution-footer {
+  padding: 10px 16px;
+  border-top: 1px solid var(--border-glass-subtle);
+  background: color-mix(in srgb, var(--glass-inset) 50%, transparent);
+}
+.attribution-footer small { margin: 0; font-size: 11px; color: var(--ink-muted); }
 
 /* Honest download progress, distinct from the Windows setup progress bar. */
 .update-card {

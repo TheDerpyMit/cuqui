@@ -28,6 +28,46 @@ export function LayoutPicker({ layout, select }: { layout: ChromeLayout; select:
   </div>;
 }
 
+const densityChoices = [
+  [false, 'Classic', 'Comfortable spacing for tabs and toolbar'],
+  [true, 'Compact', 'Slim top bar with extra page space'],
+] as const;
+
+function MiniDensity({ compact }: { compact: boolean }) {
+  return (
+    <span className="mini-window mini-density" data-compact={compact} aria-hidden="true">
+      <span className="mini-tabs">
+        {[0, 1, 2].map(i => <span key={i}><i /></span>)}
+      </span>
+      <span className="mini-urlbar">
+        <i /><span /><i />
+      </span>
+      <span className="mini-document">
+        <span /><span /><span />
+      </span>
+    </span>
+  );
+}
+
+export function DensityPicker({ compact, select }: { compact: boolean; select: (compact: boolean) => void }) {
+  return (
+    <div className="layout-choices density-choices" role="group" aria-label="Top bar density">
+      <strong>Top bar density</strong>
+      <div>
+        {densityChoices.map(([isCompact, label, desc]) => (
+          <button key={label} type="button" aria-pressed={compact === isCompact} onClick={() => select(isCompact)}>
+            <MiniDensity compact={isCompact} />
+            <span className="layout-caption">
+              <span>{label}<small>{desc}</small></span>
+              {compact === isCompact && <Check size={15} aria-hidden="true" />}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function GlassPreview({ layout, enabled, color, tint, radius }: {
   layout: ChromeLayout; enabled: boolean; color: string; tint: number; radius: number;
 }) {

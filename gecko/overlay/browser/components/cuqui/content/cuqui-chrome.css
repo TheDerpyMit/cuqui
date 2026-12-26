@@ -486,16 +486,17 @@ sidebar-main {
   left: 50%;
   top: 50%;
   translate: -50% -50%;
-  max-width: min(42%, 360px);
+  max-width: min(44%, 380px);
   margin: 0;
-  padding: 9px 16px;
-  border: 1px solid var(--cuqui-border);
-  border-radius: 999px;
-  background-color: color-mix(in srgb, var(--cuqui-accent) 9%, var(--cuqui-canvas));
-  box-shadow: 0 4px 16px #0003;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
   color: var(--cuqui-ink);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  text-shadow: 0 2px 12px rgb(0 0 0 / 0.55), 0 1px 3px rgb(0 0 0 / 0.45);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -602,12 +603,16 @@ tab-split-view-wrapper {
 #urlbar-background {
   background-color: var(--cuqui-inset-bg) !important;
   border: 1px solid var(--cuqui-border) !important;
-  border-radius: 999px !important;
   box-shadow: inset 0 1px 0 var(--cuqui-specular-top) !important;
   transition:
     background-color 200ms ease,
     border-color 200ms ease,
     box-shadow 200ms ease;
+}
+
+.urlbar:not([open], [popover-open]) > .urlbar-background,
+#urlbar:not([open], [popover-open]) > #urlbar-background {
+  border-radius: 999px !important;
 }
 
 .urlbar:hover > .urlbar-background,
@@ -623,11 +628,10 @@ tab-split-view-wrapper {
 
 .urlbar:is([open], [popover-open]) > .urlbar-background,
 #urlbar[breakout][open] > #urlbar-background {
-  background-color: var(--cuqui-elevated-bg) !important;
-  border-radius: 18px !important;
-  border: 1px solid var(--cuqui-border) !important;
-  box-shadow: inset 0 1px 0 var(--cuqui-specular-top), var(--cuqui-shadow-elevated) !important;
-  backdrop-filter: blur(var(--cuqui-blur-elevated)) saturate(var(--cuqui-sat-elevated));
+  background-color: var(--cuqui-results-bg, var(--cuqui-elevated-bg)) !important;
+  border: var(--urlbar-background-border-open) !important;
+  box-shadow: var(--urlbar-background-box-shadow-open) !important;
+  backdrop-filter: none !important;
 }
 
 #searchbar {
@@ -1017,53 +1021,375 @@ toolbar .cuqui-icon-btn > .toolbarbutton-text {
 }
 
 #cuqui-quick-search { list-style-image: url("chrome://global/skin/icons/search-glass.svg"); }
+
 #cuqui-search {
   position: fixed;
-  inset: 14vh 0 auto;
-  margin: 0 auto;
-  width: min(620px, 88vw);
-  padding: 10px;
-  border-radius: 19px;
-  border: 1px solid var(--cuqui-border);
-  background: linear-gradient(155deg,
-    color-mix(in srgb, var(--cuqui-elevated-bg) 87%, transparent),
-    color-mix(in srgb, var(--cuqui-canvas) 94%, transparent));
-  backdrop-filter: blur(24px) saturate(145%);
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
   color: var(--cuqui-ink);
-  box-shadow: inset 0 1px 0 var(--cuqui-specular-top), 0 14px 34px #0005, 0 36px 90px #0006;
   font: 14px system-ui, sans-serif;
 }
-#cuqui-search::backdrop { background: rgb(8 12 22 / 36%); }
+#cuqui-search[open] {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 14vh;
+}
+#cuqui-search[open][data-position="top"] {
+  padding-top: 6vh;
+}
+#cuqui-search[open][data-position="center"] {
+  align-items: center;
+  padding-top: 0;
+}
+#cuqui-search::backdrop {
+  background: transparent;
+}
+
+.cuqui-search-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(
+    75% 65% at 50% 30%,
+    color-mix(in srgb, rgb(6 10 20) calc(var(--qs-backdrop-dim, 34%) * 0.72), transparent),
+    color-mix(in srgb, rgb(4 8 16) var(--qs-backdrop-dim, 34%), transparent)
+  );
+}
+
+.cuqui-search-glass {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 1;
+  pointer-events: none;
+}
+#cuqui-search:not([data-liquid-glass]) .cuqui-search-glass,
+#cuqui-search[data-glass-fallback] .cuqui-search-glass {
+  display: none;
+}
+
+.cuqui-search-panel {
+  position: relative;
+  z-index: 2;
+  width: min(640px, 90vw);
+  padding: 10px;
+  border-radius: 22px;
+  box-sizing: border-box;
+  color: var(--cuqui-ink);
+  border: 1px solid var(--cuqui-border);
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--cuqui-elevated-bg) 95%, transparent),
+    color-mix(in srgb, var(--cuqui-canvas) 97%, transparent)
+  );
+  box-shadow: inset 0 1px 0 var(--cuqui-specular-top), 0 16px 40px rgb(0 0 0 / 0.42), 0 38px 90px rgb(0 0 0 / 0.46);
+  transform-origin: 50% 24%;
+}
+#cuqui-search[data-warming] .cuqui-search-panel {
+  width: min(340px, 84vw) !important;
+  padding: 16px 18px;
+}
+#cuqui-search[data-warming] .cuqui-search-panel > :not(.cuqui-search-warmup) {
+  display: none !important;
+}
+.cuqui-search-warmup {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.cuqui-search-warmup[hidden] {
+  display: none;
+}
+.cuqui-warmup-spinner {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  border: 2.5px solid color-mix(in srgb, var(--cuqui-accent) 22%, transparent);
+  border-top-color: var(--cuqui-accent);
+  border-right-color: color-mix(in srgb, var(--cuqui-accent) 70%, white);
+  animation: cuqui-search-spin 720ms cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+.cuqui-warmup-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cuqui-warmup-copy strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cuqui-ink);
+}
+.cuqui-warmup-copy small {
+  font-size: 12px;
+  color: var(--cuqui-ink-secondary);
+  background: none !important;
+  padding: 0 !important;
+  max-width: none !important;
+}
+#cuqui-search[data-width="compact"] .cuqui-search-panel { width: min(520px, 88vw); }
+#cuqui-search[data-width="wide"] .cuqui-search-panel { width: min(760px, 92vw); }
+
+/* WebGL2 rust-glass active: transparent DOM container lets the refracted GPU squircle shine through */
+#cuqui-search[data-liquid-glass]:not([data-glass-fallback]) .cuqui-search-panel {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+/* CSS Liquid Glass fallback when drawSnapshot or WebGL2 is unavailable */
+#cuqui-search[data-liquid-glass][data-glass-fallback] .cuqui-search-panel {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--cuqui-elevated-bg) 52%, transparent),
+    color-mix(in srgb, var(--cuqui-canvas-mid) 58%, transparent)
+  );
+  backdrop-filter: blur(var(--qs-blur-px, 26px)) saturate(185%) brightness(1.04);
+  border: 1px solid transparent;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.24),
+    inset 0 -1px 0 rgb(255 255 255 / 0.08),
+    0 22px 58px -8px rgb(0 0 0 / 0.52);
+}
+
+.cuqui-search-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 12px 2px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--cuqui-inset-bg) 42%, transparent);
+}
+#cuqui-search[data-liquid-glass] .cuqui-search-input-wrap {
+  background: light-dark(rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.045));
+  box-shadow:
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.72), rgb(255 255 255 / 0.12)),
+    inset 0 -1px 0 light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.08));
+}
+
+.cuqui-search-lead {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--cuqui-ink-secondary);
+}
+.cuqui-search-lead::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: currentColor;
+  mask: url("chrome://global/skin/icons/search-glass.svg") center / 18px 18px no-repeat;
+  transition: opacity 150ms ease, transform 180ms ease;
+}
+#cuqui-search[data-loading] .cuqui-search-lead::before {
+  opacity: 0;
+  transform: scale(0.6);
+}
+.cuqui-search-spinner {
+  position: absolute;
+  inset: 1px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--cuqui-accent) 22%, transparent);
+  border-top-color: var(--cuqui-accent);
+  border-right-color: color-mix(in srgb, var(--cuqui-accent) 68%, white);
+  opacity: 0;
+  transform: scale(0.65);
+  transition: opacity 150ms ease, transform 180ms ease;
+}
+#cuqui-search[data-loading] .cuqui-search-spinner {
+  opacity: 1;
+  transform: scale(1);
+  animation: cuqui-search-spin 720ms cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.cuqui-search-field-shell {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.cuqui-search-ghost,
 #cuqui-search input {
-  appearance: none;
   width: 100%;
   box-sizing: border-box;
-  padding: 14px 16px 17px;
-  background: color-mix(in srgb, var(--cuqui-inset-bg) 65%, transparent);
-  border-radius: 12px;
+  padding: 13px 2px;
+  font: 400 18px/1.3 system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}
+.cuqui-search-ghost {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: pre;
+  pointer-events: none;
+}
+.cuqui-search-ghost-prefix {
+  color: transparent;
+}
+.cuqui-search-ghost-suffix {
+  color: var(--cuqui-ink-muted);
+  opacity: 0.72;
+}
+#cuqui-search input {
+  appearance: none;
+  position: relative;
+  background: transparent;
   color: inherit;
-  font: 18px system-ui, sans-serif;
   border: 0;
-  border-bottom: 1px solid var(--cuqui-border);
   outline: none;
 }
-#cuqui-search-list { max-height: 49vh; overflow-y: auto; padding-block: 6px; }
+#cuqui-search input::placeholder {
+  color: var(--cuqui-ink-muted);
+}
+
+.cuqui-search-status {
+  flex: none;
+  font-size: 11px;
+  font-weight: 550;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: var(--cuqui-accent);
+  background: color-mix(in srgb, var(--cuqui-accent) 14%, transparent);
+  animation: cuqui-search-pulse 1.2s ease-in-out infinite;
+}
+
+.cuqui-search-progress {
+  position: relative;
+  height: 2px;
+  margin: 7px 6px 2px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--cuqui-border) 55%, transparent);
+}
+.cuqui-search-progress > span {
+  position: absolute;
+  inset: 0 auto 0 -40%;
+  width: 42%;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--cuqui-accent) 88%, white),
+    var(--cuqui-accent),
+    transparent
+  );
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+#cuqui-search[data-loading] .cuqui-search-progress > span {
+  opacity: 1;
+  animation: cuqui-search-beam 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.cuqui-search-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 4px 2px;
+  flex-wrap: wrap;
+}
+.cuqui-search-chips[hidden] {
+  display: none;
+}
+.cuqui-search-chip {
+  appearance: none;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--cuqui-ink) 6%, transparent);
+  color: var(--cuqui-ink-secondary);
+  font: 550 12px/1 system-ui, sans-serif;
+  padding: 6px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.cuqui-search-chip:hover {
+  color: var(--cuqui-ink);
+  background: color-mix(in srgb, var(--cuqui-ink) 12%, transparent);
+}
+.cuqui-search-chip[aria-selected="true"] {
+  color: var(--cuqui-ink);
+  background: color-mix(in srgb, var(--cuqui-accent) 24%, transparent);
+  border-color: color-mix(in srgb, var(--cuqui-accent) 44%, transparent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22);
+}
+.cuqui-search-chip:active {
+  transform: scale(0.95);
+}
+
+#cuqui-search-list {
+  max-height: 48vh;
+  overflow-y: auto;
+  padding-block: 6px;
+  scrollbar-width: thin;
+}
 #cuqui-search [role="option"] {
+  position: relative;
   display: flex;
   gap: 12px;
   align-items: center;
-  padding: 11px 14px;
-  border-radius: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
   cursor: pointer;
+  transition: background-color 120ms ease, transform 120ms ease;
 }
-#cuqui-search [role="option"]:hover { background: var(--cuqui-hover-bg); }
-#cuqui-search [aria-selected="true"] { background: var(--cuqui-accent-soft); box-shadow: inset 0 0 0 1px var(--cuqui-border); }
-#cuqui-search span, #cuqui-search small {
+#cuqui-search[data-density="compact"] [role="option"] {
+  padding: 7px 12px;
+  gap: 10px;
+  font-size: 13px;
+}
+#cuqui-search[data-density="spacious"] [role="option"] {
+  padding: 13px 16px;
+  gap: 14px;
+  font-size: 15px;
+}
+#cuqui-search:not([data-liquid-glass]) [role="option"]:hover {
+  background: var(--cuqui-hover-bg);
+}
+#cuqui-search:not([data-liquid-glass]) [aria-selected="true"] {
+  background: var(--cuqui-accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cuqui-accent) 34%, var(--cuqui-border));
+}
+#cuqui-search[data-liquid-glass] [role="option"]:hover {
+  background: rgb(255 255 255 / 0.05);
+}
+#cuqui-search[data-liquid-glass] [aria-selected="true"] {
+  background: color-mix(in srgb, var(--cuqui-accent) 11%, rgb(255 255 255 / 0.06));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
+}
+#cuqui-search[data-liquid-glass][data-glass-fallback] [aria-selected="true"] {
+  background: color-mix(in srgb, var(--cuqui-accent) 22%, rgb(255 255 255 / 0.08));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), inset 0 -1px 0 rgb(255 255 255 / 0.06);
+}
+
+#cuqui-search .cuqui-result-label,
+#cuqui-search small {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   unicode-bidi: isolate;
 }
+#cuqui-search .cuqui-result-label {
+  flex: 1;
+  font-weight: 450;
+}
+#cuqui-search [role="option"][data-kind="ai"] .cuqui-result-label {
+  font-weight: 560;
+}
+
 #cuqui-search .cuqui-result-icon {
   position: relative;
   width: 18px;
@@ -1076,6 +1402,21 @@ toolbar .cuqui-icon-btn > .toolbarbutton-text {
 }
 #cuqui-search .cuqui-result-icon[data-kind="action"] {
   --result-icon: url("chrome://global/skin/icons/settings.svg");
+}
+#cuqui-search .cuqui-result-icon[data-kind="recent"] {
+  --result-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpolyline points='12 7 12 12 15.5 14'/%3E%3C/svg%3E");
+  color: var(--cuqui-ink-secondary);
+}
+#cuqui-search .cuqui-result-icon[data-kind="ai"] {
+  --result-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M12 2l2.35 6.65L21 11l-6.65 2.35L12 20l-2.35-6.65L3 11l6.65-2.35L12 2zm7 13l1.1 2.9L23 19l-2.9 1.1L19 23l-1.1-2.9L15 19l2.9-1.1L19 15z'/%3E%3C/svg%3E");
+  color: var(--cuqui-accent);
+}
+#cuqui-search .cuqui-result-icon[data-kind="tab"] {
+  --result-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='3'/%3E%3Cpath d='M3 9h18'/%3E%3C/svg%3E");
+}
+#cuqui-search .cuqui-result-icon[data-kind="bang"] {
+  --result-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M13 2L4 14h7l-1 8 10-12h-7l0-8z'/%3E%3C/svg%3E");
+  color: var(--cuqui-accent);
 }
 #cuqui-search .cuqui-result-icon:not([data-loaded])::before {
   content: "";
@@ -1090,14 +1431,134 @@ toolbar .cuqui-icon-btn > .toolbarbutton-text {
   object-fit: contain;
   border-radius: 4px;
 }
-#cuqui-search [role="option"] span { flex: 1; }
-#cuqui-search small { flex-shrink: 0; max-width: 42%; opacity: .72; }
-#cuqui-search footer, #cuqui-search p { padding: 8px 14px; font-size: 12px; opacity: .75; white-space: pre-wrap; }
-@media (prefers-reduced-motion: no-preference) {
-  #cuqui-search[open] { animation: cuqui-search-arrive 150ms ease-out; }
+
+.cuqui-result-remove {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--cuqui-ink-muted);
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
 }
-@keyframes cuqui-search-arrive {
-  from { opacity: 0; transform: translateY(-10px) scale(.975); }
+#cuqui-search [role="option"]:hover .cuqui-result-remove,
+#cuqui-search [role="option"][aria-selected="true"] .cuqui-result-remove {
+  opacity: 0.72;
+}
+.cuqui-result-remove:hover {
+  opacity: 1 !important;
+  color: var(--cuqui-ink);
+  background: color-mix(in srgb, var(--cuqui-ink) 14%, transparent);
+}
+
+#cuqui-search small {
+  flex-shrink: 0;
+  max-width: 40%;
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cuqui-ink) 7%, transparent);
+  color: var(--cuqui-ink-secondary);
+}
+#cuqui-search [role="option"][data-kind="ai"] small {
+  background: color-mix(in srgb, var(--cuqui-accent) 18%, transparent);
+  color: var(--cuqui-accent);
+}
+
+.cuqui-search-skeleton {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+}
+.cuqui-search-skeleton .skel-dot,
+.cuqui-search-skeleton .skel-line,
+.cuqui-search-skeleton .skel-tag {
+  display: block;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--cuqui-ink) 7%, transparent) 0%,
+    color-mix(in srgb, var(--cuqui-ink) 18%, transparent) 50%,
+    color-mix(in srgb, var(--cuqui-ink) 7%, transparent) 100%
+  );
+  background-size: 220% 100%;
+  animation: cuqui-search-shimmer 1.15s ease-in-out infinite;
+}
+.cuqui-search-skeleton .skel-dot { width: 18px; height: 18px; flex: none; }
+.cuqui-search-skeleton .skel-line { height: 12px; flex: 1; max-width: 62%; }
+.cuqui-search-skeleton .skel-tag { width: 54px; height: 14px; margin-inline-start: auto; }
+
+#cuqui-search footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px 4px;
+  border-top: 1px solid color-mix(in srgb, var(--cuqui-border) 50%, transparent);
+  font-size: 11.5px;
+  color: var(--cuqui-ink-muted);
+}
+#cuqui-search footer[hidden] {
+  display: none;
+}
+.cuqui-search-hints {
+  white-space: pre-wrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cuqui-search-settings-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--cuqui-ink) 7%, transparent);
+  color: var(--cuqui-ink-secondary);
+  font: 550 11.5px/1 system-ui, sans-serif;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  flex: none;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.cuqui-search-settings-btn:hover {
+  color: var(--cuqui-ink);
+  background: color-mix(in srgb, var(--cuqui-ink) 14%, transparent);
+}
+#cuqui-search p {
+  padding: 14px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--cuqui-ink-muted);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #cuqui-search:not([data-animation="none"]) [role="option"].cuqui-row-enter {
+    animation: cuqui-search-row-in 180ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--row-i, 0) * 16ms) backwards;
+  }
+}
+@keyframes cuqui-search-row-in {
+  from { opacity: 0; transform: translateY(5px); }
+}
+@keyframes cuqui-search-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes cuqui-search-beam {
+  0% { left: -42%; }
+  100% { left: 102%; }
+}
+@keyframes cuqui-search-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -120% 0; }
+}
+@keyframes cuqui-search-pulse {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
 }
 #cuqui-bang-hint {
   max-width: 36%;
@@ -1280,6 +1741,12 @@ menupopup,
   --focus-outline-color: var(--cuqui-accent) !important;
 }
 
+@media (-moz-platform: windows) {
+  menupopup {
+    --panel-border-radius: 8px !important;
+  }
+}
+
 panel-list {
   color-scheme: inherit !important;
   --panel-list-background-color: var(--cuqui-elevated-bg) !important;
@@ -1298,10 +1765,14 @@ panel-list {
   --button-text-color-menu-active: var(--cuqui-ink) !important;
 }
 
-/* Paint both halves of Gecko's joint popover with the same opaque surface. */
+/* Paint both halves of Gecko's joint popover with the same opaque surface & neutral shadow. */
 :root .urlbar,
-:root .urlbarView {
+:root .urlbarView,
+:root #searchbar {
   --cuqui-results-bg: color-mix(in srgb, var(--cuqui-canvas-mid) 94%, var(--cuqui-ink));
+  --chrome-box-shadow: rgba(0, 0, 0, 0.42) !important;
+  --urlbar-background-box-shadow-open: 0 0 14px 0 rgba(0, 0, 0, 0.44) !important;
+  --urlbar-background-border-open: 1px solid var(--cuqui-border) !important;
   --urlbar-background-color-focus: var(--cuqui-results-bg) !important;
   --toolbar-field-background-color-focus: var(--cuqui-results-bg) !important;
   --toolbar-field-color-focus: var(--cuqui-ink) !important;
@@ -1332,14 +1803,16 @@ panel-list {
 :root:not([cuqui-native-theme]) :is(.urlbar[open], .urlbarView:has(.urlbarView-background), .urlbar[open] .urlbarView) {
   background: transparent !important;
   box-shadow: none !important;
+  backdrop-filter: none !important;
 }
 
 :root:not([cuqui-native-theme]) .urlbarView-background,
 :root:not([cuqui-native-theme]) #urlbar[open] > :is(.urlbar-background, #urlbar-background),
 :root:not([cuqui-native-theme]) .urlbar[open] > .urlbar-background {
   background: var(--cuqui-results-bg) !important;
-  border-color: var(--cuqui-border) !important;
-  box-shadow: none !important;
+  border: var(--urlbar-background-border-open) !important;
+  box-shadow: var(--urlbar-background-box-shadow-open) !important;
+  backdrop-filter: none !important;
 }
 
 :root .urlbarView :is(.urlbarView-title, .urlbarView-row, .urlbarView-results) {
@@ -1413,7 +1886,7 @@ panel-list {
 
 
 @media (prefers-reduced-transparency: reduce) {
-  #cuqui-search { background: var(--cuqui-elevated-bg); backdrop-filter: none; }
+  #cuqui-search .cuqui-search-panel { background: var(--cuqui-elevated-bg); backdrop-filter: none; }
 }
 
 :root[data-cuqui-theme="violet-night"] {
@@ -1551,21 +2024,88 @@ panel-list {
 #navigator-toolbox .titlebar-close[cuqui-corner="right"]::after { right: var(--cuqui-edge-x); }
 #navigator-toolbox .titlebar-close[cuqui-corner="left"]::after { left: var(--cuqui-edge-x); }
 
-/* The opt-in page layer sits above the tinted Windows Acrylic surface. */
+/* The opt-in page layer sits above the native Liquid Glass desktop backdrop. */
 @media (-moz-platform: windows) and (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
   #main-window[cuqui-pure-glass][cuqui-dwm]:not([inFullscreen], [inDOMFullscreen]) {
-    --tab-selected-bgcolor: rgb(255 255 255 / .13) !important;
-    --toolbar-field-background-color: rgb(18 19 25 / .42) !important;
-    --toolbar-field-focus-background-color: rgb(18 19 25 / .93) !important;
+    --tab-selected-bgcolor: rgb(255 255 255 / .11) !important;
+    --toolbar-field-background-color: rgb(255 255 255 / .06) !important;
+    --toolbar-field-focus-background-color: rgb(16 18 26 / .86) !important;
     --tabpanel-background-color: transparent !important;
     & :is(#tabbrowser-tabpanels, .browserContainer, .browserStack, .browserSidebarContainer,
           .browserStack > browser[transparent="true"], #sidebar-main, #vertical-tabs) {
       background: transparent !important;
     }
+    /* No chalky border around the outer viewport frame in Pure Glass mode */
+    & #tabbrowser-tabpanels .browserContainer {
+      border: none !important;
+      box-shadow: 0 18px 46px -8px rgb(0 0 0 / .36) !important;
+    }
+    & #nav-bar,
+    & #sidebar-container:not([hidden]) {
+      background: color-mix(in srgb, var(--cuqui-window-color) 24%, rgb(28 28 30 / .22)) !important;
+      backdrop-filter: blur(22px) saturate(185%) brightness(1.06) !important;
+      border: 1px solid transparent !important;
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / .16),
+        inset 0 -1px 0 rgb(255 255 255 / .06),
+        inset 0 -6px 14px rgb(0 0 0 / .16),
+        0 10px 28px -6px rgb(0 0 0 / .32) !important;
+    }
     & #urlbar:not([open]) > #urlbar-background {
-      background: color-mix(in srgb, var(--cuqui-window-color) 22%, rgb(20 21 27 / .32)) !important;
-      box-shadow: inset 0 1px 0 rgb(255 255 255 / .06) !important;
-      border-color: rgb(255 255 255 / .14) !important;
+      background: color-mix(in srgb, var(--cuqui-window-color) 18%, rgb(28 28 30 / .24)) !important;
+      border: 1px solid transparent !important;
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / .15),
+        inset 0 -1px 0 rgb(255 255 255 / .05),
+        0 4px 12px rgb(0 0 0 / .18) !important;
+    }
+    & .tabbrowser-tab:is([selected], [multiselected]) > .tab-stack > .tab-background {
+      background: color-mix(in srgb, var(--cuqui-window-color) 18%, rgb(255 255 255 / .09)) !important;
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / .22),
+        inset 0 -1px 0 rgb(255 255 255 / .08),
+        0 6px 16px -4px rgb(0 0 0 / .28) !important;
+    }
+    & .tabbrowser-tab:hover:not([selected]) > .tab-stack > .tab-background {
+      background: rgb(255 255 255 / .06) !important;
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / .12) !important;
+    }
+    & :is(.cuqui-icon-btn, .cuqui-space-bar) {
+      background: rgb(255 255 255 / .07) !important;
+      border-color: transparent !important;
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / .15), inset 0 -1px 0 rgb(255 255 255 / .06) !important;
+    }
+  }
+
+  /* Reactive Liquid Glass — button-only rust-glass exposure lift and spring physics. */
+  #main-window[cuqui-pure-glass][cuqui-dwm][cuqui-reactive-glass]:not([inFullscreen], [inDOMFullscreen]) {
+    & .tabbrowser-tab[data-lg-hover="true"] > .tab-stack > .tab-background {
+      background:
+        radial-gradient(120px circle at var(--lg-x, 50%) var(--lg-y, 50%), rgb(255 255 255 / .18), transparent 72%),
+        rgb(255 255 255 / .10) !important;
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / .28),
+        inset 0 -1px 0 rgb(255 255 255 / .10),
+        0 8px 20px -4px rgb(0 0 0 / .30) !important;
+    }
+    & :is(.cuqui-icon-btn, .cuqui-space-bar)[data-lg-hover="true"] {
+      background:
+        radial-gradient(88px circle at var(--lg-x, 50%) var(--lg-y, 50%), rgb(255 255 255 / .20), transparent 72%),
+        rgb(255 255 255 / .10) !important;
+      border-color: transparent !important;
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / .28),
+        inset 0 -1px 0 rgb(255 255 255 / .10),
+        0 6px 16px -4px rgb(0 0 0 / .26) !important;
+    }
+    & :is(.cuqui-icon-btn, .cuqui-space-btn) {
+      transition: transform 280ms cubic-bezier(.34, 1.56, .64, 1), box-shadow 200ms ease !important;
+    }
+    & .cuqui-icon-btn:hover {
+      transform: translate(calc(var(--lg-nx, 0) * 1.2px), calc(var(--lg-ny, 0) * 1.2px)) scale(1.05);
+    }
+    & .cuqui-icon-btn:active {
+      transform: scale(.93);
     }
   }
 }
