@@ -27,21 +27,22 @@ export function buildWebsiteThemeCSS(tokens, isLight) {
 
   // Catppuccin-style multi-tier elevation ramp derived from the active Cuqui palette
   const crust = isLight
-    ? `color-mix(in srgb, ${surface0} 86%, ${ink})`
+    ? `color-mix(in srgb, ${surface0} 92%, ${ink})`
     : `color-mix(in srgb, ${base} 82%, #000000)`;
   const mantle = isLight
-    ? `color-mix(in srgb, ${base} 50%, ${surface0})`
+    ? `color-mix(in srgb, ${base} 62%, ${surface0})`
     : `color-mix(in srgb, ${base} 92%, ${surface0})`;
   const surface1 = isLight
-    ? `color-mix(in srgb, ${surface0} 90%, ${ink})`
+    ? `color-mix(in srgb, ${surface0} 94%, ${ink})`
     : `color-mix(in srgb, ${surface0} 84%, ${ink})`;
   const surface2 = isLight
-    ? `color-mix(in srgb, ${surface0} 82%, ${ink})`
+    ? `color-mix(in srgb, ${surface0} 86%, ${ink})`
     : `color-mix(in srgb, ${surface0} 74%, ${ink})`;
-  const accentSoft = `color-mix(in srgb, ${accent} ${isLight ? "16%" : "20%"}, ${base})`;
+  const accentSoft = `color-mix(in srgb, ${accent} ${isLight ? "14%" : "20%"}, ${base})`;
   const accentHover = `color-mix(in srgb, ${accent} 86%, ${ink})`;
   const accentInk = isLight ? "#ffffff" : base;
   const visited = `color-mix(in srgb, ${accent} 68%, ${ink})`;
+  const scheme = isLight ? "light" : "dark";
 
   const ytRoot = isLight ? "html:not([dark])" : "html[dark]";
   const ghRoot = isLight
@@ -61,6 +62,7 @@ export function buildWebsiteThemeCSS(tokens, isLight) {
 @-moz-document domain("youtube.com") {
   @media (forced-colors: none) {
     ${ytRoot} {
+      color-scheme: ${scheme} !important;
       --yt-spec-base-background: ${base} !important;
       --yt-spec-raised-background: ${surface0} !important;
       --yt-spec-menu-background: ${elevated} !important;
@@ -169,6 +171,7 @@ export function buildWebsiteThemeCSS(tokens, isLight) {
 @-moz-document domain("github.com") {
   @media (forced-colors: none) {
     ${ghRoot} {
+      color-scheme: ${scheme} !important;
       --bgColor-default: ${base} !important;
       --bgColor-muted: ${mantle} !important;
       --bgColor-inset: ${crust} !important;
@@ -232,6 +235,7 @@ export function buildWebsiteThemeCSS(tokens, isLight) {
   @media (forced-colors: none) {
     ${polarityMedia} {
       :root, html, body, shreddit-app {
+        color-scheme: ${scheme} !important;
         --color-neutral-background: ${base} !important;
         --color-neutral-background-weak: ${mantle} !important;
         --color-neutral-background-medium: ${surface0} !important;
@@ -275,6 +279,7 @@ export function buildWebsiteThemeCSS(tokens, isLight) {
   @media (forced-colors: none) {
     ${polarityMedia} {
       :root, html, body {
+        color-scheme: ${scheme} !important;
         --background-color-base: ${base} !important;
         --background-color-neutral: ${surface0} !important;
         --background-color-neutral-subtle: ${mantle} !important;
@@ -353,6 +358,7 @@ export function buildWebsiteThemeCSS(tokens, isLight) {
   @media (forced-colors: none) {
     ${polarityMedia} {
       :root, html, body {
+        color-scheme: ${scheme} !important;
         --main-surface-primary: ${base} !important;
         --main-surface-secondary: ${surface0} !important;
         --main-surface-tertiary: ${surface1} !important;

@@ -488,7 +488,7 @@ sidebar-main {
   translate: -50% -50%;
   max-width: min(44%, 380px);
   margin: 0;
-  padding: 0;
+  padding: 6px 12px;
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -496,10 +496,13 @@ sidebar-main {
   font-size: 14px;
   font-weight: 650;
   letter-spacing: -0.01em;
-  text-shadow: 0 2px 12px rgb(0 0 0 / 0.55), 0 1px 3px rgb(0 0 0 / 0.45);
+  text-shadow: 0 2px 10px rgb(0 0 0 / 0.62), 0 1px 2px rgb(0 0 0 / 0.45);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+:root[data-cuqui-polarity="light"] #cuqui-tab-snap .cuqui-snap-hint {
+  text-shadow: 0 1px 10px rgb(255 255 255 / 0.92), 0 0 3px rgb(255 255 255 / 0.85);
 }
 #cuqui-tab-snap[data-edge] .cuqui-snap-hint { opacity: 1; }
 #cuqui-tab-snap[data-edge="left"] .cuqui-snap-hint { left: 25%; }
@@ -1094,6 +1097,9 @@ toolbar .cuqui-icon-btn > .toolbarbutton-text {
   );
   box-shadow: inset 0 1px 0 var(--cuqui-specular-top), 0 16px 40px rgb(0 0 0 / 0.42), 0 38px 90px rgb(0 0 0 / 0.46);
   transform-origin: 50% 24%;
+}
+:root[data-cuqui-polarity="light"] .cuqui-search-panel {
+  box-shadow: inset 0 1px 0 var(--cuqui-specular-top), 0 14px 36px rgb(0 0 0 / 0.16), 0 4px 12px rgb(0 0 0 / 0.08);
 }
 #cuqui-search[data-warming] .cuqui-search-panel {
   width: min(340px, 84vw) !important;
@@ -1776,6 +1782,11 @@ panel-list {
   --urlbar-background-color-focus: var(--cuqui-results-bg) !important;
   --toolbar-field-background-color-focus: var(--cuqui-results-bg) !important;
   --toolbar-field-color-focus: var(--cuqui-ink) !important;
+}
+:root[data-cuqui-polarity="light"] :is(.urlbar, .urlbarView, #searchbar) {
+  --cuqui-results-bg: color-mix(in srgb, var(--cuqui-elevated-bg) 96%, var(--cuqui-canvas));
+  --chrome-box-shadow: rgba(0, 0, 0, 0.16) !important;
+  --urlbar-background-box-shadow-open: 0 0 14px 0 rgba(0, 0, 0, 0.18) !important;
 }
 
 :root .urlbarView {
