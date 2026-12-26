@@ -25,6 +25,7 @@ import {
   ChromeLayout,
   GlassDensity,
   SHADER_MOODS,
+  shaderForTheme,
   ShaderMood,
   THEMES,
   ThemeId,
@@ -179,11 +180,13 @@ export function App() {
   const handleSelectTheme = useCallback(
     (next: ThemeId) => {
       transitionTheme(() => {
+        const nextShader = shaderForTheme(next, shader);
         setThemeId(next);
-        pushAppearance({ theme: next });
+        setShader(nextShader);
+        pushAppearance({ theme: next, shader: nextShader });
       });
     },
-    [pushAppearance],
+    [pushAppearance, shader],
   );
 
   const handleSelectShader = useCallback(
@@ -224,13 +227,9 @@ export function App() {
   }, [pushAppearance]);
 
   const cycleTheme = useCallback(() => {
-    setThemeId((prev) => {
-      const idx = THEMES.findIndex((t) => t.id === prev);
-      const next = THEMES[(idx + 1) % THEMES.length].id;
-      pushAppearance({ theme: next });
-      return next;
-    });
-  }, [pushAppearance]);
+    const idx = THEMES.findIndex(t => t.id === themeId);
+    handleSelectTheme(THEMES[(idx + 1) % THEMES.length].id);
+  }, [themeId, handleSelectTheme]);
 
   const cycleShader = useCallback(() => {
     setShader((prev) => {
@@ -340,6 +339,7 @@ export function App() {
 
             {geckoPage === 'theme' && (
               <ThemeStudio
+                tabSnap={geckoState.tabSnap}
                 smoothScroll={geckoState.smoothScroll}
                 showSpaces={geckoState.showSpaces}
                 frameless={geckoState.frameless}

@@ -175,6 +175,15 @@ export const CuquiBrowserEffects = {
       pulse(win, background, frames, closing ? 95 : 135);
       play(win, closing ? "close" : "open");
     };
+    const onSelect = event => {
+      if (!state.interacted || tabs.hasAttribute("movingtab") ||
+          win.document.documentElement.hasAttribute("cuqui-lightweight")) return;
+      pulse(win, event.target.querySelector?.(".tab-background"), [
+        { opacity: .68, scale: .97 },
+        { opacity: 1, scale: 1.005, offset: .72 },
+        { opacity: 1, scale: 1 },
+      ], 205);
+    };
     const onSplit = event => {
       if (state.interacted && event.target.ownerDocument === win.document) this.split(win);
     };
@@ -182,6 +191,7 @@ export const CuquiBrowserEffects = {
     win.addEventListener("pointerdown", onInput, true);
     win.addEventListener("keydown", onInput, true);
     win.addEventListener("click", onClick, true);
+    tabs.addEventListener("TabSelect", onSelect);
     tabs.addEventListener("TabOpen", onTab);
     tabs.addEventListener("TabClose", onTab);
     win.addEventListener("TabSplitViewActivate", onSplit);
@@ -190,11 +200,13 @@ export const CuquiBrowserEffects = {
       win.removeEventListener("pointerdown", onInput, true);
       win.removeEventListener("keydown", onInput, true);
       win.removeEventListener("click", onClick, true);
+      tabs.removeEventListener("TabSelect", onSelect);
       tabs.removeEventListener("TabOpen", onTab);
       tabs.removeEventListener("TabClose", onTab);
       win.removeEventListener("TabSplitViewActivate", onSplit);
       win.removeEventListener("SplitViewRemoved", onSplit);
       if (state.timer !== undefined) win.clearTimeout(state.timer);
+      if (state.splitFrame !== undefined) win.cancelAnimationFrame(state.splitFrame);
       win.clearTimeout(state.toastTimer);
       state.toast?.remove();
       for (const entry of state.audio.values()) release(entry);
@@ -204,10 +216,23 @@ export const CuquiBrowserEffects = {
   },
 
   split(win) {
+    const state = windows.get(win);
+    if (!state || win.closed) return;
     play(win, "split");
-    win.requestAnimationFrame(() => {
+    if (state.splitFrame !== undefined) win.cancelAnimationFrame(state.splitFrame);
+    state.splitFrame = win.requestAnimationFrame(() => {
+      state.splitFrame = undefined;
+      if (win.closed || windows.get(win) !== state) return;
       pulse(win, win.document.getElementById("cuqui-split-btn"),
         [{ opacity: 0.55, scale: 0.9 }, { opacity: 1, scale: 1 }], 145);
+      const root = win.document.documentElement;
+      if (!root.hasAttribute("cuqui-lightweight")) {
+        for (const pane of win.document.querySelectorAll("#tabbrowser-tabpanels[splitview] > .split-view-panel-active")) {
+          const offset = pane.getAttribute("column") === "0" ? -9 : 9;
+          const translate = root.hasAttribute("cuqui-stacked") ? `0 ${offset}px` : `${offset}px 0`;
+          pulse(win, pane, [{ opacity: .8, translate }, { opacity: 1, translate: "0 0" }], 210);
+        }
+      }
       pulse(win, win.document.querySelector("#tabbrowser-tabpanels[splitview] .split-view-splitter"),
         [{ opacity: 0.3 }, { opacity: 1 }], 145);
     });

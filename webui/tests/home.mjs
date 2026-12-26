@@ -311,7 +311,7 @@ test('saved effects migrate retired choices and can be reselected after a preset
   const read = (key, fallback) => values.get(key) ?? fallback;
   const contentWin = {}, doc = { documentURI: 'effects' };
   const api = vm.runInNewContext(
-    between('const VALID_THEMES', 'const windowTimers') +
+    between('const SIGNATURE_THEMES', 'const windowTimers') +
     between('const CUSTOM_THEMES_PREF', 'function normalizeShortcuts') +
     between('const editorIds =', 'function attachWebUIBridge(') +
     ';({getAppearanceFromPrefs,editorIds,' + between('    deleteCustom(', '    getState()') +
@@ -322,7 +322,8 @@ test('saved effects migrate retired choices and can be reselected after a preset
         prefs: {
           getStringPref: read, setStringPref: (key, value) => values.set(key, value),
           clearUserPref: key => values.delete(key),
-          getBoolPref: read, getIntPref: read, prefHasUserValue: () => false,
+          getBoolPref: read, setBoolPref: (key, value) => values.set(key, value),
+          getIntPref: read, prefHasUserValue: () => false,
         },
         appinfo: { OS: 'WINNT' }, uuid: { generateUUID: () => 1 },
       },
@@ -330,6 +331,11 @@ test('saved effects migrate retired choices and can be reselected after a preset
       broadcastState: () => {}, pageUrl: page => page, doc, contentWin,
     },
   );
+  assert.equal(api.getAppearanceFromPrefs().tabSnap, true);
+  api.setAppearance({ tabSnap: false });
+  assert.equal(api.getAppearanceFromPrefs().tabSnap, false);
+  api.setAppearance({ tabSnap: 'yes' });
+  assert.equal(api.getAppearanceFromPrefs().tabSnap, false);
   for (const old of ['aurora-drift', 'liquid-silk']) {
     values.set('cuqui.shader', old);
     assert.equal(api.getAppearanceFromPrefs().shader, 'fluid-warp');

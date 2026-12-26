@@ -12,7 +12,6 @@ import {
   type SavedEffect,
   ShaderMood,
   THEMES,
-  searchBarCharacters,
   ThemeId,
 } from '../data/themes';
 
@@ -34,6 +33,7 @@ interface ThemeStudioProps extends SpaceProps {
   onToggleShaderPause: () => void;
   onReplayOnboarding: () => void;
   geckoMode?: boolean;
+  tabSnap?: boolean;
   smoothScroll?: boolean;
   showSpaces?: boolean;
   pureGlass?: boolean;
@@ -89,7 +89,7 @@ export function ThemeStudio({
   onReplayOnboarding,
   geckoMode = false,
   spaces, activeSpace, onSelectSpace, onChangeSpaces, frameless,
-  lightweight = false, smoothScroll = true, showSpaces, pureGlass = false, pureFrost = 55, pureTint = '#101116', liveGlass, glassRadius = 14, glassFollowTheme = true, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
+  lightweight = false, tabSnap = true, smoothScroll = true, showSpaces, pureGlass = false, pureFrost = 55, pureTint = '#101116', liveGlass, glassRadius = 14, glassFollowTheme = true, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
   firefoxTheme, preferCuquiTheme = true, savedThemes = [], customId,
   nativeRustLoaded = false,
   rustVersion = 'cuqui-core 0.1.0',
@@ -137,7 +137,7 @@ export function ThemeStudio({
     <div className="preferences settings-layout">
       <aside className="settings-sidebar">
         <div className="settings-brand">
-          <img src={themeId === 'astolfo-blossom' ? './cuqui-astolfo.png' : './cuqui-icon.png'} alt="" width="36" height="36" />
+          <img src={'./cuqui-icon.png'} alt="" width="36" height="36" />
           <span>Cuqui <strong>Settings</strong></span>
         </div>
         <nav aria-label="Settings categories" className="settings-nav">
@@ -181,22 +181,22 @@ export function ThemeStudio({
           </p>
         ) : (
           <div className="theme-groups">
-            {[false, true].map(characters => (
-              <section key={String(characters)} aria-label={characters ? 'Character themes' : 'Cuqui themes'}>
-                {characters && <h3 className="character-themes-heading">Character themes</h3>}
-                <div className="theme-options">
-                  {THEMES.filter(theme => !!searchBarCharacters[theme.id] === characters).map(theme => (
-                    <button key={theme.id} title={theme.name} aria-pressed={!customId && theme.id === themeId}
+            {[false, true].map(signature => (
+              <section key={String(signature)} aria-label={signature ? 'Signature Themes' : 'Cuqui themes'}>
+                {signature && <h3 className="signature-themes-heading">Signature Themes</h3>}
+                <div className={signature ? "theme-options signature-options" : "theme-options"}>
+                  {THEMES.filter(theme => !!theme.signature === signature).map(theme => (
+                    <button key={theme.id} title={signature ? theme.subtitle : theme.name} aria-label={theme.name} aria-pressed={!customId && theme.id === themeId}
                       onClick={() => onSelectTheme?.(theme.id)}>
-                      <span className="theme-preview" style={{ background: theme.previewBg }}>
+                      <span className="theme-preview" style={{ background: signature ? theme.previewViewport : theme.previewBg }}>
                         <span style={{ background: theme.previewSidebar }} />
-                        <span style={{ background: theme.previewViewport }} />
+                        <span style={{ background: signature ? theme.previewBg : theme.previewViewport }} />
                         {!customId && theme.id === themeId && <Check size={16} style={{ color: theme.previewInk }} />}
                       </span>
-                      {characters ? theme.name : theme.shortName}
+                      {signature ? <span className="signature-name">{theme.name}<small>{theme.mode}</small></span> : theme.shortName}
                     </button>
                   ))}
-                  {!characters && savedThemes.map(t => (
+                  {!signature && savedThemes.map(t => (
                     <button key={t.id} title={t.name} aria-pressed={customId === t.id}
                       onClick={() => onAppearance?.({ theme: t.id })}>
                       <span className="theme-preview" style={{ background: `linear-gradient(135deg,${t.toolbar},${t.frame})` }}>
@@ -207,14 +207,14 @@ export function ThemeStudio({
                       <span className="theme-name">{t.name}</span>
                     </button>
                   ))}
-                  {!characters && window.cuquiGecko && (
+                  {!signature && window.cuquiGecko && (
                     <button onClick={() => window.cuquiGecko?.openDesigner()}>
                       <span className="theme-preview theme-create"><Plus size={22} /></span>
                       Make your own
                     </button>
                   )}
                 </div>
-                {!characters && savedThemes.filter(t => t.id === customId).map(t =>
+                {!signature && savedThemes.filter(t => t.id === customId).map(t =>
                   <CustomActions key={t.id} kind="designer" id={t.id} name={t.name} />)}
               </section>
             ))}
@@ -239,6 +239,11 @@ export function ThemeStudio({
               onChange={e => onAppearance({ frameless: e.target.checked })} />
           </label>
         </>}
+        {onAppearance && <label>
+          <span>Snap tabs to split view<small>Drag a tab to any page edge to split. Drag outside the window to detach it.</small></span>
+          <input type="checkbox" role="switch" checked={tabSnap}
+            onChange={e => onAppearance({ tabSnap: e.target.checked })} />
+        </label>}
         {onAppearance && <label>Smooth scrolling
           <input type="checkbox" role="switch" checked={smoothScroll}
             onChange={e => onAppearance({ smoothScroll: e.target.checked })} />

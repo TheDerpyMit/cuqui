@@ -55,7 +55,6 @@
 [data-flow=false] .home-item { overflow: auto; scrollbar-width: thin; }
 .home-item:is([data-type=pic],[data-type=analog]) { overflow: hidden; }
 .home-item[data-type=search] { overflow: visible; }
-.home-item[data-type=search] .start-search-character { max-width: 42%; }
 .home-item[data-type=links] .start-links { flex: none; }
 .home-item[data-type=links] .start-links button { max-width: 100%; }
 .home-quote { margin: 0; width: 100%; display: grid; gap: 12px; }

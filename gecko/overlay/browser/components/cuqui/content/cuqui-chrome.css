@@ -152,9 +152,6 @@
 
 :root[data-cuqui-theme="meadow-collar"],
 :root[data-cuqui-theme="peach-bloom"],
-:root[data-cuqui-theme="astolfo-blossom"],
-:root[data-cuqui-theme="alya"],
-:root[data-cuqui-theme="astolfo-white"],
 :root[data-cuqui-theme="blue-mist"] {
   color-scheme: light;
 
@@ -388,42 +385,131 @@ sidebar-main {
    Tabs, Sleeping Indicator & Styled Tab Groups
    ========================================================================== */
 
-@scope (:root:not([cuqui-native-theme])) {
-.tabbrowser-tab {
-  color: var(--cuqui-ink-secondary) !important;
-}
+/* Let Gecko keep ownership of tab widths, drag transforms, group rails,
+   favicon/audio overlays, focus rings and the collapsed sidebar hit area. */
+@media (forced-colors: none) {
+  :root:not([cuqui-native-theme]) .tabbrowser-tab {
+    --tab-border-radius: 11px;
+    --tab-background-color-hover: color-mix(in srgb, var(--cuqui-accent) 8%, var(--cuqui-hover-bg));
+    --tab-background-color-selected: color-mix(in srgb, var(--cuqui-accent) 13%, var(--cuqui-card-bg));
+    --tab-border-color-selected: transparent;
+    --tab-text-color-selected: var(--cuqui-ink);
+    color: var(--cuqui-ink-secondary) !important;
+  }
+
+  :root:not([cuqui-native-theme]) .tabbrowser-tab > .tab-stack > .tab-background {
+    border-radius: var(--tab-border-radius) !important;
+    background-color: color-mix(in srgb, var(--cuqui-ink) 3%, transparent) !important;
+    box-shadow: inset 0 0 0 1px var(--cuqui-border-subtle) !important;
+  }
+
+  :root:not([cuqui-native-theme]) .tabbrowser-tab:hover > .tab-stack > .tab-background {
+    background-color: var(--tab-background-color-hover) !important;
+    box-shadow: inset 0 0 0 1px var(--cuqui-border) !important;
+  }
+
+  :root:not([cuqui-native-theme]) .tabbrowser-tab:is([selected], [multiselected]) {
+    color: var(--cuqui-ink) !important;
+  }
+
+  :root:not([cuqui-native-theme]) .tabbrowser-tab:is([selected], [multiselected]) > .tab-stack > .tab-background {
+    background: linear-gradient(116deg, var(--cuqui-accent-soft), transparent 72%),
+      var(--tab-background-color-selected) !important;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cuqui-accent) 47%, transparent),
+      inset 0 1px var(--cuqui-specular-top), 0 2px 6px #0002 !important;
+  }
+
+  :root:not([cuqui-native-theme]) .tabbrowser-tab[selected] .tab-label {
+    font-weight: 600;
+  }
+
+  :root:not([cuqui-native-theme]) .tabbrowser-tab:is([discarded], [data-cuqui-sleeping="true"]):not([selected], :hover) .tab-content {
+    color: var(--cuqui-ink-muted) !important;
+  }
+
+  :root:not([cuqui-native-theme]) .tabbrowser-tab:is([discarded], [data-cuqui-sleeping="true"]):not([selected]) .tab-label {
+    font-style: italic;
+  }
+
+  :root:not([cuqui-native-theme]) .tabbrowser-tab .tab-close-button {
+    border-radius: 50% !important;
+  }
+
+  :root:not([cuqui-native-theme]) .tabbrowser-tab .tab-close-button:hover {
+    background-color: color-mix(in srgb, var(--cuqui-ink) 14%, transparent) !important;
+  }
 }
 
-.tabbrowser-tab > .tab-stack > .tab-background {
-  border-radius: 10px !important;
-  transition:
-    background-color 180ms ease,
-    border-color 180ms ease,
-    box-shadow 180ms ease;
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([cuqui-native-theme], [cuqui-lightweight]) #tabbrowser-tabs:not([movingtab]) .tab-background {
+    transition: background-color 165ms ease-out, box-shadow 210ms ease-out, outline-color 165ms ease-out;
+  }
+
+  :root:not([cuqui-native-theme], [cuqui-lightweight]) .tab-close-button {
+    transition: background-color 135ms ease-out;
+  }
 }
 
-@scope (:root:not([cuqui-native-theme])) {
-.tabbrowser-tab:hover > .tab-stack > .tab-background {
-  background-color: var(--cuqui-hover-bg) !important;
+/* A fixed chrome-only target is mounted for a single eligible native tab drag.
+   Keep its children out of hit testing so moving the preview cannot lose a drop. */
+#cuqui-tab-snap {
+  position: fixed;
+  z-index: 2147483640;
+  pointer-events: auto;
+  overflow: clip;
+  border-radius: 14px;
+  -moz-window-dragging: no-drag;
 }
 
-.tabbrowser-tab[selected="true"] {
-  color: var(--cuqui-ink) !important;
+#cuqui-tab-snap > * {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
 }
 
-.tabbrowser-tab[selected="true"] > .tab-stack > .tab-background {
-  background-color: var(--cuqui-card-bg) !important;
-  border: 1px solid var(--cuqui-accent) !important;
-  box-shadow: inset 0 1px 0 var(--cuqui-specular-top), 0 4px 12px rgba(0, 0, 0, 0.16) !important;
-}
-}
-
-.tabbrowser-tab:is([discarded], [data-cuqui-sleeping="true"]) {
-  opacity: 0.56;
+#cuqui-tab-snap .cuqui-snap-preview {
+  inset: 10px;
+  border-radius: 16px;
+  border: 2px solid var(--cuqui-accent);
+  background: linear-gradient(140deg, var(--cuqui-accent-soft), transparent),
+    color-mix(in srgb, var(--cuqui-canvas) 44%, transparent);
+  box-shadow: inset 0 1px var(--cuqui-specular-top), 0 6px 24px #0003;
 }
 
-.tabbrowser-tab:is([discarded], [data-cuqui-sleeping="true"]) .tab-label {
-  font-style: italic;
+#cuqui-tab-snap[data-edge="left"] .cuqui-snap-preview { right: calc(50% + 5px); }
+#cuqui-tab-snap[data-edge="right"] .cuqui-snap-preview { left: calc(50% + 5px); }
+#cuqui-tab-snap[data-edge="top"] .cuqui-snap-preview { bottom: calc(50% + 5px); }
+#cuqui-tab-snap[data-edge="bottom"] .cuqui-snap-preview { top: calc(50% + 5px); }
+#cuqui-tab-snap[data-edge]:not([data-edge="center"]) .cuqui-snap-preview { opacity: 1; }
+
+#cuqui-tab-snap .cuqui-snap-hint {
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  max-width: min(42%, 360px);
+  margin: 0;
+  padding: 9px 16px;
+  border: 1px solid var(--cuqui-border);
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--cuqui-accent) 9%, var(--cuqui-canvas));
+  box-shadow: 0 4px 16px #0003;
+  color: var(--cuqui-ink);
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#cuqui-tab-snap[data-edge] .cuqui-snap-hint { opacity: 1; }
+#cuqui-tab-snap[data-edge="left"] .cuqui-snap-hint { left: 25%; }
+#cuqui-tab-snap[data-edge="right"] .cuqui-snap-hint { left: 75%; }
+#cuqui-tab-snap[data-edge="top"] .cuqui-snap-hint { top: 25%; }
+#cuqui-tab-snap[data-edge="bottom"] .cuqui-snap-hint { top: 75%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([cuqui-lightweight]) #cuqui-tab-snap > * {
+    transition: opacity 115ms ease-out, inset 190ms cubic-bezier(.2,.76,.2,1);
+  }
 }
 
 /* Tab Groups — Apple × Zen Pill Badges & Accent Rails */
@@ -910,7 +996,7 @@ toolbar .cuqui-icon-btn > .toolbarbutton-text {
   background-color: var(--cuqui-canvas, Canvas);
 }
 
-:root[cuqui-stacked]:not([inDOMFullscreen]) #tabbrowser-tabpanels[splitview] {
+:root[cuqui-stacked]:not([inDOMFullscreen]) #tabbrowser-tabpanels[splitview]:has(> .split-view-panel-active ~ .split-view-panel-active) {
   flex-direction: column !important;
   gap: 6px;
   & > .split-view-panel-active {
@@ -1364,8 +1450,7 @@ panel-list {
   --cuqui-accent-soft: #81DFC926;
 }
 
-:root[data-cuqui-theme="peach-bloom"],
-:root[data-cuqui-theme="astolfo-blossom"] {
+:root[data-cuqui-theme="peach-bloom"] {
   --cuqui-canvas: #FFF0F5;
   --cuqui-canvas-mid: #F9CDDA;
   --cuqui-canvas-glow: #F19AAE;
@@ -1382,39 +1467,7 @@ panel-list {
   --cuqui-accent-soft: #94365526;
 }
 
-:root[data-cuqui-theme="alya"] {
-  --cuqui-canvas: #FFF2F6;
-  --cuqui-canvas-mid: #F3D4E2;
-  --cuqui-canvas-glow: #E6AFC8;
-  --cuqui-ink: #40251F;
-  --cuqui-accent: #A34270;
-  --cuqui-toolbox-bg: #F4D6E3;
-  --cuqui-toolbar-bg: #FFFAFC;
-  --cuqui-card-bg: #FFFAFC;
-  --cuqui-inset-bg: #F3D4E2;
-  --cuqui-elevated-bg: #FFFAFC;
-  --cuqui-hover-bg: #F3D4E2;
-  --cuqui-ink-secondary: #40251FBF;
-  --cuqui-ink-muted: #40251F99;
-  --cuqui-accent-soft: #A3427026;
-}
 
-:root[data-cuqui-theme="astolfo-white"] {
-  --cuqui-canvas: #FFFFFF;
-  --cuqui-canvas-mid: #F7F3F5;
-  --cuqui-canvas-glow: #F1DFE7;
-  --cuqui-ink: #462335;
-  --cuqui-accent: #943655;
-  --cuqui-toolbox-bg: #FBF8FA;
-  --cuqui-toolbar-bg: #FFFFFF;
-  --cuqui-card-bg: #FFFFFF;
-  --cuqui-inset-bg: #F7F3F5;
-  --cuqui-elevated-bg: #FFFFFF;
-  --cuqui-hover-bg: #F7F3F5;
-  --cuqui-ink-secondary: #462335BF;
-  --cuqui-ink-muted: #46233599;
-  --cuqui-accent-soft: #94365526;
-}
 
 :root[data-cuqui-theme="blue-mist"] {
   --cuqui-canvas: #EFF6FD;
@@ -1447,23 +1500,7 @@ panel-list {
   --lwt-additional-images: none !important;
 }
 
-:root[data-cuqui-theme="astolfo-blossom"]:not([cuqui-native-theme]) #cuqui-tabbar-logo {
-  content: url("chrome://cuqui/content/webui/cuqui-astolfo.png");
-}
 
-:root[data-cuqui-theme="subaru-ember"] {
-  color-scheme: dark;
-  --cuqui-canvas: #141419;
-  --cuqui-canvas-mid: #23232D;
-  --cuqui-canvas-glow: #41414B;
-  --cuqui-toolbox-bg: #23232B;
-  --cuqui-card-bg: #292932;
-  --cuqui-inset-bg: #1B1B22;
-  --cuqui-ink: #F4F2F5;
-  --cuqui-accent: #FFAD52;
-  --cuqui-accent-soft: #FFAD5230;
-  --cuqui-elevated-bg: #303039;
-}
 
 /* Honor Firefox Window density, including Automatic when it selects compact.
  * Preserve Gecko's address field and popup geometry through its own variables. */
@@ -1531,4 +1568,246 @@ panel-list {
       border-color: rgb(255 255 255 / .14) !important;
     }
   }
+}
+
+/* Signature Themes — coordinated UI surfaces. */
+
+:root[data-cuqui-theme="cerulean-horizon"] {
+  color-scheme: dark;
+  --cuqui-canvas: #0A142C;
+  --cuqui-canvas-mid: #14264C;
+  --cuqui-canvas-glow: #172B54;
+  --cuqui-inset-bg: #14264C;
+  --cuqui-toolbox-bg: #172B54;
+  --cuqui-toolbar-bg: #101E3E;
+  --cuqui-card-bg: #101E3E;
+  --cuqui-elevated-bg: #14254A;
+  --cuqui-hover-bg: #283B62;
+  --cuqui-border: #EAF4FF25;
+  --cuqui-border-subtle: #EAF4FF15;
+  --cuqui-specular-top: #FFFFFF32;
+  --cuqui-ink: #EAF4FF;
+  --cuqui-ink-secondary: #EAF4FFD9;
+  --cuqui-ink-muted: #EAF4FFB3;
+  --cuqui-accent: #A1CAF9;
+  --cuqui-accent-soft: #A1CAF926;
+  --cuqui-https: #9CD9B3;
+  --cuqui-https-bg: #9CD9B324;
+  --cuqui-focus-ring: 0 0 0 2.5px #A1CAF959;
+}
+
+:root[data-cuqui-theme="ember-satin"] {
+  color-scheme: dark;
+  --cuqui-canvas: #210E26;
+  --cuqui-canvas-mid: #381635;
+  --cuqui-canvas-glow: #3E1839;
+  --cuqui-inset-bg: #381635;
+  --cuqui-toolbox-bg: #3E1839;
+  --cuqui-toolbar-bg: #2E122F;
+  --cuqui-card-bg: #2E122F;
+  --cuqui-elevated-bg: #371634;
+  --cuqui-hover-bg: #4D2948;
+  --cuqui-border: #FFF1F425;
+  --cuqui-border-subtle: #FFF1F415;
+  --cuqui-specular-top: #FFFFFF32;
+  --cuqui-ink: #FFF1F4;
+  --cuqui-ink-secondary: #FFF1F4D9;
+  --cuqui-ink-muted: #FFF1F4B3;
+  --cuqui-accent: #F6AF86;
+  --cuqui-accent-soft: #F6AF8626;
+  --cuqui-https: #9CD9B3;
+  --cuqui-https-bg: #9CD9B324;
+  --cuqui-focus-ring: 0 0 0 2.5px #F6AF8659;
+}
+
+:root[data-cuqui-theme="verdant-pulse"] {
+  color-scheme: dark;
+  --cuqui-canvas: #071C16;
+  --cuqui-canvas-mid: #0E3328;
+  --cuqui-canvas-glow: #10392C;
+  --cuqui-inset-bg: #0E3328;
+  --cuqui-toolbox-bg: #10392C;
+  --cuqui-toolbar-bg: #0B2920;
+  --cuqui-card-bg: #0B2920;
+  --cuqui-elevated-bg: #0E3226;
+  --cuqui-hover-bg: #21483A;
+  --cuqui-border: #E7F8DD25;
+  --cuqui-border-subtle: #E7F8DD15;
+  --cuqui-specular-top: #FFFFFF32;
+  --cuqui-ink: #E7F8DD;
+  --cuqui-ink-secondary: #E7F8DDD9;
+  --cuqui-ink-muted: #E7F8DDB3;
+  --cuqui-accent: #85EF9B;
+  --cuqui-accent-soft: #85EF9B26;
+  --cuqui-https: #9CD9B3;
+  --cuqui-https-bg: #9CD9B324;
+  --cuqui-focus-ring: 0 0 0 2.5px #85EF9B59;
+}
+
+:root[data-cuqui-theme="petal-prism"] {
+  color-scheme: light;
+  --cuqui-canvas: #F7F2F2;
+  --cuqui-canvas-mid: #F1E3EC;
+  --cuqui-canvas-glow: #F0DFEA;
+  --cuqui-inset-bg: #F1E3EC;
+  --cuqui-toolbox-bg: #F0DFEA;
+  --cuqui-toolbar-bg: #F4E9EE;
+  --cuqui-card-bg: #F4E9EE;
+  --cuqui-elevated-bg: #F2E4EC;
+  --cuqui-hover-bg: #E0D0DD;
+  --cuqui-border: #2A204B25;
+  --cuqui-border-subtle: #2A204B15;
+  --cuqui-specular-top: #FFFFFFB0;
+  --cuqui-ink: #2A204B;
+  --cuqui-ink-secondary: #2A204BD9;
+  --cuqui-ink-muted: #2A204BB3;
+  --cuqui-accent: #6338B3;
+  --cuqui-accent-soft: #6338B326;
+  --cuqui-https: #326B4D;
+  --cuqui-https-bg: #326B4D24;
+  --cuqui-focus-ring: 0 0 0 2.5px #6338B359;
+}
+
+:root[data-cuqui-theme="glacial-current"] {
+  color-scheme: dark;
+  --cuqui-canvas: #0B1B2C;
+  --cuqui-canvas-mid: #15334D;
+  --cuqui-canvas-glow: #173955;
+  --cuqui-inset-bg: #15334D;
+  --cuqui-toolbox-bg: #173955;
+  --cuqui-toolbar-bg: #10283E;
+  --cuqui-card-bg: #10283E;
+  --cuqui-elevated-bg: #14324B;
+  --cuqui-hover-bg: #284963;
+  --cuqui-border: #E6FBFF25;
+  --cuqui-border-subtle: #E6FBFF15;
+  --cuqui-specular-top: #FFFFFF32;
+  --cuqui-ink: #E6FBFF;
+  --cuqui-ink-secondary: #E6FBFFD9;
+  --cuqui-ink-muted: #E6FBFFB3;
+  --cuqui-accent: #8ED9FF;
+  --cuqui-accent-soft: #8ED9FF26;
+  --cuqui-https: #9CD9B3;
+  --cuqui-https-bg: #9CD9B324;
+  --cuqui-focus-ring: 0 0 0 2.5px #8ED9FF59;
+}
+
+:root[data-cuqui-theme="solar-fault"] {
+  color-scheme: dark;
+  --cuqui-canvas: #130D29;
+  --cuqui-canvas-mid: #261C48;
+  --cuqui-canvas-glow: #2B2050;
+  --cuqui-inset-bg: #261C48;
+  --cuqui-toolbox-bg: #2B2050;
+  --cuqui-toolbar-bg: #1E163B;
+  --cuqui-card-bg: #1E163B;
+  --cuqui-elevated-bg: #251B46;
+  --cuqui-hover-bg: #3C315B;
+  --cuqui-border: #FFF0D825;
+  --cuqui-border-subtle: #FFF0D815;
+  --cuqui-specular-top: #FFFFFF32;
+  --cuqui-ink: #FFF0D8;
+  --cuqui-ink-secondary: #FFF0D8D9;
+  --cuqui-ink-muted: #FFF0D8B3;
+  --cuqui-accent: #EBAE39;
+  --cuqui-accent-soft: #EBAE3926;
+  --cuqui-https: #9CD9B3;
+  --cuqui-https-bg: #9CD9B324;
+  --cuqui-focus-ring: 0 0 0 2.5px #EBAE3959;
+}
+
+:root[data-cuqui-theme="mulberry-dusk"] {
+  color-scheme: dark;
+  --cuqui-canvas: #361C29;
+  --cuqui-canvas-mid: #512937;
+  --cuqui-canvas-glow: #582C3B;
+  --cuqui-inset-bg: #512937;
+  --cuqui-toolbox-bg: #582C3B;
+  --cuqui-toolbar-bg: #452331;
+  --cuqui-card-bg: #452331;
+  --cuqui-elevated-bg: #502836;
+  --cuqui-hover-bg: #653C49;
+  --cuqui-border: #FFF0EB25;
+  --cuqui-border-subtle: #FFF0EB15;
+  --cuqui-specular-top: #FFFFFF32;
+  --cuqui-ink: #FFF0EB;
+  --cuqui-ink-secondary: #FFF0EBD9;
+  --cuqui-ink-muted: #FFF0EBB3;
+  --cuqui-accent: #F9B4C2;
+  --cuqui-accent-soft: #F9B4C226;
+  --cuqui-https: #9CD9B3;
+  --cuqui-https-bg: #9CD9B324;
+  --cuqui-focus-ring: 0 0 0 2.5px #F9B4C259;
+}
+
+:root[data-cuqui-theme="ultraviolet-fold"] {
+  color-scheme: dark;
+  --cuqui-canvas: #190E39;
+  --cuqui-canvas-mid: #2E1C5F;
+  --cuqui-canvas-glow: #332069;
+  --cuqui-inset-bg: #2E1C5F;
+  --cuqui-toolbox-bg: #332069;
+  --cuqui-toolbar-bg: #25164F;
+  --cuqui-card-bg: #25164F;
+  --cuqui-elevated-bg: #2C1C5D;
+  --cuqui-hover-bg: #433175;
+  --cuqui-border: #F5EFFF25;
+  --cuqui-border-subtle: #F5EFFF15;
+  --cuqui-specular-top: #FFFFFF32;
+  --cuqui-ink: #F5EFFF;
+  --cuqui-ink-secondary: #F5EFFFD9;
+  --cuqui-ink-muted: #F5EFFFB3;
+  --cuqui-accent: #D7AAFF;
+  --cuqui-accent-soft: #D7AAFF26;
+  --cuqui-https: #9CD9B3;
+  --cuqui-https-bg: #9CD9B324;
+  --cuqui-focus-ring: 0 0 0 2.5px #D7AAFF59;
+}
+
+:root[data-cuqui-theme="aurora-flutes"] {
+  color-scheme: dark;
+  --cuqui-canvas: #172F4C;
+  --cuqui-canvas-mid: #224257;
+  --cuqui-canvas-glow: #25475A;
+  --cuqui-inset-bg: #224257;
+  --cuqui-toolbox-bg: #25475A;
+  --cuqui-toolbar-bg: #1D3A52;
+  --cuqui-card-bg: #1D3A52;
+  --cuqui-elevated-bg: #224156;
+  --cuqui-hover-bg: #355566;
+  --cuqui-border: #F0F9EB25;
+  --cuqui-border-subtle: #F0F9EB15;
+  --cuqui-specular-top: #FFFFFF32;
+  --cuqui-ink: #F0F9EB;
+  --cuqui-ink-secondary: #F0F9EBD9;
+  --cuqui-ink-muted: #F0F9EBB3;
+  --cuqui-accent: #A8F69B;
+  --cuqui-accent-soft: #A8F69B26;
+  --cuqui-https: #9CD9B3;
+  --cuqui-https-bg: #9CD9B324;
+  --cuqui-focus-ring: 0 0 0 2.5px #A8F69B59;
+}
+
+:root[data-cuqui-theme="cobalt-reverie"] {
+  color-scheme: dark;
+  --cuqui-canvas: #101D40;
+  --cuqui-canvas-mid: #213669;
+  --cuqui-canvas-glow: #253C73;
+  --cuqui-inset-bg: #213669;
+  --cuqui-toolbox-bg: #253C73;
+  --cuqui-toolbar-bg: #192B57;
+  --cuqui-card-bg: #192B57;
+  --cuqui-elevated-bg: #203466;
+  --cuqui-hover-bg: #354A7E;
+  --cuqui-border: #EAF1FF25;
+  --cuqui-border-subtle: #EAF1FF15;
+  --cuqui-specular-top: #FFFFFF32;
+  --cuqui-ink: #EAF1FF;
+  --cuqui-ink-secondary: #EAF1FFD9;
+  --cuqui-ink-muted: #EAF1FFB3;
+  --cuqui-accent: #B8DDFB;
+  --cuqui-accent-soft: #B8DDFB26;
+  --cuqui-https: #9CD9B3;
+  --cuqui-https-bg: #9CD9B324;
+  --cuqui-focus-ring: 0 0 0 2.5px #B8DDFB59;
 }

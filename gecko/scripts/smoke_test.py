@@ -171,6 +171,8 @@ def main() -> int:
             env["CUQUI_SCREENSHOTS_DIR"] = str(args.screenshots_dir.resolve())
         env["MOZ_CRASHREPORTER_DISABLE"] = "1"
         env["MOZ_DISABLE_AUTO_SAFE_MODE"] = "1"
+        if platform.system() == "Windows":
+            env.setdefault("MOZ_LOG", "ChildProcessLifecycle:3,SandboxBroker:2")
 
         cmd = [str(binary), "--no-remote", "--profile", str(profile_dir)]
         if platform.system() == "Linux" and not env.get("DISPLAY"):
@@ -194,7 +196,19 @@ def main() -> int:
             print("STDERR (tail):", "\n".join(proc.stderr.strip().splitlines()[-20:]))
 
         if not report_path.exists():
-            raise RuntimeError("Smoke test did not produce report.json!")
+            status = f"exit {proc.returncode}"
+            if platform.system() == "Windows":
+                code = proc.returncode & 0xFFFFFFFF
+                status += f" (0x{code:08X})"
+                if code == 0xC0000005:
+                    status += " - native access violation"
+            try:
+                checkpoints = json.loads((profile_dir / "sessionCheckpoints.json").read_text(encoding="utf-8"))
+                if isinstance(checkpoints, dict):
+                    status += f", completed startup checkpoints: {list(checkpoints)}"
+            except (OSError, ValueError):
+                pass
+            raise RuntimeError(f"Cuqui exited before writing the smoke report: {status}")
 
         report = json.loads(report_path.read_text(encoding="utf-8"))
         print("\nSmoke test report:", json.dumps(report, indent=2))
@@ -223,11 +237,13 @@ def main() -> int:
         assert report.get("updateSettingsLinkWorks") is True, "Cuqui Updates settings anchor or tab reuse failed"
         assert report.get("performanceProfilerWorks") is True, "Performance profiler did not return live process data"
         assert report.get("tweaksSettingsWork") is True, "Tweaks navigation or Unlockify switch failed"
+        assert report.get("signatureThemesWork") is True, "Signature Themes did not apply the matching shader"
         assert report.get("testPageLoaded") is True, "Failed to load local HTTP test page"
         assert counts["ok_hits"] >= 1, f"Expected /ok.js to load, got {counts}"
         assert report.get("spacesSwitched") is True, "Space switching failed"
         assert report.get("tabGroupCreated") is True, "Tab group creation failed"
         assert report.get("splitViewCreated") is True, "Split View creation failed"
+        assert report.get("tabSnapWorks") is True, "Tab snap layout or cleanup failed"
         assert report.get("tabDiscarded") is True, "Idle/background tab discarding failed"
         assert report.get("chromeCssLoaded") is True, "cuqui-chrome.css not loaded (--cuqui-accent missing)"
         assert report.get("controlsVisible") is True, "Cuqui toolbar controls not visible in #nav-bar"

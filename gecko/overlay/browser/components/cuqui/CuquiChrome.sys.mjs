@@ -16,6 +16,7 @@ import { registerSpotify } from "moz-src:///browser/components/cuqui/CuquiSpotif
 import { CuquiKeyboard } from "moz-src:///browser/components/cuqui/CuquiKeyboard.sys.mjs";
 import { CuquiResources } from "moz-src:///browser/components/cuqui/CuquiResources.sys.mjs";
 import { toggleQuickSearch } from "moz-src:///browser/components/cuqui/CuquiSearch.sys.mjs";
+import { installTabSnap } from "moz-src:///browser/components/cuqui/CuquiTabSnap.sys.mjs";
 import { CuquiSpaces } from "moz-src:///browser/components/cuqui/CuquiSpaces.sys.mjs";
 import { initMediaProtection } from "moz-src:///browser/components/cuqui/CuquiMedia.sys.mjs";
 import { CuquiUpdates } from "moz-src:///browser/components/cuqui/CuquiUpdates.sys.mjs";
@@ -25,23 +26,38 @@ const BUILD = /* CUQUI_BUILD */ {};
 // builds into the Chrome UA intervention. Cuqui defaults to disabled.
 const SNAPCHAT_DISABLED = "extensions.webcompat.disabled_interventions.1892073";
 const CUQUI_WEBUI_BASE = "chrome://cuqui/content/webui/index.html";
+const SIGNATURE_THEMES = new Set(["cerulean-horizon", "ember-satin", "verdant-pulse", "petal-prism", "glacial-current", "solar-fault", "mulberry-dusk", "ultraviolet-fold", "aurora-flutes", "cobalt-reverie"]);
 const VALID_THEMES = new Set([
+  ...SIGNATURE_THEMES,
   "midnight-atlas",
   "hearth-espresso",
-  "subaru-ember",
   "morning-cuqui",
   "meadow-collar",
   "violet-night",
   "deep-tide",
   "peach-bloom",
-  "astolfo-blossom",
-  "astolfo-white",
-  "alya",
   "blue-mist",
 ]);
-const LIGHT_THEMES = new Set(["morning-cuqui", "meadow-collar", "peach-bloom", "astolfo-blossom", "astolfo-white", "alya", "blue-mist"]);
+const LIGHT_THEMES = new Set(["morning-cuqui", "meadow-collar", "peach-bloom", "blue-mist", "petal-prism"]);
 const VALID_GLASS = new Set(["soft", "crystal", "mist"]);
-const VALID_SHADERS = new Set(["calm-mesh", "tactile-grain", "fluid-warp"]);
+const VALID_SHADERS = new Set(["calm-mesh", "tactile-grain", "fluid-warp",
+  ...Array.from(SIGNATURE_THEMES, id => "signature-" + id)]);
+// Migrate removed character presets to the closest remaining regular theme.
+const RETIRED_THEMES = new Map([
+  ["subaru-ember", "hearth-espresso"],
+  ["astolfo-blossom", "peach-bloom"],
+  ["astolfo-white", "morning-cuqui"],
+  ["alya", "peach-bloom"],
+]);
+
+function selectPresetShader(theme) {
+  const previous = Services.prefs.getStringPref("cuqui.shader", "calm-mesh");
+  if (SIGNATURE_THEMES.has(theme)) {
+    Services.prefs.setStringPref("cuqui.shader", "signature-" + theme);
+  } else if (previous.startsWith("signature-")) {
+    Services.prefs.setStringPref("cuqui.shader", "calm-mesh");
+  }
+}
 const VALID_LAYOUTS = new Set([
   "compact-top-bar",
   "vertical-sidebar",
@@ -217,7 +233,11 @@ function savedEffects() {
 }
 
 function getAppearanceFromPrefs() {
-  const theme = Services.prefs.getStringPref("cuqui.theme", "midnight-atlas");
+  let theme = Services.prefs.getStringPref("cuqui.theme", "midnight-atlas");
+  if (RETIRED_THEMES.has(theme)) {
+    theme = RETIRED_THEMES.get(theme);
+    Services.prefs.setStringPref("cuqui.theme", theme);
+  }
   const savedThemes = customThemes();
   const custom = savedThemes.find(t => t.id === theme);
   const glass = Services.prefs.getStringPref("cuqui.glass", "crystal");
@@ -241,6 +261,7 @@ function getAppearanceFromPrefs() {
     effects,
     shader: VALID_SHADERS.has(shader) || effects.some(e => e.id === shader) ? shader : "calm-mesh",
     layout: VALID_LAYOUTS.has(layout) ? layout : "compact-top-bar",
+    tabSnap: Services.prefs.getBoolPref("cuqui.tabSnap", true),
     smoothScroll: Services.prefs.getBoolPref("general.smoothScroll", true),
     showSpaces: Services.prefs.getBoolPref("cuqui.showSpaces", true),
     frameless: Services.prefs.getBoolPref("cuqui.frameless", false),
@@ -780,15 +801,15 @@ function syncToolbarButtons(win) {
     layoutBtn.setAttribute("tooltiptext", tip);
   }
 
-  const splitBtn = doc.getElementById("cuqui-split-btn");
-  if (splitBtn) {
-    const isSplit = Boolean(win.gBrowser?.selectedTab?.splitview);
-    doc.getElementById("tabbrowser-tabpanels")?.style.setProperty("--cuqui-upper",
-      win.gBrowser?.selectedTab?.splitview?.dataset.cuquiRatio || "0.5");
-    splitBtn.toggleAttribute("checked", isSplit);
-    doc.documentElement.toggleAttribute("cuqui-stacked",
-      Boolean(win.gBrowser?.selectedTab?.splitview?.hasAttribute("cuqui-stacked")));
-  }
+  const split = win.gBrowser?.selectedTab?.splitview;
+  const liveSplit = Boolean(
+    split && (split.tabs || []).filter(t => t.isConnected && !t.closing).length >= 2
+  );
+  doc.getElementById("cuqui-split-btn")?.toggleAttribute("checked", liveSplit);
+  doc.getElementById("tabbrowser-tabpanels")?.style.setProperty("--cuqui-upper",
+    liveSplit ? (split.dataset.cuquiRatio || "0.5") : "0.5");
+  doc.documentElement.toggleAttribute("cuqui-stacked",
+    liveSplit && Boolean(split.hasAttribute("cuqui-stacked")));
 }
 
 const isHexColor = value => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
@@ -931,6 +952,7 @@ function applyAppearanceToWindow(win) {
   if (windows) {
     applyWindowBackdrop(win, appearance);
   }
+  root.toggleAttribute("cuqui-tab-snap-disabled", !appearance.tabSnap);
   root.toggleAttribute("cuqui-lightweight", appearance.lightweight);
   root.toggleAttribute("cuqui-hide-spaces", !showSpaces);
   root.toggleAttribute("cuqui-frameless", Services.prefs.getBoolPref("cuqui.frameless", false));
@@ -1275,6 +1297,7 @@ function attachWebUIBridge(doc) {
       list[index < 0 ? list.length : index] = { id, name, frame, toolbar, ink, accent };
       Services.prefs.setStringPref(CUSTOM_THEMES_PREF, JSON.stringify(list));
       Services.prefs.setStringPref("cuqui.theme", id);
+      selectPresetShader(id);
       if (editorDrafts.has(contentWin)) Services.prefs.setBoolPref("cuqui.preferCuquiTheme", true);
       broadcastState();
       return true;
@@ -1287,6 +1310,7 @@ function attachWebUIBridge(doc) {
       if (typeof patch.theme === "string" &&
           (VALID_THEMES.has(patch.theme) || customThemes().some(t => t.id === patch.theme))) {
         Services.prefs.setStringPref("cuqui.theme", patch.theme);
+        selectPresetShader(patch.theme);
       }
       if (typeof patch.glass === "string" && VALID_GLASS.has(patch.glass)) {
         Services.prefs.setStringPref("cuqui.glass", patch.glass);
@@ -1298,6 +1322,9 @@ function attachWebUIBridge(doc) {
         Services.prefs.setStringPref("cuqui.layout", patch.layout);
         const win = getChromeWin();
         applyLayoutToWindow(win, patch.layout);
+      }
+      if (typeof patch.tabSnap === "boolean") {
+        Services.prefs.setBoolPref("cuqui.tabSnap", patch.tabSnap);
       }
       if (typeof patch.smoothScroll === "boolean") {
         Services.prefs.setBoolPref("general.smoothScroll", patch.smoothScroll);
@@ -1987,28 +2014,11 @@ function injectToolbarControls(win) {
     win.removeEventListener("aftercustomization", restore);
   };
 
-  const deck = doc.getElementById("tabbrowser-tabpanels");
-  function resizeStack(event) {
-    const split = win.gBrowser.selectedTab?.splitview;
-    if (!split?.hasAttribute("cuqui-stacked") || event.button !== 0 ||
-        !event.target.closest?.(".split-view-splitter")) return;
-    event.stopImmediatePropagation();
-    event.preventDefault();
-    const divider = event.target.closest(".split-view-splitter");
-    const rect = deck.getBoundingClientRect();
-    divider.setPointerCapture(event.pointerId);
-    function move(e) {
-      const fraction = Math.max(.15, Math.min(.85, (e.clientY - rect.top) / rect.height));
-      split.dataset.cuquiRatio = String(fraction);
-      deck.style.setProperty("--cuqui-upper", String(fraction));
-    }
-    divider.addEventListener("pointermove", move);
-    divider.addEventListener("lostpointercapture", () => {
-      divider.removeEventListener("pointermove", move);
-    }, { once: true });
+  try {
+    win.__cuquiRemoveTabSnap = installTabSnap(win, CuquiSpaces, () => syncToolbarButtons(win));
+  } catch (error) {
+    console.warn("Cuqui tab snapping unavailable", error);
   }
-  deck?.addEventListener("pointerdown", resizeStack, true);
-  win.__cuquiRemoveStackResize = () => deck?.removeEventListener("pointerdown", resizeStack, true);
 
   for (const iconName of ["layout-top.svg", "layout-sidebar.svg", "layout-rail.svg"]) {
     const preloader = new win.Image();
@@ -2948,6 +2958,27 @@ async function runSmokeTest(win) {
     ))) {
       throw new Error("Appearance settings did not open from the sidebar");
     }
+    const appearanceDoc = themeTab.linkedBrowser.contentDocument;
+    const beforeSignature = getAppearanceFromPrefs();
+    const signatureButtons = appearanceDoc.querySelectorAll(".signature-options button");
+    if (signatureButtons.length !== 10) throw new Error("Signature Themes collection missing");
+    const sampleSignature = appearanceDoc.querySelector('.signature-options button[aria-label="Cerulean Horizon"]');
+    if (!sampleSignature) throw new Error("Signature theme card missing");
+    try {
+      sampleSignature.click();
+      if (!await waitForTabReady(themeTab, () => {
+        const state = getAppearanceFromPrefs();
+        return state.theme === "cerulean-horizon" &&
+          state.shader === "signature-cerulean-horizon" &&
+          win.document.documentElement.getAttribute("data-cuqui-theme") === "cerulean-horizon" &&
+          sampleSignature.getAttribute("aria-pressed") === "true";
+      })) throw new Error("Signature theme did not apply its matching shader to browser chrome");
+    } finally {
+      Services.prefs.setStringPref("cuqui.theme", beforeSignature.customId ?? beforeSignature.theme);
+      Services.prefs.setStringPref("cuqui.shader", beforeSignature.shader);
+      broadcastState();
+    }
+    report.signatureThemesWork = true;
     const cursorDoc = themeTab.linkedBrowser.contentDocument;
     const checkWebCursor = async expected => {
       if (!httpTab) throw new Error("Missing HTTP cursor test page");
@@ -3070,6 +3101,39 @@ async function runSmokeTest(win) {
     if (win.gBrowser.selectedTab?.splitview) {
       CuquiSpaces.toggleSplitView(win);
       syncToolbarButtons(win);
+    }
+
+    // Exercise the actual tab wrappers and panel geometry in Gecko. The Node
+    // tests separately cover the drag events and edge hit testing.
+    const originalTab = win.gBrowser.selectedTab;
+    const snapAnchor = win.gBrowser.addTrustedTab("about:blank");
+    const snapSource = win.gBrowser.addTrustedTab("about:blank");
+    try {
+      win.gBrowser.selectedTab = snapSource;
+      const snapped = CuquiSpaces.snapTabs(win, snapAnchor, snapSource, "top");
+      if (!snapped.active || snapped.splitview.tabs[0] !== snapSource ||
+          snapped.splitview.tabs[1] !== snapAnchor) {
+        throw new Error("Tab snapping lost the source or the original tab");
+      }
+      syncToolbarButtons(win);
+      await waitFrames(win, 300);
+      const upper = win.document.getElementById(snapSource.linkedPanel).getBoundingClientRect();
+      const lower = win.document.getElementById(snapAnchor.linkedPanel).getBoundingClientRect();
+      if (upper.height <= 0 || lower.height <= 0 || upper.bottom > lower.top + 1) {
+        throw new Error("Stacked split did not position the source above the original tab");
+      }
+      CuquiSpaces.toggleSplitView(win);
+      syncToolbarButtons(win);
+      if (snapAnchor.splitview || snapSource.splitview ||
+          win.document.documentElement.hasAttribute("cuqui-stacked")) {
+        throw new Error("Unsplit did not restore the two original tabs");
+      }
+      report.tabSnapWorks = true;
+    } finally {
+      win.gBrowser.selectedTab = originalTab;
+      for (const tab of [snapSource, snapAnchor]) {
+        if (tab.isConnected && !tab.closing) win.gBrowser.removeTab(tab, { animate: false });
+      }
     }
 
     // 4. Switch to Collapsed Icon Rail + Morning Cuqui (Apple Light Glass)
@@ -3407,7 +3471,7 @@ export const CuquiChrome = {
     win.__cuquiRemoveSidebarTheme?.();
     win.__cuquiSpacePlacement?.disconnect();
     win.__cuquiRemoveCustomization?.();
-    win.__cuquiRemoveStackResize?.();
+    win.__cuquiRemoveTabSnap?.();
     const timerId = windowTimers.get(win);
     if (timerId) {
       clearInterval(timerId);

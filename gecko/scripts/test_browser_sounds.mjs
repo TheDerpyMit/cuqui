@@ -80,3 +80,18 @@ test("typing preview plays one phase at a time across five keyboard positions", 
   assert.equal(calls.length, 6);
   assert.deepEqual(calls[5], ["release", true, 2]);
 });
+
+test("rapid split changes coalesce and teardown cancels animations", () => {
+  const { api, win } = setup();
+  const queue = new Map();
+  let id = 0;
+  win.requestAnimationFrame = fn => { queue.set(++id, fn); return id; };
+  win.cancelAnimationFrame = n => queue.delete(n);
+  api.split(win);
+  const stale = queue.get(1);
+  api.split(win);
+  assert.deepEqual([...queue.keys()], [2]);
+  api.uninit(win);
+  assert.equal(queue.size, 0);
+  assert.doesNotThrow(stale);
+});

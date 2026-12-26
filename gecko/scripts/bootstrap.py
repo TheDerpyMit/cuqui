@@ -376,6 +376,37 @@ def apply_gecko_settings_cleanup(src_dir: Path) -> None:
         replace_setting_once(src_dir, relative_path, old, new)
 
 
+def apply_startup_compatibility(src_dir: Path) -> None:
+    """Align precompiled Gecko startup observers with the disabled Cuqui services."""
+    # Windows artifacts have native profile-after-change registrations even
+    # when the local build omits both services. Ship the matching entry points,
+    # but never initialize a disabled crash reporter or Firefox updater.
+    crash = "toolkit/components/crashes/CrashService.sys.mjs"
+    replace_setting_once(
+        src_dir, crash,
+        '    if (processType === Ci.nsIXULRuntime.PROCESS_TYPE_IPDLUNITTEST) {',
+        '    if (!AppConstants.MOZ_CRASHREPORTER ||\n'
+        '        processType === Ci.nsIXULRuntime.PROCESS_TYPE_IPDLUNITTEST) {',
+    )
+    replace_setting_once(
+        src_dir, crash,
+        '        // Side-effect is the singleton is instantiated.\n        Services.crashmanager;',
+        '        if (AppConstants.MOZ_CRASHREPORTER) {\n          Services.crashmanager;\n        }',
+    )
+    replace_setting_once(
+        src_dir, "toolkit/mozapps/update/UpdateServiceStub.sys.mjs",
+        '  get updateDisabled() {\n    return (',
+        '  get updateDisabled() {\n    if (!AppConstants.MOZ_UPDATER) return true;\n    return (',
+    )
+    # Cuqui's Inno installer does not consume Firefox's pinning experiment.
+    # Avoid creating a registry key or registering a listener just for it.
+    replace_setting_once(
+        src_dir, "browser/components/installerprefs/InstallerPrefs.sys.mjs",
+        'const INSTALLER_PREFS_LIST = ["installer.taskbarpin.win10.enabled"];',
+        'const INSTALLER_PREFS_LIST = [];',
+    )
+
+
 def apply_native_settings_overrides(src_dir: Path) -> None:
     """Keep native settings consistent with Cuqui's supported features."""
     def replace_once(relative_path: str, old: str, new: str) -> None:
@@ -828,6 +859,7 @@ def bootstrap(skip_fetch: bool = False, skip_webui: bool = False) -> Path:
         raise RuntimeError("Missing Cuqui build metadata marker")
     chrome.write_text(source.replace(marker, json.dumps(metadata)), encoding="utf-8")
     apply_illustration_overrides(src_dir)
+    apply_startup_compatibility(src_dir)
     apply_cuqui_guard_art(src_dir)
     apply_native_settings_overrides(src_dir)
     apply_cuqui_menu_branding(src_dir)

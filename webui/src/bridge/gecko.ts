@@ -65,6 +65,7 @@ export interface CuquiGeckoState {
   effects?: import('../data/themes').SavedEffect[];
   shader: ShaderMood;
   layout: ChromeLayout;
+  tabSnap: boolean;
   smoothScroll: boolean;
   showSpaces: boolean;
   frameless: boolean;
@@ -97,6 +98,7 @@ export interface AppearancePatch {
   glass?: GlassDensity;
   shader?: ShaderMood;
   layout?: ChromeLayout;
+  tabSnap?: boolean;
   smoothScroll?: boolean;
   showSpaces?: boolean;
   frameless?: boolean;
@@ -227,6 +229,7 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   glass: 'crystal',
   shader: 'calm-mesh',
   layout: 'compact-top-bar',
+  tabSnap: true,
   smoothScroll: true,
   showSpaces: true,
   frameless: false,

@@ -4,6 +4,7 @@
 
 import { CuquiBrowserEffects } from "moz-src:///browser/components/cuqui/CuquiBrowserEffects.sys.mjs";
 
+import { canSnap } from "moz-src:///browser/components/cuqui/CuquiTabSnap.sys.mjs";
 import { sleepTab } from "moz-src:///browser/components/cuqui/CuquiMedia.sys.mjs";
 
 const sleepInProgress = new WeakMap();
@@ -258,7 +259,7 @@ export const CuquiSpaces = {
     return group;
   },
 
-  toggleSplitView(win, droppedTab = null, edge = "right") {
+  toggleSplitView(win) {
     const gBrowser = win?.gBrowser;
     if (!gBrowser) {
       return { active: false };
@@ -279,7 +280,7 @@ export const CuquiSpaces = {
       this.ensureTabTagged(win, primary);
     }
 
-    let partner = droppedTab ?? Array.from(gBrowser.tabs).find(
+    let partner = Array.from(gBrowser.tabs).find(
       (t) =>
         t !== primary &&
         !t.pinned &&
@@ -294,13 +295,29 @@ export const CuquiSpaces = {
       partner.dataset.cuquiSpace = activeSpace;
     }
 
-    const tabs = ["left", "top"].includes(edge) ? [partner, primary] : [primary, partner];
+    return this.createSplit(win, primary, partner, "right");
+  },
+
+  snapTabs(win, primary, partner, edge) {
+    const space = this.getActiveSpace(win);
+    if (!["left", "right", "top", "bottom"].includes(edge) || primary === partner ||
+        ![primary, partner].every(tab => canSnap(tab, win, space)) ||
+        primary.group !== partner.group) return { active: false };
+    return this.createSplit(win, primary, partner, edge);
+  },
+
+  createSplit(win, primary, partner, edge) {
+    const { gBrowser } = win;
+    const activeSpace = this.getActiveSpace(win);
+    const stacked = edge === "top" || edge === "bottom";
+    const first = stacked ? edge === "top" : (edge === "left") !== Boolean(win.RTL_UI);
+    const tabs = first ? [partner, primary] : [primary, partner];
     const splitview = gBrowser.addTabSplitView(tabs, {
       insertBefore: primary,
     });
     if (splitview) {
-      splitview.toggleAttribute("cuqui-stacked", ["top", "bottom"].includes(edge));
-      win.document.documentElement.toggleAttribute("cuqui-stacked", ["top", "bottom"].includes(edge));
+      splitview.toggleAttribute("cuqui-stacked", stacked);
+      win.document.documentElement.toggleAttribute("cuqui-stacked", stacked);
       for (const t of splitview.tabs || []) {
         t.dataset.cuquiSpace = activeSpace;
       }
