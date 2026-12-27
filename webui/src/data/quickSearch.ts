@@ -28,6 +28,7 @@ export interface QuickSearchConfig {
   glassMaterial: QuickSearchGlassMaterial;
   glassBlur: number;
   glassRefraction: number;
+  glassInvertedReflections: boolean;
   reactiveGlass: boolean;
   animation: QuickSearchAnimation;
   loadingAnimations: boolean;
@@ -144,6 +145,7 @@ export const DEFAULT_QUICK_SEARCH_CONFIG: QuickSearchConfig = {
   glassMaterial: 'regular',
   glassBlur: 55,
   glassRefraction: 68,
+  glassInvertedReflections: true,
   reactiveGlass: true,
   animation: 'spotlight',
   loadingAnimations: true,
@@ -258,6 +260,10 @@ export function normalizeQuickSearchConfig(raw: unknown): QuickSearchConfig {
       : d.glassMaterial,
     glassBlur: clamp(obj.glassBlur, 0, 100, d.glassBlur),
     glassRefraction: clamp(obj.glassRefraction, 0, 100, d.glassRefraction),
+    glassInvertedReflections:
+      typeof obj.glassInvertedReflections === 'boolean'
+        ? obj.glassInvertedReflections
+        : d.glassInvertedReflections,
     reactiveGlass: typeof obj.reactiveGlass === 'boolean' ? obj.reactiveGlass : d.reactiveGlass,
     animation: VALID_ANIMATIONS.has(obj.animation as QuickSearchAnimation)
       ? (obj.animation as QuickSearchAnimation)

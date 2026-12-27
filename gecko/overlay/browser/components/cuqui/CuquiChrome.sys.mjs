@@ -1147,11 +1147,12 @@ function applyAppearanceToWindow(win) {
   root.dataset.cuquiTheme = theme;
   root.dataset.cuquiGlass = glass;
   root.dataset.cuquiLayout = layout;
+  const effectiveIsLight = !isPrivate && (firefoxTheme.active || custom ? !firefoxTheme.dark : isLight);
   root.dataset.cuquiPolarity = isPrivate
     ? "dark"
-    : firefoxTheme.active
-      ? (firefoxTheme.dark ? "dark" : "light")
-      : (isLight ? "light" : "dark");
+    : effectiveIsLight
+      ? "light"
+      : "dark";
   root.dataset.cuquiSpace = CuquiSpaces.getActiveSpace(win);
 
   if (!isPrivate) {
@@ -1160,10 +1161,24 @@ function applyAppearanceToWindow(win) {
         if (Services.prefs.prefHasUserValue("ui.systemUsesDarkTheme")) {
           Services.prefs.clearUserPref("ui.systemUsesDarkTheme");
         }
+        if (Services.prefs.prefHasUserValue("layout.css.prefers-color-scheme.content-override")) {
+          Services.prefs.clearUserPref("layout.css.prefers-color-scheme.content-override");
+        }
       } else {
-        const schemePref = isLight ? 0 : 1;
+        const schemePref = effectiveIsLight ? 0 : 1;
         if (Services.prefs.getIntPref("ui.systemUsesDarkTheme", -1) !== schemePref) {
           Services.prefs.setIntPref("ui.systemUsesDarkTheme", schemePref);
+        }
+        // Gecko content-override: 0 = dark, 1 = light, 2 = auto. Keep websites
+        // synced to the active Cuqui polarity when website theming is enabled so
+        // sites that honor prefers-color-scheme (including Google Search) match.
+        if (appearance.themeWebsites && !appearance.pureGlass) {
+          const contentOverride = effectiveIsLight ? 1 : 0;
+          if (Services.prefs.getIntPref("layout.css.prefers-color-scheme.content-override", 2) !== contentOverride) {
+            Services.prefs.setIntPref("layout.css.prefers-color-scheme.content-override", contentOverride);
+          }
+        } else if (Services.prefs.prefHasUserValue("layout.css.prefers-color-scheme.content-override")) {
+          Services.prefs.clearUserPref("layout.css.prefers-color-scheme.content-override");
         }
       }
     } catch {
@@ -1178,7 +1193,7 @@ function applyAppearanceToWindow(win) {
     syncWebsiteThemeSheet(
       win,
       Boolean(appearance.themeWebsites && !appearance.pureGlass && !firefoxTheme.active),
-      isLight
+      effectiveIsLight
     );
   }
 }
@@ -1443,7 +1458,7 @@ function attachWebUIBridge(doc) {
         return false;
       }
       const editor = Services.ww.openWindow(owner, url, "_blank",
-        "chrome,dialog=no,resizable,centerscreen,width=1040,height=680", null);
+        "chrome,dialog=no,resizable,centerscreen,width=1140,height=740", null);
       editorIds.set(editor, id);
       if (draft) editorDrafts.set(editor, draft);
       owner[key] = editor;
@@ -2538,8 +2553,132 @@ function applyInContentTheme(doc) {
   `;
 }
 
+function injectCuquiSettingsCallout(doc) {
+  if (!doc) return;
+  if (doc.readyState === "loading") {
+    doc.addEventListener("DOMContentLoaded", () => injectCuquiSettingsCallout(doc), { once: true });
+    return;
+  }
+  if (doc.getElementById("cuqui-settings-callout")) return;
+  const categories = doc.getElementById("categories");
+  if (!categories) return;
+
+  const XHTML = "http://www.w3.org/1999/xhtml";
+  const callout = doc.createElementNS(XHTML, "div");
+  callout.id = "cuqui-settings-callout";
+  callout.setAttribute("slot", "subheading");
+  callout.setAttribute("role", "button");
+  callout.setAttribute("tabindex", "0");
+  callout.setAttribute("title", "Open Cuqui Settings");
+
+  const head = doc.createElementNS(XHTML, "span");
+  head.className = "cuqui-callout-head";
+  const title = doc.createElementNS(XHTML, "span");
+  title.className = "cuqui-callout-title";
+  title.textContent = "Did you mean Cuqui Settings?";
+  const arrow = doc.createElementNS(XHTML, "span");
+  arrow.className = "cuqui-callout-arrow";
+  arrow.setAttribute("aria-hidden", "true");
+  arrow.textContent = "\u2192";
+  head.append(title, arrow);
+
+  const desc = doc.createElementNS(XHTML, "span");
+  desc.className = "cuqui-callout-desc";
+  desc.textContent = "Adjust all built-in Cuqui settings like themes, quick search, spaces & more from here.";
+
+  callout.append(head, desc);
+  const openCuquiSettings = () => {
+    const win =
+      doc.defaultView?.browsingContext?.topChromeWindow ||
+      Services.wm.getMostRecentWindow("navigator:browser");
+    if (win) openOrFocusWebUIPage(win, "theme");
+  };
+  callout.addEventListener("click", openCuquiSettings);
+  callout.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openCuquiSettings();
+    }
+  });
+
+  categories.appendChild(callout);
+}
+
+function injectCuquiHomeCustomizeCard(doc) {
+  if (!doc) return;
+  if (doc.readyState === "loading") {
+    doc.addEventListener("DOMContentLoaded", () => injectCuquiHomeCustomizeCard(doc), { once: true });
+    return;
+  }
+
+  const mount = () => {
+    const homePane = doc.querySelector('setting-pane[data-category="paneHome"]');
+    if (!homePane || doc.getElementById("cuqui-home-widgets-card")) return;
+
+    const XHTML = "http://www.w3.org/1999/xhtml";
+    const wrapper = doc.createElementNS(XHTML, "div");
+    wrapper.id = "cuqui-home-widgets-card";
+
+    const heading = doc.createElementNS(XHTML, "h2");
+    heading.className = "cuqui-home-card-heading";
+    heading.textContent = "Cuqui Home";
+
+    const card = doc.createElementNS(XHTML, "div");
+    card.id = "cuqui-home-customize-btn";
+    card.setAttribute("role", "button");
+    card.setAttribute("tabindex", "0");
+    card.setAttribute("title", "Open a new tab in Edit Widgets mode");
+
+    const copy = doc.createElementNS(XHTML, "span");
+    copy.className = "cuqui-home-card-copy";
+    const title = doc.createElementNS(XHTML, "span");
+    title.className = "cuqui-home-card-title";
+    title.textContent = "Customize New Tab & Widgets";
+    const desc = doc.createElementNS(XHTML, "span");
+    desc.className = "cuqui-home-card-desc";
+    desc.textContent = "Open a new tab in edit mode to arrange widgets, shortcuts, and your start page background.";
+    copy.append(title, desc);
+
+    const action = doc.createElementNS(XHTML, "span");
+    action.className = "cuqui-home-card-action";
+    action.textContent = "Edit widgets \u2197";
+
+    card.append(copy, action);
+    const openCustomizeTab = () => {
+      const win =
+        doc.defaultView?.browsingContext?.topChromeWindow ||
+        Services.wm.getMostRecentWindow("navigator:browser");
+      if (win?.gBrowser) {
+        const tab = win.gBrowser.addTrustedTab(pageUrl("start") + "#customize");
+        win.gBrowser.selectedTab = tab;
+      }
+    };
+    card.addEventListener("click", openCustomizeTab);
+    card.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openCustomizeTab();
+      }
+    });
+
+    wrapper.append(heading, card);
+    homePane.appendChild(wrapper);
+  };
+
+  mount();
+  if (!doc.__cuquiHomeCardBound) {
+    doc.__cuquiHomeCardBound = true;
+    doc.addEventListener("paneshown", event => {
+      if (event.detail?.category === "paneHome") mount();
+    });
+  }
+}
+
 function hideRemovedSettings(doc) {
-  if (!doc || doc.getElementById("cuqui-pruned-settings")) {
+  if (!doc) return;
+  injectCuquiSettingsCallout(doc);
+  injectCuquiHomeCustomizeCard(doc);
+  if (doc.getElementById("cuqui-pruned-settings")) {
     return;
   }
   const style = doc.createElementNS("http://www.w3.org/1999/xhtml", "style");
@@ -2561,8 +2700,68 @@ function hideRemovedSettings(doc) {
       background: color-mix(in srgb, currentColor 4%, transparent);
       border-inline-end: 1px solid color-mix(in srgb, currentColor 10%, transparent);
     }
+    #cuqui-settings-callout {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      flex-shrink: 0;
+      gap: 4px;
+      box-sizing: border-box;
+      margin: -4px 6px -4px 0;
+      padding: 11px 13px;
+      border-radius: 12px;
+      border: 1px solid color-mix(in srgb, var(--color-accent-primary, currentColor) 36%, transparent);
+      background: color-mix(in srgb, var(--color-accent-primary, currentColor) 13%, var(--background-color-box, transparent));
+      color: var(--text-color, inherit);
+      font-family: inherit;
+      text-align: start;
+      user-select: none;
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+    }
+    #cuqui-settings-callout:hover {
+      background: color-mix(in srgb, var(--color-accent-primary, currentColor) 21%, var(--background-color-box, transparent));
+      border-color: color-mix(in srgb, var(--color-accent-primary, currentColor) 55%, transparent);
+      transform: translateY(-1px);
+    }
+    #cuqui-settings-callout:active {
+      transform: translateY(0);
+    }
+    #cuqui-settings-callout:focus-visible {
+      outline: 2px solid var(--focus-outline-color, var(--color-accent-primary, currentColor));
+      outline-offset: 2px;
+    }
+    #cuqui-settings-callout .cuqui-callout-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    #cuqui-settings-callout .cuqui-callout-title {
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.3;
+      color: var(--text-color, inherit);
+    }
+    #cuqui-settings-callout .cuqui-callout-arrow {
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1;
+      flex-shrink: 0;
+      color: var(--color-accent-primary, currentColor);
+      transition: transform 140ms ease;
+    }
+    #cuqui-settings-callout:hover .cuqui-callout-arrow {
+      transform: translateX(2px);
+    }
+    #cuqui-settings-callout .cuqui-callout-desc {
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text-color-deemphasized, inherit);
+    }
     @media (max-width: 950px) {
       :root #categories { width: auto; padding-inline: 8px; }
+      #cuqui-settings-callout { display: none; }
     }
     #categories moz-page-nav-button { margin-block: 2px; }
     .main-content .pane-container {
@@ -2575,6 +2774,74 @@ function hideRemovedSettings(doc) {
     #mainPrefPane { font: 14px/1.5 system-ui, sans-serif; }
     #mainPrefPane :is(h1, h2, h3) { font-family: inherit; font-weight: 600; }
     #mainPrefPane setting-group { margin-block-end: 22px; }
+    setting-pane[onsearchpane] #cuqui-home-widgets-card { display: none !important; }
+    #cuqui-home-widgets-card {
+      margin-block: 4px 22px;
+    }
+    #cuqui-home-widgets-card .cuqui-home-card-heading {
+      margin: 0 0 10px;
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.3;
+      color: var(--text-color, inherit);
+    }
+    #cuqui-home-customize-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border-color-deemphasized, color-mix(in srgb, currentColor 12%, transparent));
+      background: var(--background-color-box, color-mix(in srgb, currentColor 5%, transparent));
+      color: var(--text-color, inherit);
+      cursor: pointer;
+      user-select: none;
+      transition: background 140ms ease, border-color 140ms ease;
+    }
+    #cuqui-home-customize-btn:hover {
+      background: var(--background-color-list-item-hover, color-mix(in srgb, currentColor 8%, transparent));
+      border-color: color-mix(in srgb, var(--color-accent-primary, currentColor) 45%, transparent);
+    }
+    #cuqui-home-customize-btn:focus-visible {
+      outline: 2px solid var(--focus-outline-color, var(--color-accent-primary, currentColor));
+      outline-offset: 2px;
+    }
+    #cuqui-home-customize-btn .cuqui-home-card-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+    #cuqui-home-customize-btn .cuqui-home-card-title {
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--text-color, inherit);
+    }
+    #cuqui-home-customize-btn .cuqui-home-card-desc {
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--text-color-deemphasized, inherit);
+    }
+    #cuqui-home-customize-btn .cuqui-home-card-action {
+      flex-shrink: 0;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1;
+      color: var(--text-color, inherit);
+      background: color-mix(in srgb, var(--color-accent-primary, currentColor) 18%, transparent);
+      border: 1px solid color-mix(in srgb, var(--color-accent-primary, currentColor) 42%, transparent);
+      transition: background 140ms ease, border-color 140ms ease;
+    }
+    #cuqui-home-customize-btn:hover .cuqui-home-card-action {
+      background: color-mix(in srgb, var(--color-accent-primary, currentColor) 28%, transparent);
+      border-color: color-mix(in srgb, var(--color-accent-primary, currentColor) 62%, transparent);
+    }
+    setting-group[groupid="home"],
+    #homeContentsGroup,
     #category-experimental,
     #category-more-from-mozilla,
     #helpButton,

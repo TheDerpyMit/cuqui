@@ -2768,6 +2768,14 @@ panel-list {
   --cuqui-focus-ring: 0 0 0 2.5px #B8DDFB59;
 }
 
+/* Custom Theme Designer palettes explicitly drive browser color-scheme. */
+:root[data-cuqui-native-scheme="light"] {
+  color-scheme: light;
+}
+:root[data-cuqui-native-scheme="dark"] {
+  color-scheme: dark;
+}
+
 /* Private Browsing windows always use a cohesive monochrome black & grey palette. */
 :root[privatebrowsingmode="temporary"],
 :root[cuqui-private-theme] {

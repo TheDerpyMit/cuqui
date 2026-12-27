@@ -237,3 +237,59 @@ test("Window close button sits flush at the screen corner with crisp white hover
   assert.doesNotMatch(chromeCss, /\.titlebar-close\[cuqui-corner\]::after/);
   assert.match(chrome, /win\.addEventListener\("sizemodechange", update\)/);
 });
+
+test("Theme, Effect, and Widget studios avoid native chrome <select> popups and provide visual builders", async () => {
+  const themeStudio = readFileSync(new URL("../../webui/src/components/ThemeDesigner.tsx", import.meta.url), "utf8");
+  const effectStudio = readFileSync(new URL("../../webui/src/components/Effects.tsx", import.meta.url), "utf8");
+  const widgetStudio = readFileSync(new URL("../../webui/src/home/WidgetStudio.tsx", import.meta.url), "utf8");
+  const { validateShaderSource } = await import(new URL("../../webui/src/data/customizationFiles.ts", import.meta.url));
+  const { parseWidget } = await import(new URL("../../webui/src/home/widgetKit.ts", import.meta.url));
+  assert.doesNotMatch(themeStudio, /<select\b/);
+  assert.match(themeStudio, /design-hex-input/);
+  assert.match(themeStudio, /contrast-pill/);
+  assert.match(effectStudio, /VISUAL_PRESETS/);
+  assert.match(effectStudio, /buildVisualShader/);
+  assert.match(effectStudio, /effect-uniform-bar/);
+  const shaderBodies = [...effectStudio.matchAll(/return `(vec3 effect[\s\S]*?)`;/g)].map(m =>
+    m[1].replace(/\$\{[^}]+\}/g, "1.0")
+  );
+  assert.equal(shaderBodies.length, 6);
+  for (const body of shaderBodies) validateShaderSource(body);
+  assert.match(widgetStudio, /BLOCK_CATALOG/);
+  assert.match(widgetStudio, /WIDGET_TEMPLATES/);
+  assert.match(widgetStudio, /kit-mode-tabs/);
+  parseWidget(JSON.stringify({
+    version: 1,
+    title: "Daily Focus",
+    accent: "#7ee0a8",
+    blocks: [
+      { type: "metric", text: "{{time}}" },
+      { type: "text", text: "{{date}}" },
+      { type: "divider" },
+      { type: "counter", text: "Deep work blocks" },
+    ],
+  }));
+});
+
+test("Gecko Settings sidebar includes a Cuqui Settings callout in the subheading slot", () => {
+  const chrome = readFileSync(new URL("../overlay/browser/components/cuqui/CuquiChrome.sys.mjs", import.meta.url), "utf8");
+  assert.match(chrome, /function injectCuquiSettingsCallout\(doc\)/);
+  assert.match(chrome, /callout\.id = "cuqui-settings-callout"/);
+  assert.match(chrome, /callout\.setAttribute\("slot", "subheading"\)/);
+  assert.match(chrome, /Did you mean Cuqui Settings\?/);
+  assert.match(chrome, /Adjust all built-in Cuqui settings like themes, quick search, spaces & more from here\./);
+  assert.match(chrome, /openOrFocusWebUIPage\(win, "theme"\)/);
+  assert.match(chrome, /function injectCuquiHomeCustomizeCard\(doc\)/);
+  assert.match(chrome, /setting-group\[groupid="home"\]/);
+  assert.match(chrome, /pageUrl\("start"\) \+ "#customize"/);
+});
+
+test("Quick Search Liquid Glass supports toggling inverted edge reflections", () => {
+  const search = readFileSync(new URL("../overlay/browser/components/cuqui/CuquiSearch.sys.mjs", import.meta.url), "utf8");
+  const glass = readFileSync(new URL("../overlay/browser/components/cuqui/CuquiSearchGlass.sys.mjs", import.meta.url), "utf8");
+  const settings = readFileSync(new URL("../../webui/src/components/QuickSearchSettings.tsx", import.meta.url), "utf8");
+  assert.match(search, /glassInvertedReflections/);
+  assert.match(glass, /uniform float uInvertReflect/);
+  assert.match(glass, /config\.glassInvertedReflections === false \? 0\.0 : 1\.0/);
+  assert.match(settings, /Inverted edge reflections/);
+});

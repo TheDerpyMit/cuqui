@@ -290,7 +290,7 @@ export function ThemeStudio({
               Match supported websites to theme
               <span className="settings-beta-tag">Beta</span>
             </span>
-            <small>Gently tint well-known sites (YouTube, GitHub, Reddit, Wikipedia, ChatGPT, Discord, Spotify, Twitch, Google Search) using your active Cuqui theme colors.</small>
+            <small>Tint supported sites (YouTube, GitHub, Reddit, Wikipedia, ChatGPT, Claude, Discord, Twitch, Spotify, DuckDuckGo) to match your active Cuqui theme without clashing with opposite light/dark modes.</small>
           </span>
           <input type="checkbox" role="switch" checked={themeWebsites}
             onChange={event => onAppearance({ themeWebsites: event.target.checked })} />

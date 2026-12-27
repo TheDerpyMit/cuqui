@@ -96,6 +96,7 @@ uniform vec3 uTint;       // subtle theme tint RGB (0..1)
 uniform float uTintMix;   // 0..0.38 depending on material
 uniform float uBlurScale; // 0..1.6
 uniform float uRefract;   // 0..1.5
+uniform float uInvertReflect; // 0=clean frosted edges, 1=inverted bevel reflections
 uniform float uMatMode;   // 0=clear, 1=regular, 2=frosted
 uniform float uOpacity;   // animated dialog opacity (0..1)
 
@@ -221,11 +222,11 @@ vec4 shadePanel(vec2 p) {
   float isClear = 1.0 - clamp(uMatMode, 0.0, 1.0);
   float isFrosted = clamp(uMatMode - 1.0, 0.0, 1.0);
 
-  float innerAmount = mix(24.0, 16.0, isFrosted) * uRefract * ppp;
+  float innerAmount = mix(24.0, 16.0, isFrosted) * uRefract * uInvertReflect * ppp;
   float innerHeight = mix(22.0, 15.0, isFrosted) * ppp;
-  float outerAmount = 3.8 * uRefract * ppp;
+  float outerAmount = 3.8 * uRefract * uInvertReflect * ppp;
   float outerHeight = 4.5 * ppp;
-  float baseDisp = mix(0.16, 0.08, isFrosted) * uRefract;
+  float baseDisp = mix(0.16, 0.08, isFrosted) * uRefract * uInvertReflect;
   float baseBlur = mix(mix(3.2, 8.2, 1.0 - isClear), 14.0, isFrosted) * uBlurScale * ppp;
 
   float faceLo = mix(mix(0.72, 0.82, isFrosted), mix(0.085, 0.135, isFrosted), uDark);
@@ -273,8 +274,8 @@ vec4 shadePanel(vec2 p) {
     float shift = outerAmount * bevel(depth / max(outerHeight, 1.0))
                 - innerAmount * bevel(depth / max(innerHeight, 1.0));
 
-    // Clearer refracted rim, frosted center (rust-glass signature)
-    float blur = baseBlur * mix(0.34, 1.0, smoothstep(0.0, innerHeight, depth));
+    // Clearer refracted rim, frosted center (rust-glass signature); uniform blur when inverted reflections are off
+    float blur = baseBlur * mix(1.0, mix(0.34, 1.0, smoothstep(0.0, innerHeight, depth)), uInvertReflect);
 
     vec3 c;
     if (abs(shift * disp) > 0.22) {
@@ -296,7 +297,7 @@ vec4 shadePanel(vec2 p) {
     float body = max(min(min(halfSize.x, halfSize.y) * 0.9, 44.0 * ppp), 1.0);
     float e = 1.0 - smoothstep(0.0, body, depth);
     c *= 1.0 - innerShadow * e * e * nearL;
-    c = mix(c, vec3(1.0), innerGlow * mix(0.24, 0.14, uDark) * e * e * farL);
+    c = mix(c, vec3(1.0), innerGlow * mix(0.24, 0.14, uDark) * e * e * farL * uInvertReflect);
 
     // iOS 27 edge_sides specular rim: crisp top/bottom light, soft corners, clean sides
     float line = gauss(depth / max(rimWidth, 0.9));
@@ -315,7 +316,7 @@ vec4 shadePanel(vec2 p) {
       float pcov = edge_aa(pd);
       if (pcov > 0.0) {
         float pdepth = max(-pd, 0.0);
-        float pshift = -9.5 * uRefract * ppp * bevel(pdepth / max(9.0 * ppp, 1.0));
+        float pshift = -9.5 * uRefract * uInvertReflect * ppp * bevel(pdepth / max(9.0 * ppp, 1.0));
         vec3 pc = sample_bg(p + pn * pshift, max(blur * 0.55, 1.2 * ppp));
         float plum = luma(pc);
         pc = clamp(vec3(tone(plum, mix(0.80, 0.16, uDark), mix(1.0, 0.62, uDark), mix(0.24, 0.88, uDark)))
@@ -457,6 +458,7 @@ export function createSearchGlass(win, canvas, panelEl, getActiveRow) {
     glassMaterial: "regular",
     glassBlur: 55,
     glassRefraction: 68,
+    glassInvertedReflections: true,
     reactiveGlass: true,
   };
   let darkScheme = true;
@@ -516,6 +518,7 @@ export function createSearchGlass(win, canvas, panelEl, getActiveRow) {
       tintMix: gl.getUniformLocation(glassProg, "uTintMix"),
       blurScale: gl.getUniformLocation(glassProg, "uBlurScale"),
       refract: gl.getUniformLocation(glassProg, "uRefract"),
+      invertReflect: gl.getUniformLocation(glassProg, "uInvertReflect"),
       matMode: gl.getUniformLocation(glassProg, "uMatMode"),
       opacity: gl.getUniformLocation(glassProg, "uOpacity"),
       panelRect: gl.getUniformLocation(glassProg, "uPanelRect"),
@@ -719,6 +722,7 @@ export function createSearchGlass(win, canvas, panelEl, getActiveRow) {
     gl.uniform1f(locs.tintMix, tintMix);
     gl.uniform1f(locs.blurScale, blurScale);
     gl.uniform1f(locs.refract, refractScale);
+    gl.uniform1f(locs.invertReflect, config.glassInvertedReflections === false ? 0.0 : 1.0);
     gl.uniform1f(locs.matMode, matMode);
     gl.uniform1f(locs.opacity, opacity);
     gl.uniform4f(locs.panelRect, panelCx.value, panelCy.value, panelHw.value, panelHh.value);
@@ -796,6 +800,7 @@ export function createSearchGlass(win, canvas, panelEl, getActiveRow) {
               gl.uniform1f(locs.tintMix, 0.18);
               gl.uniform1f(locs.blurScale, 1);
               gl.uniform1f(locs.refract, 1);
+              gl.uniform1f(locs.invertReflect, 1);
               gl.uniform1f(locs.matMode, 1);
               gl.uniform1f(locs.opacity, 0);
               gl.uniform4f(locs.panelRect, 8, 8, 4, 4);

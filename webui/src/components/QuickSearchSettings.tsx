@@ -482,6 +482,19 @@ export function QuickSearchSettings({ value = '{}', onChange, geckoMode = false 
 
           <label>
             <span>
+              Inverted edge reflections
+              <small>Mirror and refract the backdrop along the glass rim. Turn off for clean frosted glass without edge reflections.</small>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={config.glassInvertedReflections}
+              onChange={e => commit({ glassInvertedReflections: e.target.checked })}
+            />
+          </label>
+
+          <label>
+            <span>
               Reactive liquid pill highlight
               <small>Spring-animated Liquid Glass capsule that glides smoothly behind the active result.</small>
             </span>
