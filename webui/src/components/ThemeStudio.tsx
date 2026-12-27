@@ -117,8 +117,14 @@ const ATTRIBUTIONS = [
     url: 'https://github.com/microsoft/windows-rs',
   },
   {
+    name: 'bilalgursen/liquid-glass',
+    role: 'WebGL2 optical refraction control engine, hybrid glass surface calibration, and smooth glass component patterns.',
+    license: 'MIT',
+    url: 'https://github.com/bilalgursen/liquid-glass',
+  },
+  {
     name: 'rust-glass',
-    role: 'Optical Liquid Glass tone calibration, edge lighting, and spring physics reference.',
+    role: 'Optical Liquid Glass tone calibration and desktop glass reference.',
     license: 'MIT / Apache-2.0',
     url: 'https://github.com/MasterKPG/rust-glass',
   },
@@ -418,12 +424,12 @@ export function ThemeStudio({
             </span>
           </label>
           <label>
-            <span>Reactive Liquid Glass<small>Button-only optical exposure glints and elastic spring physics while Pure Glass is on.</small></span>
+            <span>Reactive Liquid Glass<small>Subtle pointer-following glass sheen on buttons and tabs while Pure Glass is on.</small></span>
             <input type="checkbox" role="switch" checked={reactiveGlass}
               onChange={e => onAppearance({ reactiveGlass: e.target.checked })} />
           </label>
           <label>
-            <span>Glass Components<small>Restyle toggles, sliders, option menus, and the top bar into optical Liquid Glass controls with refractive capsule lenses and spring physics.</small></span>
+            <span>Glass Components<small>Restyle switches, sliders, buttons, top bar, and all browser menus with smooth bilalgursen/liquid-glass WebGL2 refraction lenses and hybrid glass surfaces.</small></span>
             <input type="checkbox" role="switch" checked={glassComponents}
               onChange={e => onAppearance({ glassComponents: e.target.checked })} />
           </label>

@@ -299,9 +299,22 @@
   box-shadow: none !important;
 }
 
-/* Suppress Mozilla promos & empty clutter inside glass chrome */
+/* Suppress Mozilla promos & unwanted Account / Help menu entries */
 sidebar-pins-promo,
-#drag-to-pin-promo-card {
+#drag-to-pin-promo-card,
+#PanelUI-fxa-menu-get-firefox-mobile,
+#PanelUI-fxa-menu-relay-button,
+#PanelUI-fxa-menu-vpn-button,
+#feedbackPage,
+#appMenu_feedbackPage,
+#helpSwitchDevice,
+#appMenu_helpSwitchDevice,
+#appMenu-nova-switch-device-promo,
+#aboutSeparator,
+#appMenu_aboutSeparator,
+#aboutName,
+#appMenu_aboutName,
+#PanelUI-helpView toolbarseparator:last-child {
   display: none !important;
 }
 
@@ -373,12 +386,30 @@ sidebar-main {
   margin: 4px 4px 8px 4px;
   border-radius: 14px !important;
   overflow: clip;
+  padding-block-end: 0 !important;
+}
+
+#sidebar-box #sidebar-panel-header,
+#sidebar-box #sidebar-header {
+  background: transparent !important;
+  border-bottom: 1px solid var(--cuqui-border-subtle) !important;
+}
+
+#sidebar-box .sidebar-browser-stack,
+#sidebar-box #sidebar {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  outline: none !important;
 }
 
 :root:not([cuqui-native-theme]) #sidebar-box {
-  background-color: var(--cuqui-toolbox-bg) !important;
+  background-color: var(--cuqui-canvas) !important;
   border: 1px solid var(--cuqui-border) !important;
   box-shadow: inset 0 1px 0 var(--cuqui-specular-top) !important;
+}
+
+:root:not([cuqui-native-theme]) #sidebar-box #sidebar {
+  background-color: transparent !important;
 }
 
 /* ==========================================================================
@@ -896,13 +927,12 @@ toolbar .cuqui-icon-btn > .toolbarbutton-text {
 }
 
 #main-window[cuqui-pure-glass][cuqui-dwm] #cuqui-space-toast {
-  background: color-mix(in srgb, var(--cuqui-window-color) 28%, rgb(20 22 28 / .52)) !important;
-  backdrop-filter: blur(26px) saturate(200%) brightness(1.08) !important;
-  border-color: rgb(255 255 255 / .20) !important;
+  background: color-mix(in srgb, var(--cuqui-window-color) 28%, rgb(26 28 34 / .74)) !important;
+  backdrop-filter: blur(22px) saturate(135%) !important;
+  border-color: rgb(255 255 255 / .08) !important;
   box-shadow:
-    inset 0 1.5px 0 rgb(255 255 255 / .32),
-    inset 0 -1px 0 rgb(170 212 255 / .14),
-    0 18px 40px -10px rgb(0 0 0 / .50) !important;
+    inset 0 1px 0 rgb(255 255 255 / .09),
+    0 14px 34px -8px rgb(0 0 0 / .46) !important;
 }
 
 #cuqui-space-bar {
@@ -1049,7 +1079,7 @@ toolbar .cuqui-icon-btn > .toolbarbutton-text {
     background: transparent !important;
 
     & > body, & :is(#navigator-toolbox, #browser, #tabbrowser-tabbox, #TabsToolbar,
-                    sidebar-main, #sidebar-box, #sidebar-container, #nav-bar, #PersonalToolbar) {
+                    sidebar-main, #sidebar-container, #nav-bar, #PersonalToolbar) {
       background: transparent !important;
       backdrop-filter: none !important;
     }
@@ -2107,9 +2137,10 @@ panel-list {
 /* The opt-in page layer sits above the native Liquid Glass desktop backdrop. */
 @media (-moz-platform: windows) and (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
   #main-window[cuqui-pure-glass][cuqui-dwm]:not([inFullscreen], [inDOMFullscreen]) {
-    --tab-selected-bgcolor: rgb(255 255 255 / .11) !important;
-    --toolbar-field-background-color: rgb(255 255 255 / .06) !important;
-    --toolbar-field-focus-background-color: rgb(16 18 26 / .86) !important;
+    --lg-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --tab-selected-bgcolor: rgb(255 255 255 / .09) !important;
+    --toolbar-field-background-color: rgb(255 255 255 / .055) !important;
+    --toolbar-field-focus-background-color: rgb(22 24 30 / .84) !important;
     --tabpanel-background-color: transparent !important;
     & :is(#tabbrowser-tabpanels, .browserContainer, .browserStack, .browserSidebarContainer,
           .browserStack > browser[transparent="true"], #sidebar-main, #vertical-tabs) {
@@ -2118,101 +2149,99 @@ panel-list {
     /* No chalky border around the outer viewport frame in Pure Glass mode */
     & #tabbrowser-tabpanels .browserContainer {
       border: none !important;
-      box-shadow: 0 18px 46px -8px rgb(0 0 0 / .36) !important;
+      box-shadow: 0 16px 40px -8px rgb(0 0 0 / .36) !important;
     }
     & #nav-bar,
-    & #sidebar-container:not([hidden]) {
-      background: color-mix(in srgb, var(--cuqui-window-color) 24%, rgb(28 28 30 / .22)) !important;
-      backdrop-filter: blur(22px) saturate(185%) brightness(1.06) !important;
-      border: 1px solid transparent !important;
+    & #sidebar-container:not([hidden]),
+    & #sidebar-box:not([hidden]) {
+      background: color-mix(in srgb, var(--cuqui-window-color) 24%, rgb(28 30 36 / .36)) !important;
+      backdrop-filter: blur(20px) saturate(135%) !important;
+      border: 1px solid rgb(255 255 255 / .06) !important;
       box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / .16),
-        inset 0 -1px 0 rgb(255 255 255 / .06),
-        inset 0 -6px 14px rgb(0 0 0 / .16),
-        0 10px 28px -6px rgb(0 0 0 / .32) !important;
+        inset 0 1px 0 rgb(255 255 255 / .08),
+        0 10px 26px -6px rgb(0 0 0 / .32) !important;
+    }
+    & #sidebar-box:not([hidden]) {
+      padding: 0 !important;
+      background: color-mix(in srgb, var(--cuqui-window-color) 26%, rgb(24 26 32 / .64)) !important;
+    }
+    & #sidebar-box:not([hidden]) :is(#sidebar-panel-header, #sidebar-header, .sidebar-browser-stack, #sidebar) {
+      background: transparent !important;
+      box-shadow: none !important;
+      outline: none !important;
+    }
+    & #sidebar-box:not([hidden]) :is(#sidebar-panel-header, #sidebar-header) {
+      border-bottom: 1px solid rgb(255 255 255 / .07) !important;
     }
     & #urlbar:not([open]) > #urlbar-background {
-      background: color-mix(in srgb, var(--cuqui-window-color) 18%, rgb(28 28 30 / .24)) !important;
-      border: 1px solid transparent !important;
+      background: color-mix(in srgb, var(--cuqui-window-color) 18%, rgb(22 24 30 / .36)) !important;
+      border: 1px solid rgb(255 255 255 / .06) !important;
       box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / .15),
-        inset 0 -1px 0 rgb(255 255 255 / .05),
+        inset 0 1px 0 rgb(255 255 255 / .07),
         0 4px 12px rgb(0 0 0 / .18) !important;
     }
     & .tabbrowser-tab:is([selected], [multiselected]) > .tab-stack > .tab-background {
       background: color-mix(in srgb, var(--cuqui-window-color) 18%, rgb(255 255 255 / .09)) !important;
+      border: 1px solid rgb(255 255 255 / .065) !important;
       box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / .22),
-        inset 0 -1px 0 rgb(255 255 255 / .08),
-        0 6px 16px -4px rgb(0 0 0 / .28) !important;
+        inset 0 1px 0 rgb(255 255 255 / .09),
+        0 6px 16px -4px rgb(0 0 0 / .26) !important;
     }
     & .tabbrowser-tab:hover:not([selected]) > .tab-stack > .tab-background {
       background: rgb(255 255 255 / .06) !important;
-      box-shadow: inset 0 1px 0 rgb(255 255 255 / .12) !important;
+      box-shadow: none !important;
     }
     & :is(.cuqui-icon-btn, .cuqui-space-bar) {
-      background: rgb(255 255 255 / .07) !important;
-      border-color: transparent !important;
-      box-shadow: inset 0 1px 0 rgb(255 255 255 / .15), inset 0 -1px 0 rgb(255 255 255 / .06) !important;
+      background: rgb(255 255 255 / .065) !important;
+      border-color: rgb(255 255 255 / .06) !important;
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / .08) !important;
     }
   }
 
-  /* Reactive Liquid Glass — button-only rust-glass exposure lift and spring physics. */
+  /* Reactive Liquid Glass — smooth pointer-following sheen (zero spring bounce, no white outlines). */
   #main-window[cuqui-pure-glass][cuqui-dwm][cuqui-reactive-glass]:not([inFullscreen], [inDOMFullscreen]) {
     & .tabbrowser-tab[data-lg-hover="true"] > .tab-stack > .tab-background {
       background:
-        radial-gradient(120px circle at var(--lg-x, 50%) var(--lg-y, 50%), rgb(255 255 255 / .18), transparent 72%),
-        rgb(255 255 255 / .10) !important;
+        radial-gradient(120px circle at var(--lg-x, 50%) var(--lg-y, 50%), rgb(255 255 255 / .11), transparent 72%),
+        rgb(255 255 255 / .09) !important;
       box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / .28),
-        inset 0 -1px 0 rgb(255 255 255 / .10),
-        0 8px 20px -4px rgb(0 0 0 / .30) !important;
+        inset 0 1px 0 rgb(255 255 255 / .11),
+        0 6px 16px -4px rgb(0 0 0 / .26) !important;
     }
     & :is(.cuqui-icon-btn, .cuqui-space-bar)[data-lg-hover="true"] {
       background:
-        radial-gradient(88px circle at var(--lg-x, 50%) var(--lg-y, 50%), rgb(255 255 255 / .20), transparent 72%),
-        rgb(255 255 255 / .10) !important;
-      border-color: transparent !important;
+        radial-gradient(88px circle at var(--lg-x, 50%) var(--lg-y, 50%), rgb(255 255 255 / .12), transparent 72%),
+        rgb(255 255 255 / .09) !important;
+      border-color: rgb(255 255 255 / .085) !important;
       box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / .28),
-        inset 0 -1px 0 rgb(255 255 255 / .10),
-        0 6px 16px -4px rgb(0 0 0 / .26) !important;
+        inset 0 1px 0 rgb(255 255 255 / .11),
+        0 5px 14px -4px rgb(0 0 0 / .24) !important;
     }
     & :is(.cuqui-icon-btn, .cuqui-space-btn) {
-      transition: transform 280ms cubic-bezier(.34, 1.56, .64, 1), box-shadow 200ms ease !important;
-    }
-    & .cuqui-icon-btn:hover {
-      transform: translate(calc(var(--lg-nx, 0) * 1.2px), calc(var(--lg-ny, 0) * 1.2px)) scale(1.05);
+      transition: transform 150ms var(--lg-ease-out), background-color 150ms var(--lg-ease-out), box-shadow 160ms var(--lg-ease-out) !important;
     }
     & .cuqui-icon-btn:active {
-      transform: scale(.93);
+      transform: scale(.96);
     }
   }
 
-  /* Glass Components — rust-glass / Apple Liquid Glass top bar, capsule buttons & option menus. */
+  /* Glass Components — bilalgursen/liquid-glass hybrid dark glass for top bar, controls & ALL Firefox menus. */
   #main-window[cuqui-pure-glass][cuqui-dwm][cuqui-glass-components]:not([inFullscreen], [inDOMFullscreen]) {
-    --lg-spring: linear(
-      0, 0.012, 0.049, 0.111, 0.194, 0.295, 0.409, 0.529, 0.648, 0.761, 0.861,
-      0.946, 1.013, 1.062, 1.093, 1.109, 1.111, 1.102, 1.086, 1.066, 1.045,
-      1.026, 1.010, 0.998, 0.991, 0.988, 0.988, 0.991, 0.994, 0.998, 1.000,
-      1.002, 1.002, 1.001, 1.000, 1
-    );
+    --lg-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --lg-edge: rgb(255 255 255 / .065);
+    --lg-edge-hover: rgb(255 255 255 / .11);
+    --lg-sheen: rgb(255 255 255 / .08);
+    --lg-menu-bg: color-mix(in srgb, var(--cuqui-window-color) 24%, rgb(34 36 42 / .82));
 
-    /* Floating optical Liquid Glass top bar */
+    /* Smooth floating hybrid-glass top bar (no pure-white outline) */
     & #nav-bar {
-      border-radius: 18px !important;
-      background: linear-gradient(
-        180deg,
-        color-mix(in srgb, var(--cuqui-window-color) 18%, rgb(255 255 255 / .11)) 0%,
-        color-mix(in srgb, var(--cuqui-window-color) 28%, rgb(20 22 28 / .26)) 100%
-      ) !important;
-      backdrop-filter: blur(26px) saturate(200%) brightness(1.08) !important;
-      border: 1px solid rgb(255 255 255 / .16) !important;
+      border-radius: 16px !important;
+      background: color-mix(in srgb, var(--cuqui-window-color) 24%, rgb(30 32 38 / .42)) !important;
+      backdrop-filter: blur(22px) saturate(135%) !important;
+      border: 1px solid var(--lg-edge) !important;
       box-shadow:
-        inset 0 1.5px 0 rgb(255 255 255 / .30),
-        inset 0 -1px 0 rgb(170 212 255 / .14),
-        inset 0 -8px 18px rgb(0 0 0 / .16),
-        0 14px 34px -8px rgb(0 0 0 / .42) !important;
+        inset 0 1px 0 var(--lg-sheen),
+        0 10px 28px -6px rgb(0 0 0 / .36) !important;
     }
 
     &[uidensity="compact"] #nav-bar {
@@ -2220,42 +2249,35 @@ panel-list {
     }
 
     & #PersonalToolbar:not([collapsed="true"]) {
-      margin-inline: 10px !important;
+      margin-inline: 8px !important;
       margin-bottom: 4px !important;
-      border-radius: 14px !important;
-      background: color-mix(in srgb, var(--cuqui-window-color) 20%, rgb(255 255 255 / .07)) !important;
-      backdrop-filter: blur(22px) saturate(185%) !important;
-      border: 1px solid rgb(255 255 255 / .12) !important;
-      box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / .22),
-        inset 0 -1px 0 rgb(170 212 255 / .10) !important;
+      border-radius: 12px !important;
+      background: color-mix(in srgb, var(--cuqui-window-color) 22%, rgb(30 32 38 / .30)) !important;
+      backdrop-filter: blur(20px) saturate(130%) !important;
+      border: 1px solid var(--lg-edge) !important;
+      box-shadow: inset 0 1px 0 var(--lg-sheen) !important;
     }
 
-    /* Recessed liquid glass URL bar capsule */
+    /* Recessed hybrid-glass URL bar capsule */
     & #urlbar:not([open]) > #urlbar-background {
       border-radius: 999px !important;
-      background: linear-gradient(
-        180deg,
-        rgb(10 12 18 / .34) 0%,
-        color-mix(in srgb, var(--cuqui-window-color) 16%, rgb(255 255 255 / .09)) 100%
-      ) !important;
-      border: 1px solid rgb(255 255 255 / .14) !important;
+      background: color-mix(in srgb, var(--cuqui-window-color) 18%, rgb(18 20 26 / .46)) !important;
+      border: 1px solid var(--lg-edge) !important;
       box-shadow:
-        inset 0 1.5px 3px rgb(0 0 0 / .28),
-        inset 0 -1px 0 rgb(255 255 255 / .22),
-        0 4px 14px -4px rgb(0 0 0 / .24) !important;
+        inset 0 1px 2px rgb(0 0 0 / .24),
+        0 2px 8px -2px rgb(0 0 0 / .18) !important;
+      transition: background-color 150ms var(--lg-ease-out), border-color 150ms var(--lg-ease-out), box-shadow 150ms var(--lg-ease-out) !important;
     }
 
     & #urlbar[focused]:not([open]) > #urlbar-background {
-      border-color: rgb(255 255 255 / .32) !important;
+      border-color: rgb(255 255 255 / .14) !important;
       box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / .34),
-        inset 0 -1px 0 rgb(165 215 255 / .22),
-        0 0 0 2px rgb(255 255 255 / .14),
-        0 8px 22px -4px rgb(0 0 0 / .34) !important;
+        inset 0 1px 0 var(--lg-sheen),
+        0 0 0 2px rgb(255 255 255 / .08),
+        0 6px 18px -4px rgb(0 0 0 / .28) !important;
     }
 
-    /* Native Liquid Glass top-bar controls & space bar */
+    /* Consistent pill GlassButton controls across top bar & tab bar */
     & #nav-bar :is(.toolbarbutton-1, .cuqui-icon-btn),
     & #TabsToolbar .toolbarbutton-1 {
       border-radius: 999px !important;
@@ -2264,130 +2286,182 @@ panel-list {
     & #nav-bar .toolbarbutton-1 > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack),
     & #TabsToolbar .toolbarbutton-1 > .toolbarbutton-icon {
       border-radius: 999px !important;
-      background: linear-gradient(180deg, rgb(255 255 255 / .13), rgb(255 255 255 / .04)) !important;
-      border: 1px solid rgb(255 255 255 / .12) !important;
-      box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / .24),
-        inset 0 -1px 0 rgb(170 212 255 / .09),
-        0 3px 10px -3px rgb(0 0 0 / .26) !important;
-      transition: transform 360ms var(--lg-spring), background 160ms ease, box-shadow 180ms ease !important;
+      background: rgb(255 255 255 / .06) !important;
+      border: 1px solid var(--lg-edge) !important;
+      box-shadow: inset 0 1px 0 var(--lg-sheen) !important;
+      transition:
+        background-color 150ms var(--lg-ease-out),
+        border-color 150ms var(--lg-ease-out),
+        transform 150ms var(--lg-ease-out) !important;
     }
 
     & #nav-bar .toolbarbutton-1:is(:hover, [data-lg-hover="true"]) > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack),
     & #TabsToolbar .toolbarbutton-1:is(:hover, [data-lg-hover="true"]) > .toolbarbutton-icon {
       background:
-        radial-gradient(64px circle at var(--lg-x, 50%) var(--lg-y, 50%), rgb(255 255 255 / .28), transparent 72%),
-        linear-gradient(180deg, rgb(255 255 255 / .20), rgb(255 255 255 / .07)) !important;
-      border-color: rgb(255 255 255 / .26) !important;
-      box-shadow:
-        inset 0 1.5px 0 rgb(255 255 255 / .38),
-        inset 0 -1px 0 rgb(170 212 255 / .16),
-        0 6px 16px -4px rgb(0 0 0 / .32) !important;
-      transform: scale(1.06);
+        radial-gradient(64px circle at var(--lg-x, 50%) var(--lg-y, 50%), rgb(255 255 255 / .12), transparent 72%),
+        rgb(255 255 255 / .10) !important;
+      border-color: var(--lg-edge-hover) !important;
     }
 
     & #nav-bar .toolbarbutton-1:active > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack),
     & #TabsToolbar .toolbarbutton-1:active > .toolbarbutton-icon {
-      background: linear-gradient(150deg, rgb(255 255 255 / .34), rgb(255 255 255 / .08)) !important;
-      box-shadow:
-        inset 0 1.5px 1px rgb(255 255 255 / .68),
-        inset 0 -1px 2px rgb(165 215 255 / .32) !important;
-      transform: scale(.91);
+      background: rgb(255 255 255 / .14) !important;
+      transform: scale(.96);
     }
 
     & :is(.cuqui-icon-btn, .cuqui-space-bar) {
       border-radius: 999px !important;
-      background: linear-gradient(180deg, rgb(255 255 255 / .13), rgb(255 255 255 / .05)) !important;
-      border: 1px solid rgb(255 255 255 / .14) !important;
-      box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / .26),
-        inset 0 -1px 0 rgb(170 212 255 / .10),
-        0 4px 12px -3px rgb(0 0 0 / .28) !important;
+      background: rgb(255 255 255 / .065) !important;
+      border: 1px solid var(--lg-edge) !important;
+      box-shadow: inset 0 1px 0 var(--lg-sheen) !important;
     }
 
+    & #cuqui-space-bar .cuqui-space-btn[checked="true"],
     & #cuqui-space-bar .cuqui-space-btn[aria-pressed="true"] {
-      background: linear-gradient(180deg, rgb(255 255 255 / .28), rgb(255 255 255 / .12)) !important;
-      box-shadow:
-        inset 0 1.5px 0 rgb(255 255 255 / .48),
-        inset 0 -1px 0 rgb(170 212 255 / .18),
-        0 4px 12px -3px rgb(0 0 0 / .30) !important;
+      background: rgb(255 255 255 / .14) !important;
+      border-color: var(--lg-edge-hover) !important;
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / .10) !important;
     }
 
-    /* Liquid Glass active tab pill */
+    /* Smooth hybrid-glass active tab pill (no chalky border) */
     & .tabbrowser-tab:is([selected], [multiselected]) > .tab-stack > .tab-background {
       border-radius: 999px !important;
-      background: linear-gradient(
-        180deg,
-        rgb(255 255 255 / .22) 0%,
-        color-mix(in srgb, var(--cuqui-window-color) 16%, rgb(255 255 255 / .08)) 100%
-      ) !important;
-      border: 1px solid rgb(255 255 255 / .20) !important;
+      background: color-mix(in srgb, var(--cuqui-window-color) 20%, rgb(255 255 255 / .11)) !important;
+      border: 1px solid var(--lg-edge-hover) !important;
       box-shadow:
-        inset 0 1.5px 0 rgb(255 255 255 / .38),
-        inset 0 -1px 0 rgb(170 212 255 / .16),
-        0 8px 20px -5px rgb(0 0 0 / .34) !important;
+        inset 0 1px 0 rgb(255 255 255 / .10),
+        0 6px 16px -4px rgb(0 0 0 / .28) !important;
     }
 
     & .tabbrowser-tab:not([selected]) > .tab-stack > .tab-background {
       border-radius: 999px !important;
+      transition: background-color 150ms var(--lg-ease-out) !important;
     }
 
-    /* Liquid Glass option menus, context menus & popovers */
+    /* ── ALL Firefox Menus, Context Menus, App Menu, Subviews, Popovers & Dropdowns ── */
     & panel:where(:not(.autoscroller)),
     & menupopup,
+    & #appMenu-popup,
+    & #downloadsPanel,
+    & #unified-extensions-panel,
+    & #protections-popup,
+    & #identity-popup,
+    & #permission-popup,
+    & #editBookmarkPanel,
+    & #BMB_bookmarksPopup,
+    & #widget-overflow,
+    & #customizationui-widget-panel,
+    & #fxa-toolbar-menu-popup,
+    & #tab-group-editor,
+    & #translations-panel,
+    & #contentAreaContextMenu,
+    & #tabContextMenu,
+    & #toolbar-context-menu,
+    & #placesContext,
+    & #downloadsContextMenu,
+    & #pageActionContextMenu,
+    & #backForwardMenu,
     & #PopupAutoComplete,
     & #PopupSearchAutoComplete,
     & #PopupAutoCompleteRichResult {
-      --panel-background: color-mix(in srgb, var(--cuqui-window-color) 34%, rgb(20 22 28 / .80)) !important;
-      --panel-background-color: color-mix(in srgb, var(--cuqui-window-color) 34%, rgb(20 22 28 / .80)) !important;
-      --arrowpanel-background: color-mix(in srgb, var(--cuqui-window-color) 34%, rgb(20 22 28 / .80)) !important;
-      --panel-border-color: rgb(255 255 255 / .20) !important;
-      --arrowpanel-border-color: rgb(255 255 255 / .20) !important;
-      --panel-item-hover-bgcolor: rgb(255 255 255 / .14) !important;
-      --panel-item-active-bgcolor: rgb(255 255 255 / .22) !important;
-      --button-background-color-menu-hover: rgb(255 255 255 / .14) !important;
-      --button-background-color-menu-active: rgb(255 255 255 / .22) !important;
+      --panel-background: var(--lg-menu-bg) !important;
+      --panel-background-color: var(--lg-menu-bg) !important;
+      --arrowpanel-background: var(--lg-menu-bg) !important;
+      --background-color-canvas: var(--lg-menu-bg) !important;
+      --background-color-box: var(--lg-menu-bg) !important;
+      --panel-color: #f4f4f6 !important;
+      --panel-text-color: #f4f4f6 !important;
+      --arrowpanel-color: #f4f4f6 !important;
+      --panel-border-color: var(--lg-edge-hover) !important;
+      --arrowpanel-border-color: var(--lg-edge-hover) !important;
+      --panel-separator-color: rgb(255 255 255 / .08) !important;
+      --panel-item-hover-bgcolor: rgb(255 255 255 / .10) !important;
+      --panel-item-active-bgcolor: rgb(255 255 255 / .15) !important;
+      --arrowpanel-dimmed: rgb(255 255 255 / .10) !important;
+      --arrowpanel-dimmed-further: rgb(255 255 255 / .15) !important;
+      --button-background-color-menu-hover: rgb(255 255 255 / .10) !important;
+      --button-background-color-menu-active: rgb(255 255 255 / .15) !important;
+      --background-color-list-item-hover: rgb(255 255 255 / .10) !important;
     }
 
     & panel:where(:not(.autoscroller)) {
-      --panel-border-radius: 16px !important;
+      --panel-border-radius: 18px !important;
     }
 
     & panel:where(:not(.autoscroller))::part(content) {
-      backdrop-filter: blur(28px) saturate(200%) brightness(1.08) !important;
+      backdrop-filter: blur(24px) saturate(135%) !important;
+      border-color: var(--lg-edge-hover) !important;
       box-shadow:
-        inset 0 1.5px 0 rgb(255 255 255 / .30),
-        inset 0 -1px 0 rgb(170 212 255 / .14),
-        0 20px 48px -10px rgb(0 0 0 / .52) !important;
+        inset 0 1px 0 var(--lg-sheen),
+        0 14px 36px -8px rgb(0 0 0 / .48) !important;
     }
 
     & menupopup::part(content) {
-      backdrop-filter: blur(26px) saturate(195%) brightness(1.06) !important;
+      backdrop-filter: blur(22px) saturate(135%) !important;
+      border-color: var(--lg-edge-hover) !important;
       box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / .26),
-        inset 0 -1px 0 rgb(170 212 255 / .12),
-        0 16px 38px -8px rgb(0 0 0 / .48) !important;
+        inset 0 1px 0 var(--lg-sheen),
+        0 12px 30px -6px rgb(0 0 0 / .44) !important;
     }
 
-    & :is(menuitem, menu, .subviewbutton) {
+    /* App Menu / Subviews internal headers and view bodies */
+    & :is(panelview, .PanelUI-subView, .panel-subview-body, .panel-header) {
+      background: transparent !important;
+    }
+
+    & .panel-header {
+      border-bottom-color: rgb(255 255 255 / .07) !important;
+    }
+
+    /* URL bar open dropdown matches PANEL_DARK glass */
+    & #urlbar[open] > #urlbar-background {
+      background: var(--lg-menu-bg) !important;
+      backdrop-filter: blur(24px) saturate(135%) !important;
+      border: 1px solid var(--lg-edge-hover) !important;
+      box-shadow:
+        inset 0 1px 0 var(--lg-sheen),
+        0 14px 36px -6px rgb(0 0 0 / .48) !important;
+    }
+
+    & #urlbar[open] .urlbarView-row {
       border-radius: 10px !important;
+      transition: background-color 140ms var(--lg-ease-out) !important;
     }
 
-    & :is(menuitem, menu, .subviewbutton):is(:hover, [_moz-menuactive="true"]) {
-      box-shadow: inset 0 1px 0 rgb(255 255 255 / .22) !important;
+    /* HTML panel-list menus (profile, sidebar, extensions) */
+    & panel-list {
+      --panel-list-background-color: var(--lg-menu-bg) !important;
+      --panel-list-border-color: var(--lg-edge-hover) !important;
+      --panel-list-border-radius: 16px !important;
+      --panel-list-box-shadow: inset 0 1px 0 var(--lg-sheen), 0 14px 36px -8px rgb(0 0 0 / .48) !important;
+      backdrop-filter: blur(22px) saturate(135%) !important;
+    }
+
+    /* GlassMenu row aesthetic — clean rounded pills, smooth hover, no bright borders */
+    & :is(menuitem, menu, .subviewbutton, panel-item) {
+      border-radius: 10px !important;
+      transition: background-color 140ms var(--lg-ease-out), color 140ms var(--lg-ease-out) !important;
+    }
+
+    & :is(menuitem, menu, .subviewbutton, panel-item):is(:hover, [_moz-menuactive="true"]) {
+      box-shadow: none !important;
+    }
+
+    & :is(menuseparator, toolbarseparator) {
+      border-color: rgb(255 255 255 / .07) !important;
     }
 
     /* Native Gecko toggle switches inside browser popups (e.g. Protections panel) */
     & moz-toggle {
-      --toggle-background-color: rgb(255 255 255 / .14) !important;
-      --toggle-background-color-hover: rgb(255 255 255 / .20) !important;
-      --toggle-background-color-pressed: rgb(52 214 110 / .88) !important;
-      --toggle-background-color-pressed-hover: rgb(52 214 110 / .96) !important;
-      --toggle-border-color: rgb(255 255 255 / .22) !important;
-      --toggle-dot-background-color: rgb(255 255 255 / .96) !important;
-      --toggle-dot-background-color-on-pressed: #ffffff !important;
+      --toggle-background-color: #34353b !important;
+      --toggle-background-color-hover: #3e4048 !important;
+      --toggle-background-color-pressed: #30c46c !important;
+      --toggle-background-color-pressed-hover: #36d075 !important;
+      --toggle-border-color: transparent !important;
+      --toggle-dot-background-color: #f2f4f8 !important;
+      --toggle-dot-background-color-on-pressed: #f6f8fb !important;
       --toggle-width: 48px !important;
-      --toggle-height: 26px !important;
+      --toggle-height: 24px !important;
     }
   }
 }
@@ -2632,4 +2706,40 @@ panel-list {
   --cuqui-https: #9CD9B3;
   --cuqui-https-bg: #9CD9B324;
   --cuqui-focus-ring: 0 0 0 2.5px #B8DDFB59;
+}
+
+/* Private Browsing windows always use a cohesive monochrome black & grey palette. */
+:root[privatebrowsingmode="temporary"],
+:root[cuqui-private-theme] {
+  color-scheme: dark;
+  --cuqui-canvas: #0c0c0f !important;
+  --cuqui-canvas-mid: #16161b !important;
+  --cuqui-canvas-glow: #1c1c22 !important;
+  --cuqui-inset-bg: #141419 !important;
+  --cuqui-toolbox-bg: #121216 !important;
+  --cuqui-toolbar-bg: #17171d !important;
+  --cuqui-card-bg: #18181e !important;
+  --cuqui-elevated-bg: #1e1e25 !important;
+  --cuqui-hover-bg: #2a2a33 !important;
+  --cuqui-border: #ffffff1f !important;
+  --cuqui-border-subtle: #ffffff12 !important;
+  --cuqui-specular-top: #ffffff24 !important;
+  --cuqui-ink: #f2f2f5 !important;
+  --cuqui-ink-secondary: #f2f2f5cc !important;
+  --cuqui-ink-muted: #f2f2f58c !important;
+  --cuqui-accent: #d4d4dc !important;
+  --cuqui-accent-soft: #ffffff1e !important;
+  --cuqui-https: #c8c8d2 !important;
+  --cuqui-https-bg: #ffffff18 !important;
+  --cuqui-focus-ring: 0 0 0 2.5px #ffffff38 !important;
+  --cuqui-window-color: #101014 !important;
+  --lwt-accent-color: #0c0c0f !important;
+  --toolbar-bgcolor: #17171d !important;
+  --toolbar-color: #f2f2f5 !important;
+  --toolbar-field-background-color: #141419 !important;
+  --toolbar-field-color: #f2f2f5 !important;
+  --toolbar-field-focus-background-color: #1c1c22 !important;
+  --toolbar-field-focus-color: #f8f8fa !important;
+  --tab-selected-bgcolor: #24242c !important;
+  --tab-selected-textcolor: #f5f5f8 !important;
 }

@@ -178,4 +178,51 @@ test("Glass Components toggle is gated behind Pure Glass in prefs, chrome, and W
   assert.match(webuiCss, /input\[type="checkbox"\]\[role="switch"\]/);
   assert.match(webuiCss, /input\[type="range"\]/);
   assert.match(webuiCss, /select/);
+  assert.doesNotMatch(webuiCss, /--lg-spring|cubic-bezier\(\.34,\s*1\.56/);
+  assert.doesNotMatch(chromeCss, /--lg-spring/);
+  assert.match(chromeCss, /#appMenu-popup/);
+  assert.match(chromeCss, /#contentAreaContextMenu/);
+  assert.match(chromeCss, /#unified-extensions-panel/);
+  assert.match(chromeCss, /panel-list/);
+});
+
+test("Private Browsing windows force monochrome black and grey chrome", () => {
+  const chrome = readFileSync(new URL("../overlay/browser/components/cuqui/CuquiChrome.sys.mjs", import.meta.url), "utf8");
+  const chromeCss = readFileSync(new URL("../overlay/browser/components/cuqui/content/cuqui-chrome.css", import.meta.url), "utf8");
+  assert.match(chrome, /toggleAttribute\("cuqui-private-theme",\s*isPrivate\)/);
+  assert.match(chromeCss, /:root\[privatebrowsingmode="temporary"\],\s*:root\[cuqui-private-theme\]/);
+  assert.match(chromeCss, /--cuqui-canvas:\s*#0c0c0f !important/);
+});
+
+test("Glass controls anchor inside scrolling hosts without fixed scroll-lag overlays", () => {
+  const enhancer = readFileSync(new URL("../../webui/src/lib/liquid-glass/enhanceControls.ts", import.meta.url), "utf8");
+  const webuiCss = readFileSync(new URL("../../webui/src/styles/liquid-components.css", import.meta.url), "utf8");
+  assert.match(enhancer, /lg-webgl-anchor/);
+  assert.doesNotMatch(enhancer, /lg-webgl-stage/);
+  assert.doesNotMatch(enhancer, /addEventListener\(['"]scroll['"]/);
+  assert.match(webuiCss, /\.lg-webgl-anchor\s*\{[\s\S]*position:\s*absolute/);
+  assert.doesNotMatch(webuiCss, /\.lg-webgl-stage\s*\{[\s\S]*position:\s*fixed/);
+});
+
+test("Unwanted Account and Help menu promos and items are hidden", () => {
+  const chrome = readFileSync(new URL("../overlay/browser/components/cuqui/CuquiChrome.sys.mjs", import.meta.url), "utf8");
+  const chromeCss = readFileSync(new URL("../overlay/browser/components/cuqui/content/cuqui-chrome.css", import.meta.url), "utf8");
+  for (const id of [
+    "PanelUI-fxa-menu-get-firefox-mobile",
+    "PanelUI-fxa-menu-relay-button",
+    "PanelUI-fxa-menu-vpn-button",
+    "feedbackPage",
+    "appMenu_feedbackPage",
+    "helpSwitchDevice",
+    "appMenu_helpSwitchDevice",
+    "appMenu-nova-switch-device-promo",
+    "aboutSeparator",
+    "appMenu_aboutSeparator",
+    "aboutName",
+    "appMenu_aboutName",
+  ]) {
+    assert.ok(chromeCss.includes("#" + id), `cuqui-chrome.css should hide #${id}`);
+  }
+  assert.match(chrome, /function hideUnwantedMenuItems\(win\)/);
+  assert.match(chrome, /hideUnwantedMenuItems\(win\);/);
 });

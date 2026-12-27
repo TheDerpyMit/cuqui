@@ -183,7 +183,8 @@ export function App() {
 
     syncAllSliders();
     const observer = new MutationObserver(syncAllSliders);
-    observer.observe(document.body, { childList: true, subtree: true });
+    const rootTarget = document.getElementById('root') ?? document.body;
+    observer.observe(rootTarget, { childList: true, subtree: true });
 
     let draggingEl: HTMLElement | null = null;
     const clearDrag = () => {
@@ -209,6 +210,16 @@ export function App() {
       }
     };
 
+    let disposed = false;
+    let unmountControls: (() => void) | undefined;
+    if (!geckoState.lightweight) {
+      void import('./lib/liquid-glass/enhanceControls')
+        .then(({ mountLiquidGlassControls }) => {
+          if (!disposed) unmountControls = mountLiquidGlassControls();
+        })
+        .catch(() => {});
+    }
+
     document.addEventListener('input', onInput, true);
     document.addEventListener('change', onInput, true);
     window.addEventListener('pointerdown', onPointerDown, true);
@@ -216,6 +227,8 @@ export function App() {
     window.addEventListener('pointercancel', clearDrag, true);
     window.addEventListener('blur', clearDrag);
     return () => {
+      disposed = true;
+      unmountControls?.();
       observer.disconnect();
       document.removeEventListener('input', onInput, true);
       document.removeEventListener('change', onInput, true);
@@ -225,7 +238,7 @@ export function App() {
       window.removeEventListener('blur', clearDrag);
       clearDrag();
     };
-  }, [geckoState.pureGlass, geckoState.glassComponents, geckoPage]);
+  }, [geckoState.pureGlass, geckoState.glassComponents, geckoState.lightweight, geckoPage]);
 
   useEffect(() => {
     const reactiveActive =

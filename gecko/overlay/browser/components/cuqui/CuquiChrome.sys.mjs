@@ -964,22 +964,20 @@ function syncGlassSheet(enabled) {
           background: transparent !important;
         }
         :root[data-pure-glass] .home-back { display: none !important; }
-        /* Calibrated to rust-glass Material::REGULAR dark face (#1C1C1E) + edge_sides top/bottom rim light */
+        /* Calibrated to bilalgursen/liquid-glass hybrid dark surface (hairline: 0, soft internal sheen, smooth easing) */
         :root[data-pure-glass] :is(
           .settings-sidebar, .start-search, .start-tools,
           .performance-table-card, .perf-metric-card, .perf-controls-card,
-          .spaces-card, .update-card, .preferences-body > label,
+          .spaces-card, .spaces-visual-card, .update-card, .preferences-body > label,
           .preferences-body > button, .glass-choice, .typing-test
         ) {
           position: relative;
-          background: color-mix(in srgb, var(--pure-tint, #1c1c1e) 22%, rgb(28 28 30 / var(--pure-surface-alpha, .20))) !important;
-          backdrop-filter: blur(var(--pure-blur, 16px)) saturate(185%) brightness(1.06) !important;
-          border: 1px solid transparent !important;
+          background: color-mix(in srgb, var(--pure-tint, #17181c) 24%, rgb(28 30 36 / var(--pure-surface-alpha, .22))) !important;
+          backdrop-filter: blur(var(--pure-blur, 18px)) saturate(135%) !important;
+          border: 1px solid rgb(255 255 255 / .06) !important;
           box-shadow:
-            inset 0 1px 0 rgb(255 255 255 / .17),
-            inset 0 -1px 0 rgb(255 255 255 / .07),
-            inset 0 -6px 14px rgb(0 0 0 / .16),
-            0 12px 30px -8px rgb(0 0 0 / .36) !important;
+            inset 0 1px 0 rgb(255 255 255 / .08),
+            0 10px 26px -8px rgb(0 0 0 / .34) !important;
         }
         :root[data-pure-glass] .start-tools {
           border-radius: 999px !important;
@@ -989,6 +987,7 @@ function syncGlassSheet(enabled) {
           border-radius: 999px !important;
           border: none !important;
           box-shadow: none !important;
+          transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 150ms cubic-bezier(0.23, 1, 0.32, 1) !important;
         }
         :root[data-pure-glass] .start-tools button:hover {
           background: rgb(255 255 255 / .10) !important;
@@ -996,32 +995,29 @@ function syncGlassSheet(enabled) {
         :root[data-pure-glass] .settings-sidebar {
           border-radius: 0 !important;
           border: 0 !important;
-          border-inline-end: 1px solid rgb(255 255 255 / .06) !important;
+          border-inline-end: 1px solid rgb(255 255 255 / .055) !important;
           box-shadow: none !important;
         }
         :root[data-pure-glass] :is(.settings-nav-group button[aria-current="page"], .perf-view-tabs button[aria-selected="true"]) {
-          background: rgb(255 255 255 / .10) !important;
-          border-color: transparent !important;
-          box-shadow: inset 0 1px 0 rgb(255 255 255 / .20), inset 0 -1px 0 rgb(255 255 255 / .06), 0 4px 12px rgb(0 0 0 / .22) !important;
+          background: rgb(255 255 255 / .09) !important;
+          border-color: rgb(255 255 255 / .07) !important;
+          box-shadow: inset 0 1px 0 rgb(255 255 255 / .09), 0 4px 12px rgb(0 0 0 / .20) !important;
         }
-        /* Button-only rust-glass exposure lift (0.27 ambient + 0.73 local) and spring press */
+        /* Subtle pointer-following sheen & smooth press (zero spring bounce, no pure-white edge) */
         :root[data-pure-glass][data-reactive-glass] [data-lg-hover="true"] {
           background:
-            radial-gradient(170px circle at var(--lg-x, 50%) var(--lg-y, 50%), rgb(255 255 255 / .16), transparent 72%),
-            color-mix(in srgb, var(--pure-tint, #1c1c1e) 22%, rgb(38 40 46 / calc(var(--pure-surface-alpha, .20) + .06))) !important;
+            radial-gradient(170px circle at var(--lg-x, 50%) var(--lg-y, 50%), rgb(255 255 255 / .11), transparent 72%),
+            color-mix(in srgb, var(--pure-tint, #17181c) 22%, rgb(38 40 46 / calc(var(--pure-surface-alpha, .22) + .05))) !important;
+          border-color: rgb(255 255 255 / .09) !important;
           box-shadow:
-            inset 0 1px 0 rgb(255 255 255 / .28),
-            inset 0 -1px 0 rgb(255 255 255 / .12),
-            0 12px 30px -6px rgb(0 0 0 / .36) !important;
+            inset 0 1px 0 rgb(255 255 255 / .11),
+            0 10px 26px -6px rgb(0 0 0 / .34) !important;
         }
         :root[data-pure-glass][data-reactive-glass] :is(.preferences-body > button, .start-tools, .spaces-add-btn) {
-          transition: transform 280ms cubic-bezier(.34, 1.56, .64, 1), box-shadow 220ms ease !important;
-        }
-        :root[data-pure-glass][data-reactive-glass] .start-tools[data-lg-hover="true"] {
-          transform: translate(calc(var(--lg-nx, 0) * 1.5px), calc(var(--lg-ny, 0) * 1px)) scale(1.018) !important;
+          transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 180ms cubic-bezier(0.23, 1, 0.32, 1) !important;
         }
         :root[data-pure-glass][data-reactive-glass] :is(.preferences-body > button, .start-tools button, .spaces-add-btn):active {
-          transform: scale(.965) !important;
+          transform: scale(.96) !important;
         }
       }
     }`;
@@ -1098,19 +1094,28 @@ function applyAppearanceToWindow(win) {
   if (!win || win.closed) return;
   const doc = win.document;
   const root = doc.documentElement;
+  const isPrivate =
+    root.getAttribute("privatebrowsingmode") === "temporary" ||
+    Boolean(win.browsingContext?.usePrivateBrowsing);
   const appearance = getAppearanceFromPrefs();
   const { glass, layout, showSpaces, windows, pureGlass, reactiveGlass, glassComponents, lightweight } = appearance;
-  const theme = pureGlass ? "midnight-atlas" : appearance.theme;
+  const theme = isPrivate ? "private-monochrome" : pureGlass ? "midnight-atlas" : appearance.theme;
+  root.toggleAttribute("cuqui-private-theme", isPrivate);
   root.toggleAttribute("cuqui-pure-glass", pureGlass);
   root.toggleAttribute("cuqui-reactive-glass", pureGlass && reactiveGlass && !lightweight);
   root.toggleAttribute("cuqui-glass-components", pureGlass && glassComponents);
   syncGlassSheet(pureGlass);
   for (const tab of win.gBrowser?.tabs ?? []) syncGlassBrowser(tab.linkedBrowser, pureGlass);
-  const isLight = LIGHT_THEMES.has(theme);
+  const isLight = !isPrivate && LIGHT_THEMES.has(theme);
 
   applyPageCornerRadius(win, appearance.glassRadius);
   if (windows) {
-    applyWindowBackdrop(win, appearance);
+    applyWindowBackdrop(
+      win,
+      isPrivate
+        ? { ...appearance, pureTint: "#101014", frostColor: "#101014", glassFollowTheme: false }
+        : appearance
+    );
   }
   root.toggleAttribute("cuqui-tab-snap-disabled", !appearance.tabSnap);
   root.toggleAttribute("cuqui-lightweight", appearance.lightweight);
@@ -1118,17 +1123,17 @@ function applyAppearanceToWindow(win) {
   root.toggleAttribute("cuqui-frameless", Services.prefs.getBoolPref("cuqui.frameless", false));
   root.removeAttribute("cuqui-auto-hide");
   // Drop preset CSS before sampling computed Firefox colors.
-  const themeId = pureGlass || appearance.preferCuquiTheme ? DEFAULT_FIREFOX_THEME_ID : effectiveThemeId(win);
-  root.toggleAttribute("cuqui-theme-override", pureGlass || appearance.preferCuquiTheme);
-  root.toggleAttribute("cuqui-native-theme", themeId !== DEFAULT_FIREFOX_THEME_ID);
-  const firefoxTheme = resolveFirefoxTheme(win, themeId);
-  const custom = pureGlass ? { frame: "#101116", toolbar: "#23242a", ink: "#f7f7fa", accent: "#c2c9df" } : appearance.savedThemes.find(t => t.id === appearance.customId);
+  const themeId = isPrivate || pureGlass || appearance.preferCuquiTheme ? DEFAULT_FIREFOX_THEME_ID : effectiveThemeId(win);
+  root.toggleAttribute("cuqui-theme-override", isPrivate || pureGlass || appearance.preferCuquiTheme);
+  root.toggleAttribute("cuqui-native-theme", !isPrivate && themeId !== DEFAULT_FIREFOX_THEME_ID);
+  const firefoxTheme = isPrivate ? { active: false, dark: true, chrome: {}, webui: {} } : resolveFirefoxTheme(win, themeId);
+  const custom = isPrivate ? null : pureGlass ? { frame: "#101116", toolbar: "#23242a", ink: "#f7f7fa", accent: "#c2c9df" } : appearance.savedThemes.find(t => t.id === appearance.customId);
   if (custom && !firefoxTheme.active) {
     Object.assign(firefoxTheme, customPalette(win, custom));
   }
   win.__cuquiResolvedFirefoxTheme = firefoxTheme;
-  if (pureGlass) firefoxTheme.active = true;
-  if (firefoxTheme.active || custom) {
+  if (pureGlass && !isPrivate) firefoxTheme.active = true;
+  if (!isPrivate && (firefoxTheme.active || custom)) {
     for (const [name, value] of Object.entries(firefoxTheme.chrome)) {
       root.style.setProperty(name, value);
     }
@@ -1142,34 +1147,40 @@ function applyAppearanceToWindow(win) {
   root.dataset.cuquiTheme = theme;
   root.dataset.cuquiGlass = glass;
   root.dataset.cuquiLayout = layout;
-  root.dataset.cuquiPolarity = firefoxTheme.active
-    ? (firefoxTheme.dark ? "dark" : "light")
-    : (isLight ? "light" : "dark");
+  root.dataset.cuquiPolarity = isPrivate
+    ? "dark"
+    : firefoxTheme.active
+      ? (firefoxTheme.dark ? "dark" : "light")
+      : (isLight ? "light" : "dark");
   root.dataset.cuquiSpace = CuquiSpaces.getActiveSpace(win);
 
-  try {
-    if (firefoxTheme.active) {
-      if (Services.prefs.prefHasUserValue("ui.systemUsesDarkTheme")) {
-        Services.prefs.clearUserPref("ui.systemUsesDarkTheme");
+  if (!isPrivate) {
+    try {
+      if (firefoxTheme.active) {
+        if (Services.prefs.prefHasUserValue("ui.systemUsesDarkTheme")) {
+          Services.prefs.clearUserPref("ui.systemUsesDarkTheme");
+        }
+      } else {
+        const schemePref = isLight ? 0 : 1;
+        if (Services.prefs.getIntPref("ui.systemUsesDarkTheme", -1) !== schemePref) {
+          Services.prefs.setIntPref("ui.systemUsesDarkTheme", schemePref);
+        }
       }
-    } else {
-      const schemePref = isLight ? 0 : 1;
-      if (Services.prefs.getIntPref("ui.systemUsesDarkTheme", -1) !== schemePref) {
-        Services.prefs.setIntPref("ui.systemUsesDarkTheme", schemePref);
-      }
+    } catch {
+      // Ignore if the pref is locked in test harness.
     }
-  } catch {
-    // Ignore if the pref is locked in test harness.
   }
 
   themeSidebar(win);
   syncSpaceBarPlacement(win, layout);
   syncToolbarButtons(win);
-  syncWebsiteThemeSheet(
-    win,
-    Boolean(appearance.themeWebsites && !appearance.pureGlass && !firefoxTheme.active),
-    isLight
-  );
+  if (!isPrivate) {
+    syncWebsiteThemeSheet(
+      win,
+      Boolean(appearance.themeWebsites && !appearance.pureGlass && !firefoxTheme.active),
+      isLight
+    );
+  }
 }
 
 function applyLayoutToWindow(win, layout) {
@@ -2340,6 +2351,11 @@ const SIDEBAR_PAGES = new Set(
 
 function themeSidebar(win) {
   const sidebar = win.document.getElementById("sidebar");
+  const pureGlass = win.document.documentElement.hasAttribute("cuqui-pure-glass");
+  if (sidebar) {
+    if (pureGlass) sidebar.setAttribute("transparent", "true");
+    else sidebar.removeAttribute("transparent");
+  }
   const doc = sidebar?.contentDocument;
   if (!SIDEBAR_PAGES.has(doc?.documentURI) || !doc.documentElement) return;
   const palette = readChromePalette(win);
@@ -2347,27 +2363,34 @@ function themeSidebar(win) {
 
   // The sidebar has its own document. Its shadow DOM controls inherit these tokens.
   const { canvas, canvasMid, ink, inkSecondary, border, accent, hover, dark } = palette;
+  const bg = pureGlass ? "transparent" : canvas;
+  const boxBg = pureGlass ? "rgb(255 255 255 / .06)" : canvasMid;
+  const hoverBg = pureGlass ? "rgb(255 255 255 / .10)" : hover;
+  const borderCol = pureGlass ? "rgb(255 255 255 / .09)" : border;
   const colors = {
     "color-scheme": dark ? "dark" : "light",
     color: ink,
-    "background-color": canvas,
+    "background-color": bg,
     "--sidebar-text-color": ink,
-    "--sidebar-background-color": canvas,
+    "--sidebar-background-color": bg,
     "--sidebar-box-color": ink,
-    "--sidebar-box-background": canvasMid,
+    "--sidebar-box-background": boxBg,
     "--text-color": ink,
     "--text-color-deemphasized": inkSecondary,
-    "--background-color-canvas": canvas,
-    "--background-color-box": canvasMid,
-    "--background-color-list-item-hover": hover,
-    "--input-text-background-color": canvasMid,
+    "--background-color-canvas": bg,
+    "--background-color-box": boxBg,
+    "--background-color-list-item-hover": hoverBg,
+    "--input-text-background-color": boxBg,
     "--input-text-color": ink,
-    "--input-border-color": border,
-    "--border-color-deemphasized": border,
+    "--input-border-color": borderCol,
+    "--border-color-deemphasized": borderCol,
     "--focus-outline-color": accent,
   };
   for (const [name, value] of Object.entries(colors)) {
     doc.documentElement.style.setProperty(name, value, "important");
+  }
+  if (doc.body) {
+    doc.body.style.setProperty("background-color", bg, "important");
   }
 }
 
@@ -3543,6 +3566,26 @@ function trackCloseCorner(win) {
   };
 }
 
+function hideUnwantedMenuItems(win) {
+  const doc = win?.document;
+  if (!doc) return;
+  // Hiding the Help menuitems on #menu_HelpPopup also keeps PanelUI's Help
+  // subview from cloning them, inserting extra separators, or creating the
+  // Nova switch-device promo card.
+  for (const id of [
+    "feedbackPage",
+    "helpSwitchDevice",
+    "aboutSeparator",
+    "aboutName",
+    "PanelUI-fxa-menu-get-firefox-mobile",
+    "PanelUI-fxa-menu-relay-button",
+    "PanelUI-fxa-menu-vpn-button",
+  ]) {
+    const el = doc.getElementById(id);
+    if (el) el.hidden = true;
+  }
+}
+
 export const CuquiChrome = {
   openUpdates(win) {
     return openOrFocusWebUIPage(win, "theme", "#updates");
@@ -3553,6 +3596,7 @@ export const CuquiChrome = {
       return;
     }
 
+    hideUnwantedMenuItems(win);
     checkBuildUpgrade();
     ensureGlobalObservers();
 
