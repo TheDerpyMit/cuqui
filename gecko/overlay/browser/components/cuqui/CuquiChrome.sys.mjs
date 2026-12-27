@@ -33,6 +33,7 @@ const BUILD = /* CUQUI_BUILD */ {};
 // WebCompat 1892073 targets *.snapchat.com. Explicit false opts release
 // builds into the Chrome UA intervention. Cuqui defaults to disabled.
 const SNAPCHAT_DISABLED = "extensions.webcompat.disabled_interventions.1892073";
+const LAST_BUILD_PREF = "cuqui.lastBuild";
 const WHATS_NEW_PREF = "cuqui.lastWhatsNewVersion";
 const WHATS_NEW_RELEASE_KEY = "2026-12-liquid-spotlight";
 const CUQUI_WEBUI_BASE = "chrome://cuqui/content/webui/index.html";
@@ -133,6 +134,25 @@ function cursorState(pack) {
   return JSON.stringify({ active: pack.name, custom: pack.name === "Custom" ? pack.icons : pack.custom });
 }
 let transparencyStateTimer;
+let buildUpgradeChecked = false;
+
+function checkBuildUpgrade() {
+  if (buildUpgradeChecked) return;
+  buildUpgradeChecked = true;
+  const current = typeof BUILD.cuqui === "string" ? BUILD.cuqui : "";
+  if (!current || Services.env.exists("CUQUI_SMOKE_TEST_OUT")) return;
+  const previous = Services.prefs.getStringPref(LAST_BUILD_PREF, "");
+  if (previous !== current) {
+    Services.prefs.setStringPref(LAST_BUILD_PREF, current);
+    if (previous) {
+      try {
+        Services.obs.notifyObservers(null, "startupcache-invalidate");
+      } catch (error) {
+        console.warn("Cuqui: could not invalidate startup cache", String(error));
+      }
+    }
+  }
+}
 
 function currentWhatsNewVersion() {
   return BUILD.cuqui ? `${BUILD.cuqui}:${WHATS_NEW_RELEASE_KEY}` : WHATS_NEW_RELEASE_KEY;
@@ -3528,6 +3548,7 @@ export const CuquiChrome = {
       return;
     }
 
+    checkBuildUpgrade();
     ensureGlobalObservers();
 
     // Register the media actor before a remote page is loaded or probed.
@@ -3562,7 +3583,11 @@ export const CuquiChrome = {
       }
     }
     setTimeout(() => CuquiAddons.ensureDefaultAddons(), 3000);
-    maybeOpenWhatsNew(win);
+    try {
+      maybeOpenWhatsNew(win);
+    } catch (error) {
+      console.warn("Cuqui What's New unavailable", error);
+    }
 
     const layout = Services.prefs.getStringPref(
       "cuqui.layout",

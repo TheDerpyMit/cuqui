@@ -6,7 +6,15 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from bootstrap import apply_startup_compatibility, apply_cuqui_guard_art, apply_cuqui_menu_branding, apply_gecko_settings_cleanup, build_metadata, version_cuqui_chrome
+from bootstrap import (
+    apply_startup_compatibility,
+    apply_cuqui_guard_art,
+    apply_cuqui_menu_branding,
+    apply_gecko_settings_cleanup,
+    build_metadata,
+    normalize_cuqui_module_refs,
+    version_cuqui_chrome,
+)
 from firefox_release import patch_level
 from package_checks import include_cuqui_package_files, verify_windows_package_preferences
 
@@ -214,6 +222,112 @@ class PackageChecksTest(unittest.TestCase):
                 self.assertIn(second.name, path.read_text(encoding="utf-8"))
                 self.assertNotIn(first.name, path.read_text(encoding="utf-8"))
             self.assertEqual(manifest.read_text(encoding="utf-8").count(second.name), 2)
+
+    def test_all_cuqui_modules_version_together_and_rewrite_upstream_refs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cuqui = root / "browser/components/cuqui"
+            cuqui.mkdir(parents=True)
+            manifest = root / "browser/components/BrowserComponents.manifest"
+            mozbuild = cuqui / "moz.build"
+            about = root / "browser/components/preferences/config/about-firefox.mjs"
+            tabbrowser = root / "browser/components/tabbrowser/Tabbrowser.sys.mjs"
+            shell = root / "browser/components/shell/ShellService.sys.mjs"
+            migrator = root / "browser/components/migration/ChromeProfileMigrator.sys.mjs"
+            for path in (about, tabbrowser, shell, migrator):
+                path.parent.mkdir(parents=True, exist_ok=True)
+
+            (cuqui / "CuquiChrome.sys.mjs").write_text(
+                'import { toggleQuickSearch } from "moz-src:///browser/components/cuqui/CuquiSearch.sys.mjs";\n'
+                "export const CuquiChrome = { toggleQuickSearch };\n",
+                encoding="utf-8",
+            )
+            (cuqui / "CuquiSearch.sys.mjs").write_text(
+                'import { mount } from "moz-src:///browser/components/cuqui/CuquiSearchGlass.sys.mjs";\n'
+                "export function toggleQuickSearch() { return mount(); }\n",
+                encoding="utf-8",
+            )
+            (cuqui / "CuquiSearchGlass.sys.mjs").write_text(
+                "export function mount() { return 1; }\n",
+                encoding="utf-8",
+            )
+            (cuqui / "CuquiMedia.sys.mjs").write_text(
+                'ChromeUtils.registerWindowActor("CuquiMedia", {\n'
+                '  parent: { esModuleURI: "moz-src:///browser/components/cuqui/CuquiMedia.sys.mjs" },\n'
+                '  child: { esModuleURI: "moz-src:///browser/components/cuqui/CuquiMediaChild.sys.mjs" },\n'
+                "});\n",
+                encoding="utf-8",
+            )
+            (cuqui / "CuquiMediaChild.sys.mjs").write_text("export class CuquiMediaChild {}\n", encoding="utf-8")
+            (cuqui / "CuquiAddons.sys.mjs").write_text("export const CuquiAddons = {};\n", encoding="utf-8")
+            (cuqui / "CuquiWindowsDefault.sys.mjs").write_text("export function requestWindowsDefaultBrowser() {}\n", encoding="utf-8")
+            mozbuild.write_text(
+                '"CuquiAddons.sys.mjs",\n"CuquiChrome.sys.mjs",\n"CuquiMedia.sys.mjs",\n'
+                '"CuquiMediaChild.sys.mjs",\n"CuquiSearch.sys.mjs",\n"CuquiSearchGlass.sys.mjs",\n'
+                '"CuquiWindowsDefault.sys.mjs",\n',
+                encoding="utf-8",
+            )
+            manifest.write_text(
+                "category browser-window-delayed-startup moz-src:///browser/components/cuqui/CuquiChrome.sys.mjs CuquiChrome.init\n",
+                encoding="utf-8",
+            )
+            about.write_text(
+                'ChromeUtils.importESModule("moz-src:///browser/components/cuqui/CuquiChrome.sys.mjs");\n',
+                encoding="utf-8",
+            )
+            tabbrowser.write_text(
+                'import { hasProtectedMedia } from "moz-src:///browser/components/cuqui/CuquiMedia.sys.mjs";\n',
+                encoding="utf-8",
+            )
+            shell.write_text(
+                'ChromeUtils.importESModule("moz-src:///browser/components/cuqui/CuquiWindowsDefault.sys.mjs");\n',
+                encoding="utf-8",
+            )
+            migrator.write_text(
+                'CuquiAddons: "moz-src:///browser/components/cuqui/CuquiAddons.sys.mjs",\n',
+                encoding="utf-8",
+            )
+
+            first_chrome = version_cuqui_chrome(root)
+            digest1 = first_chrome.name.removesuffix(".sys.mjs").split("-", 1)[1]
+            for stem in ("CuquiChrome", "CuquiSearch", "CuquiSearchGlass", "CuquiMedia", "CuquiMediaChild", "CuquiAddons", "CuquiWindowsDefault"):
+                self.assertTrue((cuqui / f"{stem}-{digest1}.sys.mjs").is_file())
+                self.assertFalse((cuqui / f"{stem}.sys.mjs").exists())
+                self.assertIn(f"{stem}-{digest1}.sys.mjs", mozbuild.read_text(encoding="utf-8"))
+            self.assertIn(f"CuquiSearch-{digest1}.sys.mjs", first_chrome.read_text(encoding="utf-8"))
+            self.assertIn(f"CuquiSearchGlass-{digest1}.sys.mjs", (cuqui / f"CuquiSearch-{digest1}.sys.mjs").read_text(encoding="utf-8"))
+            media_text = (cuqui / f"CuquiMedia-{digest1}.sys.mjs").read_text(encoding="utf-8")
+            self.assertIn(f"CuquiMedia-{digest1}.sys.mjs", media_text)
+            self.assertIn(f"CuquiMediaChild-{digest1}.sys.mjs", media_text)
+            self.assertIn(f"CuquiMedia-{digest1}.sys.mjs", tabbrowser.read_text(encoding="utf-8"))
+            self.assertIn(f"CuquiWindowsDefault-{digest1}.sys.mjs", shell.read_text(encoding="utf-8"))
+            self.assertIn(f"CuquiAddons-{digest1}.sys.mjs", migrator.read_text(encoding="utf-8"))
+
+            # Modifying ONLY a leaf module must rotate the digest for every module,
+            # and normalizing upstream refs must make reused checkouts idempotent.
+            normalize_cuqui_module_refs(root)
+            self.assertIn("CuquiMedia.sys.mjs", tabbrowser.read_text(encoding="utf-8"))
+            self.assertIn("CuquiWindowsDefault.sys.mjs", shell.read_text(encoding="utf-8"))
+            self.assertIn("CuquiAddons.sys.mjs", migrator.read_text(encoding="utf-8"))
+            for path in list(cuqui.glob("Cuqui*.sys.mjs")):
+                stem = path.name.removesuffix(".sys.mjs").split("-", 1)[0]
+                path.rename(cuqui / f"{stem}.sys.mjs")
+            for path in cuqui.glob("Cuqui*.sys.mjs"):
+                path.write_text(path.read_text(encoding="utf-8").replace(f"-{digest1}", ""), encoding="utf-8")
+            mozbuild.write_text(mozbuild.read_text(encoding="utf-8").replace(f"-{digest1}", ""), encoding="utf-8")
+            (cuqui / "CuquiSearchGlass.sys.mjs").write_text("export function mount() { return 2; }\n", encoding="utf-8")
+
+            second_chrome = version_cuqui_chrome(root)
+            digest2 = second_chrome.name.removesuffix(".sys.mjs").split("-", 1)[1]
+            self.assertNotEqual(digest1, digest2)
+            self.assertTrue((cuqui / f"CuquiSearch-{digest2}.sys.mjs").is_file())
+            self.assertIn(f"CuquiSearch-{digest2}.sys.mjs", second_chrome.read_text(encoding="utf-8"))
+
+    def test_windows_installer_purges_startup_caches_on_update(self):
+        script = (Path(__file__).resolve().parent / "cuqui-windows.iss").read_text(encoding="utf-8")
+        self.assertIn("-purgecaches", script)
+        self.assertIn("PurgeCuquiStartupCaches", script)
+        self.assertIn("LastPlatformDir=", script)
 
     def test_package_contains_current_preferences(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -69,8 +69,8 @@ Root: HKCU; Subkey: "Software\Classes\.xhtml\OpenWithProgids"; ValueType: string
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Cuqui Browser"; ValueData: "Software\Clients\StartMenuInternet\Cuqui\Capabilities"; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\cuqui.exe"; Parameters: "{code:ProfileArguments}"; Flags: nowait; Check: IsBrowserUpdate
-Filename: "{app}\cuqui.exe"; Description: "Launch Cuqui Browser"; Flags: nowait postinstall skipifsilent; Check: not IsBrowserUpdate
+Filename: "{app}\cuqui.exe"; Parameters: "{code:UpdateLaunchArguments}"; Flags: nowait; Check: IsBrowserUpdate
+Filename: "{app}\cuqui.exe"; Description: "Launch Cuqui Browser"; Parameters: "-purgecaches"; Flags: nowait postinstall skipifsilent; Check: not IsBrowserUpdate
 
 [Code]
 function OpenProcess(Access: Cardinal; Inherit: Boolean; ProcessId: Cardinal): THandle;
@@ -131,6 +131,83 @@ begin
   Result := '';
   if (Profile <> '') and (Pos('"', Profile) = 0) and DirExists(Profile) then
     Result := '-profile "' + Profile + '"';
+end;
+
+function UpdateLaunchArguments(Param: String): String;
+var
+  ProfileArgs: String;
+begin
+  ProfileArgs := ProfileArguments(Param);
+  if ProfileArgs <> '' then
+    Result := '-purgecaches ' + ProfileArgs
+  else
+    Result := '-purgecaches';
+end;
+
+function CompatibilityMatchesApp(const IniPath, AppDir: String): Boolean;
+var
+  Lines: TArrayOfString;
+  I: Integer;
+  Expected: String;
+begin
+  Result := False;
+  if not FileExists(IniPath) then
+    Exit;
+  if not LoadStringsFromFile(IniPath, Lines) then
+    Exit;
+  Expected := 'LastPlatformDir=' + RemoveBackslashUnlessRoot(AppDir);
+  for I := 0 to GetArrayLength(Lines) - 1 do
+  begin
+    if CompareText(Trim(Lines[I]), Expected) = 0 then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+
+procedure PurgeCuquiStartupCaches;
+var
+  AppDir, RoamingRoot, LocalRoot, ProfileDir, CacheDir: String;
+  FindRec: TFindRec;
+begin
+  AppDir := ExpandConstant('{app}');
+  ProfileDir := ExpandConstant('{param:CUQUIPROFILE|}');
+  if (ProfileDir <> '') and DirExists(ProfileDir) then
+  begin
+    CacheDir := AddBackslash(ProfileDir) + 'startupCache';
+    if DirExists(CacheDir) then
+      DelTree(CacheDir, True, True, True);
+  end;
+
+  RoamingRoot := ExpandConstant('{userappdata}\Mozilla\Firefox\Profiles');
+  LocalRoot := ExpandConstant('{localappdata}\Mozilla\Firefox\Profiles');
+  if not DirExists(RoamingRoot) or not DirExists(LocalRoot) then
+    Exit;
+
+  if FindFirst(AddBackslash(RoamingRoot) + '*', FindRec) then
+  begin
+    try
+      repeat
+        if ((FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0) and
+           (FindRec.Name <> '.') and (FindRec.Name <> '..') then
+        begin
+          if CompatibilityMatchesApp(
+               AddBackslash(RoamingRoot) + FindRec.Name + '\compatibility.ini', AppDir) or
+             ((ProfileDir <> '') and
+              (CompareText(RemoveBackslashUnlessRoot(ProfileDir),
+                AddBackslash(RoamingRoot) + FindRec.Name) = 0)) then
+          begin
+            CacheDir := AddBackslash(LocalRoot) + FindRec.Name + '\startupCache';
+            if DirExists(CacheDir) then
+              DelTree(CacheDir, True, True, True);
+          end;
+        end;
+      until not FindNext(FindRec);
+    finally
+      FindClose(FindRec);
+    end;
+  end;
 end;
 
 function InitializeSetup: Boolean;
@@ -419,6 +496,7 @@ begin
   begin
     WizardForm.Caption := 'Finishing Cuqui installation';
     WizardForm.StatusLabel.Caption := 'Finalizing installation...';
+    PurgeCuquiStartupCaches;
   end;
 end;
 

@@ -15,7 +15,18 @@ from pathlib import Path
 from package_checks import include_cuqui_package_files
 
 
-CUQUI_CHROME_MODULE = re.compile(r"\bCuquiChrome(?:[0-9a-f]{16})?\.sys\.mjs\b")
+CUQUI_CHROME_MODULE = re.compile(r"\bCuquiChrome(?:-[0-9a-f]{16}|[0-9a-f]{16})?\.sys\.mjs\b")
+CUQUI_MODULE_REF = re.compile(
+    r"\b(Cuqui[A-Za-z][A-Za-z0-9_]*?)(?:-[0-9a-f]{16}|[0-9a-f]{16})?\.sys\.mjs\b"
+)
+UPSTREAM_CUQUI_MODULE_FILES = (
+    "browser/components/preferences/config/about-firefox.mjs",
+    "browser/components/shell/ShellService.sys.mjs",
+    "browser/components/tabbrowser/Tabbrowser.sys.mjs",
+    "browser/components/tabbrowser/TabUnloader.sys.mjs",
+    "browser/components/extensions/parent/ext-browserAction.js",
+    "browser/components/migration/ChromeProfileMigrator.sys.mjs",
+)
 
 
 def parse_version_file(path: Path) -> dict[str, str]:
@@ -792,26 +803,92 @@ def wire_upstream_hooks(src_dir: Path) -> None:
     print("Wired Cuqui hooks into Firefox source tree cleanly.")
 
 
+def normalize_cuqui_module_refs(src_dir: Path) -> None:
+    """Restore canonical Cuqui module names in reused Firefox checkouts before patching."""
+    for rel in ("browser/components/BrowserComponents.manifest", *UPSTREAM_CUQUI_MODULE_FILES):
+        path = src_dir / rel
+        if not path.is_file():
+            continue
+        source = path.read_text(encoding="utf-8")
+        normalized = CUQUI_MODULE_REF.sub(r"\1.sys.mjs", source)
+        if normalized != source:
+            path.write_text(normalized, encoding="utf-8")
+
+
 def version_cuqui_chrome(src_dir: Path) -> Path:
-    # Artifact builds can share Gecko's build ID across Cuqui updates. Give
-    # changed bridge code its own module URL so cached bytecode cannot shadow it.
-    chrome = src_dir / "browser/components/cuqui/CuquiChrome.sys.mjs"
-    digest = hashlib.sha256(chrome.read_bytes()).hexdigest()[:16]
-    versioned = chrome.with_name(f"CuquiChrome{digest}.sys.mjs")
-    # Native settings must import the exact same packaged module as browser
-    # startup. Match prior versioned names as well when reusing a Gecko checkout.
+    # Artifact builds share Gecko's precompiled build ID across Cuqui updates,
+    # so Firefox's startupCache/scriptCache.bin is not invalidated automatically.
+    # Give every Cuqui .sys.mjs module a shared content-hashed URL so cached
+    # bytecode from an earlier release can never shadow or break module linking.
+    cuqui_dir = src_dir / "browser/components/cuqui"
+    chrome = cuqui_dir / "CuquiChrome.sys.mjs"
+    if not chrome.is_file():
+        raise RuntimeError(f"Cuqui chrome module missing at {chrome}")
+
+    modules = sorted(cuqui_dir.glob("Cuqui*.sys.mjs"), key=lambda path: path.name)
+    hasher = hashlib.sha256()
+    stems: dict[str, Path] = {}
+    for module_path in modules:
+        match = CUQUI_MODULE_REF.fullmatch(module_path.name)
+        if not match:
+            continue
+        stem = match.group(1)
+        stems[stem] = module_path
+        hasher.update(stem.encode("utf-8"))
+        hasher.update(b"\0")
+        hasher.update(module_path.read_bytes())
+        hasher.update(b"\0")
+    digest = hasher.hexdigest()[:16]
+    versioned_names = {stem: f"{stem}-{digest}.sys.mjs" for stem in stems}
+
+    def rewrite_refs(text: str) -> tuple[str, int]:
+        replacements = 0
+
+        def replace(match: re.Match[str]) -> str:
+            nonlocal replacements
+            target = versioned_names.get(match.group(1))
+            if target is None:
+                return match.group(0)
+            replacements += 1
+            return target
+
+        return CUQUI_MODULE_REF.sub(replace, text), replacements
+
+    # Rewrite inter-module imports and JSWindowActor esModuleURI references.
+    for module_path in modules:
+        source = module_path.read_text(encoding="utf-8")
+        updated, count = rewrite_refs(source)
+        if count:
+            module_path.write_text(updated, encoding="utf-8")
+
+    # Native settings and browser startup must reference the exact same
+    # packaged modules. Match prior versioned names when reusing a checkout.
     for path in (
-        chrome.parent / "moz.build",
-        chrome.parent.parent / "BrowserComponents.manifest",
-        src_dir / "browser/components/preferences/config/about-firefox.mjs",
+        cuqui_dir / "moz.build",
+        cuqui_dir.parent / "BrowserComponents.manifest",
+        src_dir / UPSTREAM_CUQUI_MODULE_FILES[0],
     ):
         source = path.read_text(encoding="utf-8")
-        updated, count = CUQUI_CHROME_MODULE.subn(versioned.name, source)
+        updated, count = rewrite_refs(source)
         if not count:
-            raise RuntimeError(f"Cuqui chrome module reference missing in {path}")
+            raise RuntimeError(f"Cuqui module reference missing in {path}")
         path.write_text(updated, encoding="utf-8")
-    chrome.rename(versioned)
-    return versioned
+
+    for rel in UPSTREAM_CUQUI_MODULE_FILES[1:]:
+        path = src_dir / rel
+        if not path.is_file():
+            continue
+        source = path.read_text(encoding="utf-8")
+        updated, count = rewrite_refs(source)
+        if count:
+            path.write_text(updated, encoding="utf-8")
+
+    for stem, module_path in stems.items():
+        target = cuqui_dir / versioned_names[stem]
+        if module_path != target:
+            module_path.rename(target)
+
+    return cuqui_dir / versioned_names["CuquiChrome"]
 
 
 def build_metadata(info, env):
@@ -850,6 +927,7 @@ def bootstrap(skip_fetch: bool = False, skip_webui: bool = False) -> Path:
     build_and_stage_webui(repo_root, overlay_comp / "webui", skip_webui=skip_webui)
     apply_branding_overlay(repo_root, src_dir)
     apply_browser_labels(src_dir)
+    normalize_cuqui_module_refs(src_dir)
     apply_cuqui_component_overlay(repo_root, src_dir)
     metadata = build_metadata(version_info, os.environ)
     chrome = src_dir / "browser/components/cuqui/CuquiChrome.sys.mjs"
