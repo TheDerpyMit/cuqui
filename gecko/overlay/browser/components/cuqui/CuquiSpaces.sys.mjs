@@ -219,9 +219,16 @@ export const CuquiSpaces = {
       }
     }
     if (prevSpace !== valid) {
-      const direction = spaces.findIndex(s => s.id === valid) >
-        spaces.findIndex(s => s.id === prevSpace) ? 1 : -1;
-      CuquiBrowserEffects.space(win, direction, spaces.find(s => s.id === valid).label);
+      const nextIndex = spaces.findIndex(s => s.id === valid);
+      const prevIndex = spaces.findIndex(s => s.id === prevSpace);
+      const direction = nextIndex > prevIndex ? 1 : -1;
+      CuquiBrowserEffects.space(
+        win,
+        direction,
+        spaces[nextIndex]?.label ?? valid,
+        nextIndex,
+        spaces.length
+      );
     }
     Services.obs.notifyObservers(win, "cuqui-state-dirty", "");
     return valid;

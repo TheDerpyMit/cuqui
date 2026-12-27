@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './styles/tokens.css';
 import './styles/glass.css';
 import './styles/pages.css';
+import './styles/liquid-components.css';
 import { App } from './App';
 
 import { PrivateStart } from './components/PrivateStart';

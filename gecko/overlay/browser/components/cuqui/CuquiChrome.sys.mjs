@@ -324,6 +324,7 @@ function getAppearanceFromPrefs() {
     pureFrost: Math.max(0, Math.min(100, Services.prefs.getIntPref("cuqui.pureFrost", 35))),
     pureBlur: Math.max(0, Math.min(45, Services.prefs.getIntPref("cuqui.pureBlur", 14))),
     reactiveGlass: Services.prefs.getBoolPref("cuqui.reactiveGlass", true),
+    glassComponents: Services.prefs.getBoolPref("cuqui.glassComponents", true),
     glassFollowTheme: Services.prefs.getBoolPref("cuqui.glassFollowTheme", !Services.prefs.prefHasUserValue("cuqui.frostColor")),
     glassRadius: Math.max(0, Math.min(24, Services.prefs.getIntPref("cuqui.glassRadius", 14))),
     frostColor: readFrostColor(),
@@ -1098,10 +1099,11 @@ function applyAppearanceToWindow(win) {
   const doc = win.document;
   const root = doc.documentElement;
   const appearance = getAppearanceFromPrefs();
-  const { glass, layout, showSpaces, windows, pureGlass, reactiveGlass, lightweight } = appearance;
+  const { glass, layout, showSpaces, windows, pureGlass, reactiveGlass, glassComponents, lightweight } = appearance;
   const theme = pureGlass ? "midnight-atlas" : appearance.theme;
   root.toggleAttribute("cuqui-pure-glass", pureGlass);
   root.toggleAttribute("cuqui-reactive-glass", pureGlass && reactiveGlass && !lightweight);
+  root.toggleAttribute("cuqui-glass-components", pureGlass && glassComponents);
   syncGlassSheet(pureGlass);
   for (const tab of win.gBrowser?.tabs ?? []) syncGlassBrowser(tab.linkedBrowser, pureGlass);
   const isLight = LIGHT_THEMES.has(theme);
@@ -1506,6 +1508,9 @@ function attachWebUIBridge(doc) {
       }
       if (typeof patch.reactiveGlass === "boolean") {
         Services.prefs.setBoolPref("cuqui.reactiveGlass", patch.reactiveGlass);
+      }
+      if (typeof patch.glassComponents === "boolean") {
+        Services.prefs.setBoolPref("cuqui.glassComponents", patch.glassComponents);
       }
       if (Services.appinfo.OS === "WINNT") {
         if (typeof patch.pureGlass === "boolean") Services.prefs.setBoolPref("cuqui.pureGlass", patch.pureGlass);

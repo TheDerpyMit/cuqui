@@ -6,6 +6,8 @@ import { CuquiNative } from "moz-src:///browser/components/cuqui/CuquiNative.sys
 
 const CHROME_BUTTON_SELECTOR =
   ".cuqui-icon-btn, .cuqui-space-bar, .tabbrowser-tab";
+const GLASS_COMPONENT_SELECTOR =
+  ".cuqui-icon-btn, .cuqui-space-bar, .tabbrowser-tab, #nav-bar .toolbarbutton-1, #TabsToolbar .toolbarbutton-1";
 
 export function installLiquidGlass(win) {
   const doc = win.document;
@@ -54,7 +56,10 @@ export function installLiquidGlass(win) {
       return;
     }
 
-    const target = ev.target?.closest?.(CHROME_BUTTON_SELECTOR) || null;
+    const selector = root.hasAttribute("cuqui-glass-components")
+      ? GLASS_COMPONENT_SELECTOR
+      : CHROME_BUTTON_SELECTOR;
+    const target = ev.target?.closest?.(selector) || null;
     if (target !== activeEl) {
       clearActiveEl();
       activeEl = target;

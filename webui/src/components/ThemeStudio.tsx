@@ -42,6 +42,7 @@ interface ThemeStudioProps extends SpaceProps {
   pureFrost?: number;
   pureBlur?: number;
   reactiveGlass?: boolean;
+  glassComponents?: boolean;
   pureTint?: string;
   liveGlass?: AppearancePatch['liveGlass'];
   glassRadius?: number;
@@ -172,7 +173,7 @@ export function ThemeStudio({
   onReplayOnboarding,
   geckoMode = false,
   spaces, activeSpace, onSelectSpace, onChangeSpaces, frameless,
-  lightweight = false, tabSnap = true, smoothScroll = true, showSpaces, pureGlass = false, pureFrost = 35, pureBlur = 14, reactiveGlass = true, pureTint = '#101116', liveGlass, glassRadius = 14, glassFollowTheme = true, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
+  lightweight = false, tabSnap = true, smoothScroll = true, showSpaces, pureGlass = false, pureFrost = 35, pureBlur = 14, reactiveGlass = true, glassComponents = true, pureTint = '#101116', liveGlass, glassRadius = 14, glassFollowTheme = true, frostColor = "#8796ab", frostTint = 16, windows, onAppearance,
   firefoxTheme, preferCuquiTheme = true, themeWebsites = true, savedThemes = [], customId,
   nativeRustLoaded = false,
   rustVersion = 'cuqui-core 0.1.0',
@@ -278,7 +279,13 @@ export function ThemeStudio({
             onChange={event => onAppearance({ preferCuquiTheme: event.target.checked })} />
         </label>}
         {onAppearance && !firefoxTheme?.active && <label>
-          <span>Match supported websites to theme<small>Gently tint well-known sites (YouTube, GitHub, Reddit, Wikipedia, ChatGPT, Discord, Spotify, Twitch, Google Search) using your active Cuqui theme colors.</small></span>
+          <span>
+            <span className="settings-label-head">
+              Match supported websites to theme
+              <span className="settings-beta-tag">Beta</span>
+            </span>
+            <small>Gently tint well-known sites (YouTube, GitHub, Reddit, Wikipedia, ChatGPT, Discord, Spotify, Twitch, Google Search) using your active Cuqui theme colors.</small>
+          </span>
           <input type="checkbox" role="switch" checked={themeWebsites}
             onChange={event => onAppearance({ themeWebsites: event.target.checked })} />
         </label>}
@@ -414,6 +421,11 @@ export function ThemeStudio({
             <span>Reactive Liquid Glass<small>Button-only optical exposure glints and elastic spring physics while Pure Glass is on.</small></span>
             <input type="checkbox" role="switch" checked={reactiveGlass}
               onChange={e => onAppearance({ reactiveGlass: e.target.checked })} />
+          </label>
+          <label>
+            <span>Glass Components<small>Restyle toggles, sliders, option menus, and the top bar into optical Liquid Glass controls with refractive capsule lenses and spring physics.</small></span>
+            <input type="checkbox" role="switch" checked={glassComponents}
+              onChange={e => onAppearance({ glassComponents: e.target.checked })} />
           </label>
         </>}
         {windows && onAppearance && liveGlass && !pureGlass && <>

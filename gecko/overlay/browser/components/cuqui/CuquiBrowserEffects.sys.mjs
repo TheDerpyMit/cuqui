@@ -238,7 +238,7 @@ export const CuquiBrowserEffects = {
     });
   },
 
-  space(win, direction, label) {
+  space(win, direction, label, index = -1, total = 0) {
     play(win, "space");
     const state = windows.get(win);
     if (!state) return;
@@ -249,21 +249,64 @@ export const CuquiBrowserEffects = {
     pulse(win, indicator, slide, 210);
     pulse(win, doc.getElementById("tabbrowser-tabpanels"),
       [{ opacity: .78, translate: direction * 28 + "px 0" }, slide[1]], 230);
+    const ns = "http://www.w3.org/1999/xhtml";
     if (!state.toast) {
-      state.toast = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
-      state.toast.id = "cuqui-space-toast";
-      state.toast.setAttribute("role", "status");
-      doc.body.appendChild(state.toast);
+      const toast = doc.createElementNS(ns, "div");
+      toast.id = "cuqui-space-toast";
+      toast.setAttribute("role", "status");
+      const badge = doc.createElementNS(ns, "span");
+      badge.className = "cuqui-space-toast-index";
+      const title = doc.createElementNS(ns, "span");
+      title.className = "cuqui-space-toast-label";
+      const dots = doc.createElementNS(ns, "span");
+      dots.className = "cuqui-space-toast-dots";
+      dots.setAttribute("aria-hidden", "true");
+      toast.append(badge, title, dots);
+      doc.body.appendChild(toast);
+      state.toast = toast;
+      state.toastBadge = badge;
+      state.toastTitle = title;
+      state.toastDots = dots;
     }
     const toast = state.toast;
-    toast.textContent = "Space · " + label;
+    const cleanLabel = String(label || "").trim();
+    const num = index >= 0 ? index + 1 : 0;
+    state.toastBadge.textContent = num ? String(num) : "•";
+    state.toastBadge.hidden = !num;
+    state.toastTitle.textContent =
+      num && cleanLabel === String(num) ? `Space ${num}` : (cleanLabel || `Space ${num || 1}`);
+    const dotCount = Math.max(0, Math.min(6, Number(total) || 0));
+    state.toastDots.replaceChildren();
+    state.toastDots.hidden = dotCount <= 1;
+    for (let i = 0; i < dotCount; i++) {
+      const dot = doc.createElementNS(ns, "span");
+      dot.className = "cuqui-space-toast-dot";
+      if (i === index) dot.setAttribute("data-active", "true");
+      state.toastDots.appendChild(dot);
+    }
     toast.hidden = false;
-    pulse(win, toast, slide, 220);
+    pulse(
+      win,
+      toast,
+      [
+        { opacity: 0, transform: `translate3d(${direction * 14}px, 6px, 0) scale(0.96)` },
+        { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
+      ],
+      220
+    );
     win.clearTimeout(state.toastTimer);
     state.toastTimer = win.setTimeout(() => {
-      pulse(win, toast, [{ opacity: 1 }, { opacity: 0 }], 150);
-      state.toastTimer = win.setTimeout(() => { toast.hidden = true; }, 150);
-    }, 1850);
+      pulse(
+        win,
+        toast,
+        [
+          { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
+          { opacity: 0, transform: "translate3d(0, 6px, 0) scale(0.97)" },
+        ],
+        160
+      );
+      state.toastTimer = win.setTimeout(() => { toast.hidden = true; }, 165);
+    }, 1550);
   },
 
   uninit(win) {

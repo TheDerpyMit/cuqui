@@ -139,8 +139,10 @@ export function App() {
     const root = document.documentElement;
     const pureActive = geckoState.pureGlass && (geckoPage === 'theme' || geckoPage === 'start' || geckoPage === 'whats-new');
     const reactiveActive = pureActive && geckoState.reactiveGlass && !geckoState.lightweight;
+    const componentsActive = pureActive && geckoState.glassComponents;
     root.toggleAttribute('data-pure-glass', pureActive);
     root.toggleAttribute('data-reactive-glass', reactiveActive);
+    root.toggleAttribute('data-glass-components', componentsActive);
     root.style.setProperty('--pure-tint', geckoState.pureTint);
     root.style.setProperty('--pure-blur', Math.round(6 + geckoState.pureBlur * 0.7 + geckoState.pureFrost * 0.14) + 'px');
     root.style.setProperty('--pure-surface-alpha', (0.09 + geckoState.pureFrost * 0.0038).toFixed(3));
@@ -158,7 +160,72 @@ export function App() {
       }
       root.style.removeProperty('color-scheme');
     };
-  }, [geckoState.firefoxTheme, geckoState.customId, geckoState.pureGlass, geckoState.pureFrost, geckoState.pureBlur, geckoState.reactiveGlass, geckoState.lightweight, geckoState.pureTint, geckoPage]);
+  }, [geckoState.firefoxTheme, geckoState.customId, geckoState.pureGlass, geckoState.pureFrost, geckoState.pureBlur, geckoState.reactiveGlass, geckoState.glassComponents, geckoState.lightweight, geckoState.pureTint, geckoPage]);
+
+  useEffect(() => {
+    const componentsActive =
+      geckoState.pureGlass &&
+      geckoState.glassComponents &&
+      (geckoPage === 'theme' || geckoPage === 'start' || geckoPage === 'whats-new');
+    if (!componentsActive) return;
+
+    const syncSlider = (input: HTMLInputElement) => {
+      const min = Number(input.min || 0);
+      const max = Number(input.max || 100);
+      const val = Number(input.value || 0);
+      const pct = max > min ? Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100)) : 0;
+      input.style.setProperty('--slider-pct', `${pct.toFixed(2)}%`);
+    };
+
+    const syncAllSliders = () => {
+      document.querySelectorAll<HTMLInputElement>('input[type="range"]').forEach(syncSlider);
+    };
+
+    syncAllSliders();
+    const observer = new MutationObserver(syncAllSliders);
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    let draggingEl: HTMLElement | null = null;
+    const clearDrag = () => {
+      if (draggingEl) {
+        draggingEl.removeAttribute('data-lg-dragging');
+        draggingEl = null;
+      }
+    };
+
+    const onInput = (ev: Event) => {
+      const target = ev.target as HTMLInputElement | null;
+      if (target?.matches?.('input[type="range"]')) syncSlider(target);
+    };
+
+    const onPointerDown = (ev: PointerEvent) => {
+      const target = (ev.target as HTMLElement | null)?.closest<HTMLElement>(
+        'input[type="range"], input[type="checkbox"][role="switch"]'
+      );
+      if (target) {
+        clearDrag();
+        draggingEl = target;
+        draggingEl.setAttribute('data-lg-dragging', 'true');
+      }
+    };
+
+    document.addEventListener('input', onInput, true);
+    document.addEventListener('change', onInput, true);
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('pointerup', clearDrag, true);
+    window.addEventListener('pointercancel', clearDrag, true);
+    window.addEventListener('blur', clearDrag);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('input', onInput, true);
+      document.removeEventListener('change', onInput, true);
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('pointerup', clearDrag, true);
+      window.removeEventListener('pointercancel', clearDrag, true);
+      window.removeEventListener('blur', clearDrag);
+      clearDrag();
+    };
+  }, [geckoState.pureGlass, geckoState.glassComponents, geckoPage]);
 
   useEffect(() => {
     const reactiveActive =
@@ -245,7 +312,7 @@ export function App() {
 
   const pushAppearance = useCallback((patch: AppearancePatch) => {
     if (window.cuquiGecko) {
-      const { pureGlass, pureFrost, pureBlur, reactiveGlass, compactDensity, themeWebsites, pureTint, liveGlass, glassRadius, frostTint, frostColor, glassFollowTheme } = patch;
+      const { pureGlass, pureFrost, pureBlur, reactiveGlass, glassComponents, compactDensity, themeWebsites, pureTint, liveGlass, glassRadius, frostTint, frostColor, glassFollowTheme } = patch;
       setGeckoState(state => ({
         ...state,
         pureGlass: pureGlass ?? state.pureGlass,
@@ -253,6 +320,7 @@ export function App() {
         pureFrost: pureFrost ?? state.pureFrost,
         pureBlur: pureBlur ?? state.pureBlur,
         reactiveGlass: reactiveGlass ?? state.reactiveGlass,
+        glassComponents: glassComponents ?? state.glassComponents,
         compactDensity: compactDensity ?? state.compactDensity,
         themeWebsites: themeWebsites ?? state.themeWebsites,
         liveGlass: liveGlass ?? state.liveGlass,
@@ -440,6 +508,7 @@ export function App() {
                 pureFrost={geckoState.pureFrost}
                 pureBlur={geckoState.pureBlur}
                 reactiveGlass={geckoState.reactiveGlass}
+                glassComponents={geckoState.glassComponents}
                 pureTint={geckoState.pureTint}
                 liveGlass={geckoState.liveGlass}
                 glassRadius={geckoState.glassRadius}

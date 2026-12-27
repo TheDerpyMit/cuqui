@@ -589,6 +589,26 @@
 }
 .settings-layout .preferences-body > label { padding-block: 16px; }
 .settings-layout .preferences-body > :is(label, button) > span:first-child { min-width: 0; }
+.settings-label-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.settings-beta-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1.3;
+  color: var(--accent-primary);
+  background: var(--glass-active);
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 34%, transparent);
+}
 .settings-layout .preferences-body input[type=text] { width: auto; }
 
 .attribution-card {

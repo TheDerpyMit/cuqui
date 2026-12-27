@@ -165,3 +165,17 @@ test("Pure Glass restores tab attributes, removes its shared sheet and keeps Liv
   assert.equal(root.dataset.cuquiBackdrop, "solid");
   assert.equal(values["--cuqui-window-tint"], "16%");
 });
+
+test("Glass Components toggle is gated behind Pure Glass in prefs, chrome, and WebUI", () => {
+  const prefs = readFileSync(new URL("../overlay/browser/components/cuqui/cuqui-prefs.js", import.meta.url), "utf8");
+  const chrome = readFileSync(new URL("../overlay/browser/components/cuqui/CuquiChrome.sys.mjs", import.meta.url), "utf8");
+  const chromeCss = readFileSync(new URL("../overlay/browser/components/cuqui/content/cuqui-chrome.css", import.meta.url), "utf8");
+  const webuiCss = readFileSync(new URL("../../webui/src/styles/liquid-components.css", import.meta.url), "utf8");
+  assert.match(prefs, /pref\("cuqui\.glassComponents",\s*true\)/);
+  assert.match(chrome, /toggleAttribute\("cuqui-glass-components",\s*pureGlass && glassComponents\)/);
+  assert.match(chromeCss, /#main-window\[cuqui-pure-glass\]\[cuqui-dwm\]\[cuqui-glass-components\]/);
+  assert.match(webuiCss, /:root\[data-pure-glass\]\[data-glass-components\]/);
+  assert.match(webuiCss, /input\[type="checkbox"\]\[role="switch"\]/);
+  assert.match(webuiCss, /input\[type="range"\]/);
+  assert.match(webuiCss, /select/);
+});

@@ -76,6 +76,7 @@ export interface CuquiGeckoState {
   pureFrost: number;
   pureBlur: number;
   reactiveGlass: boolean;
+  glassComponents: boolean;
   pureTint: string;
   liveGlass: boolean;
   glassRadius: number;
@@ -115,6 +116,7 @@ export interface AppearancePatch {
   pureFrost?: number;
   pureBlur?: number;
   reactiveGlass?: boolean;
+  glassComponents?: boolean;
   pureTint?: string;
   liveGlass?: CuquiGeckoState['liveGlass'];
   glassRadius?: number;
@@ -262,6 +264,7 @@ export const DEFAULT_GECKO_STATE: CuquiGeckoState = {
   pureFrost: 35,
   pureBlur: 14,
   reactiveGlass: true,
+  glassComponents: true,
   pureTint: '#101116',
   liveGlass: false,
   glassRadius: 14,
