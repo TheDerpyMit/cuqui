@@ -144,9 +144,12 @@ function checkBuildUpgrade() {
   const previous = Services.prefs.getStringPref(LAST_BUILD_PREF, "");
   if (previous !== current) {
     Services.prefs.setStringPref(LAST_BUILD_PREF, current);
-    if (previous) {
+    const isExistingProfile =
+      Boolean(previous) || Services.prefs.getBoolPref("cuqui.onboardingCompleted", false);
+    if (isExistingProfile) {
       try {
         Services.obs.notifyObservers(null, "startupcache-invalidate");
+        Services.appinfo.invalidateCachesOnRestart?.();
       } catch (error) {
         console.warn("Cuqui: could not invalidate startup cache", String(error));
       }
@@ -3894,6 +3897,9 @@ export const CuquiChrome = {
 
     hideUnwantedMenuItems(win);
     checkBuildUpgrade();
+    void CuquiUpdates.bindUpdatedInstallProfile().catch(error =>
+      console.warn("Cuqui: could not bind updated install profile", String(error))
+    );
     ensureGlobalObservers();
 
     // Register the media actor before a remote page is loaded or probed.

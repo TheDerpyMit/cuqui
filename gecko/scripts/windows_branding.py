@@ -187,6 +187,7 @@ def brand_package(package: Path, icon: Path):
             exe.write_bytes(source.read(launcher))
             brand_launcher(exe, icon)
             with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=2) as dest:
+                has_purge_marker = False
                 for entry in source.infolist():
                     path = entry.filename
                     if path == prefix + "private_browsing.exe":
@@ -200,8 +201,14 @@ def brand_package(package: Path, icon: Path):
                         path = "cuqui/" + path[len(prefix):]
                     if path.lower() == "cuqui/firefox.visualelementsmanifest.xml":
                         path = "cuqui/cuqui.VisualElementsManifest.xml"
+                    if path.lower() == "cuqui/browser/.purgecaches":
+                        has_purge_marker = True
                     with source.open(entry) as src, dest.open(path, "w") as target:
                         shutil.copyfileobj(src, target, 1024 * 1024)
+                if not has_purge_marker:
+                    # Gecko checks <app>/browser/.purgecaches before loading omni.ja
+                    # or startupCache, then deletes it on first launch.
+                    dest.writestr("cuqui/browser/.purgecaches", b"")
         with zipfile.ZipFile(output) as archive:
             if archive.testzip() or archive.read("cuqui/cuqui.exe") != exe.read_bytes():
                 raise ValueError("Invalid Cuqui package")

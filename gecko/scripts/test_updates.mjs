@@ -51,37 +51,65 @@ test("Windows alpha updater rejects invalid, incomplete or foreign installer met
 });
 
 
-function harness({ failDigest = false, sourceText = source, disk = new Map(), automatic = false } = {}) {
+function harness({
+  failDigest = false,
+  sourceText = source,
+  disk = new Map(),
+  automatic = false,
+  bindPref = false,
+  appDir = "/mock/GreBinD",
+  profileDir = "/mock/ProfD",
+  profileService = null,
+  smokeTest = false,
+} = {}) {
   let download, completeDownload, verifyDownload, exitInstaller;
-  const removed = [], launched = [], releases = [release("162.0.2", 12, 1)];
+  const removed = [], launched = [], clearedPrefs = [], releases = [release("162.0.2", 12, 1)];
   const verify = new Promise(resolve => { verifyDownload = resolve; });
   const context = {
     console: { error() {}, warn() {} }, AbortController, setTimeout, clearTimeout,
     fetch: async () => ({ ok: true, json: async () => releases }),
     Services: {
       appinfo: { OS: "WINNT", XPCOMABI: "x86_64-msvc", version: "162.0.1", processID: 42 },
+      env: { exists: name => smokeTest && name === "CUQUI_SMOKE_TEST_OUT" },
       vc: { compare: (a,b) => a.localeCompare(b, undefined, { numeric: true }) },
-      dirsvc: { get: name => ({ path: "/mock/" + name }) },
+      dirsvc: {
+        get: name => ({
+          path: name === "GreBinD" ? appDir : name === "ProfD" ? profileDir : "/mock/" + name,
+        }),
+      },
       prefs: {
-        getBoolPref: name => name === "cuqui.autoUpdates" && automatic,
+        getBoolPref: (name, fallback = false) => {
+          if (name === "cuqui.autoUpdates") return automatic;
+          if (name === "cuqui.bindInstallProfile") return bindPref;
+          return fallback;
+        },
         setBoolPref: (name, value) => {
           if (name === "cuqui.autoUpdates") automatic = value;
-          else launched.push([name, value]);
+          else {
+            if (name === "cuqui.bindInstallProfile") bindPref = value;
+            launched.push([name, value]);
+          }
+        },
+        clearUserPref: name => {
+          if (name === "cuqui.bindInstallProfile") bindPref = false;
+          clearedPrefs.push(name);
         },
       },
       startup: { quit: () => launched.push("quit") },
     },
-    Ci: { nsIFile: {}, nsIProcess: {}, nsIAppStartup: {eAttemptQuit: 1} },
+    Ci: { nsIFile: {}, nsIProcess: {}, nsIToolkitProfileService: {}, nsIAppStartup: {eAttemptQuit: 1} },
     Cc: {
       "@mozilla.org/file/local;1": { createInstance: () => ({ initWithPath() {} }) },
       "@mozilla.org/process/util;1": { createInstance: () => ({
         init() {}, runwAsync(args, length, observer) { launched.push([...args]); exitInstaller = observer; },
       }) },
+      "@mozilla.org/toolkit/profile-service;1": { getService: () => profileService },
     },
     PathUtils: { tempDir: "/tmp", join: (...parts) => parts.join("/") },
     IOUtils: {
       exists: async path => path.endsWith("cuqui-release.json") || disk.has(path),
       readJSON: async path => path.endsWith("cuqui-release.json") ? installed : disk.get(path),
+      readUTF8: async path => String(disk.get(path) ?? ""),
       makeDirectory: async () => {},
       writeJSON: async (path, record) => { disk.set(path, record); },
       stat: async () => ({ size: releases[0].assets[0].size }),
@@ -110,7 +138,8 @@ function harness({ failDigest = false, sourceText = source, disk = new Map(), au
     }
     assert.fail("Expected " + status + ", got " + api.getState().status);
   };
-  return { context, api, waitUntil, removed, launched, releases, disk,
+  return { context, api, waitUntil, removed, launched, clearedPrefs, releases, disk,
+    isBindPrefSet: () => bindPref,
     progress(bytes, speed) {
       assert.equal(download.source.isPrivate, true);
       download.currentBytes = bytes;
@@ -362,3 +391,116 @@ test("opting out cancels background transfer and keeps manual approval available
   assert.equal(h.api.getState().status, "available");
   assert.equal(h.disk.size, 0);
 });
+
+test("install marks the profile for binding on next startup", async () => {
+  const h = harness();
+  const available = await h.api.prepare();
+  const download = h.api.download(available.offer);
+  await h.waitUntil("downloading");
+  await new Promise(resolve => setImmediate(resolve));
+  h.finishDownload();
+  await h.waitUntil("verifying");
+  h.finishVerification();
+  await download;
+  assert.equal((await h.api.install({ canQuitApplication: () => true })).status, "installing");
+  assert.equal(h.isBindPrefSet(), true);
+  assert.ok(h.launched.some(entry => Array.isArray(entry) && entry[0] === "cuqui.bindInstallProfile" && entry[1] === true));
+});
+
+test("bindUpdatedInstallProfile binds the current profile from the installer marker and cleans up", async () => {
+  const appDir = "C:\\Users\\Mit\\AppData\\Local\\Programs\\Cuqui Browser";
+  const profileDir = "C:\\Users\\Mit\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\abc.default-release";
+  const markerPath = `${profileDir}/.cuqui-bind-install`;
+  const disk = new Map([[markerPath, "\uFEFFc:/Users/Mit/AppData/Local/Programs/Cuqui Browser\\\r\n"]]);
+  const profile = { rootDir: { path: profileDir } };
+  let flushed = 0;
+  const profileService = {
+    currentProfile: profile,
+    defaultProfile: null,
+    async asyncFlush() { flushed++; },
+  };
+  const h = harness({ disk, appDir, profileDir, profileService });
+  assert.equal(await h.api.bindUpdatedInstallProfile(), true);
+  assert.equal(profileService.defaultProfile, profile);
+  assert.equal(flushed, 1);
+  assert.equal(disk.has(markerPath), false);
+  assert.equal(await h.api.bindUpdatedInstallProfile(), false);
+  assert.equal(flushed, 1);
+});
+
+test("bindUpdatedInstallProfile binds from pref fallback and resolves via getProfileByDir", async () => {
+  const profileDir = "C:\\Users\\Mit\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\abc.default-release";
+  const profile = { rootDir: { path: profileDir } };
+  const other = { rootDir: { path: "C:\\Users\\Mit\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\blank.default-release" } };
+  let flushed = 0;
+  const profileService = {
+    currentProfile: null,
+    defaultProfile: other,
+    getProfileByDir(dir) { return dir.path === profileDir ? profile : null; },
+    flush() { flushed++; },
+  };
+  const h = harness({ bindPref: true, profileDir, profileService });
+  assert.equal(await h.api.bindUpdatedInstallProfile(), true);
+  assert.equal(profileService.defaultProfile, profile);
+  assert.equal(flushed, 1);
+  assert.equal(h.isBindPrefSet(), false);
+  assert.deepEqual(h.clearedPrefs, ["cuqui.bindInstallProfile"]);
+});
+
+test("bindUpdatedInstallProfile leaves marker and pref intact when launched from a different install folder", async () => {
+  const profileDir = "C:\\Users\\Mit\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\abc.default-release";
+  const markerPath = `${profileDir}/.cuqui-bind-install`;
+  const disk = new Map([[markerPath, "C:\\Users\\Mit\\AppData\\Local\\Programs\\Cuqui Browser\r\n"]]);
+  const profile = { rootDir: { path: profileDir } };
+  let flushed = 0;
+  const profileService = {
+    currentProfile: profile,
+    defaultProfile: null,
+    async asyncFlush() { flushed++; },
+  };
+  const h = harness({
+    disk,
+    bindPref: true,
+    appDir: "D:\\Downloads\\Cuqui-Browser-win64\\cuqui",
+    profileDir,
+    profileService,
+  });
+  assert.equal(await h.api.bindUpdatedInstallProfile(), false);
+  assert.equal(profileService.defaultProfile, null);
+  assert.equal(flushed, 0);
+  assert.equal(disk.has(markerPath), true);
+  assert.equal(h.isBindPrefSet(), true);
+});
+
+test("bindUpdatedInstallProfile skips flushing when already default and skips during smoke tests", async () => {
+  const appDir = "C:\\Users\\Mit\\AppData\\Local\\Programs\\Cuqui Browser";
+  const profileDir = "C:\\Users\\Mit\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\abc.default-release";
+  const markerPath = `${profileDir}/.cuqui-bind-install`;
+  const disk = new Map([[markerPath, appDir]]);
+  const profile = { rootDir: { path: profileDir } };
+  let flushed = 0;
+  const profileService = {
+    currentProfile: profile,
+    defaultProfile: { rootDir: { path: profileDir.toUpperCase() } },
+    async asyncFlush() { flushed++; },
+  };
+  const h = harness({ disk, bindPref: true, appDir, profileDir, profileService });
+  assert.equal(await h.api.bindUpdatedInstallProfile(), false);
+  assert.equal(flushed, 0);
+  assert.equal(disk.has(markerPath), false);
+  assert.equal(h.isBindPrefSet(), false);
+
+  const smokeDisk = new Map([[markerPath, appDir]]);
+  const smoke = harness({
+    disk: smokeDisk,
+    bindPref: true,
+    smokeTest: true,
+    appDir,
+    profileDir,
+    profileService: { currentProfile: profile, defaultProfile: null, async asyncFlush() { flushed++; } },
+  });
+  assert.equal(await smoke.api.bindUpdatedInstallProfile(), false);
+  assert.equal(flushed, 0);
+  assert.equal(smokeDisk.has(markerPath), true);
+});
+

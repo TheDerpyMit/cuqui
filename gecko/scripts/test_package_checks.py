@@ -324,10 +324,30 @@ class PackageChecksTest(unittest.TestCase):
             self.assertIn(f"CuquiSearch-{digest2}.sys.mjs", second_chrome.read_text(encoding="utf-8"))
 
     def test_windows_installer_purges_startup_caches_on_update(self):
-        script = (Path(__file__).resolve().parent / "cuqui-windows.iss").read_text(encoding="utf-8")
+        scripts_dir = Path(__file__).resolve().parent
+        script = (scripts_dir / "cuqui-windows.iss").read_text(encoding="utf-8")
         self.assertIn("-purgecaches", script)
         self.assertIn("PurgeCuquiStartupCaches", script)
         self.assertIn("LastPlatformDir=", script)
+        self.assertIn("ProfileHasCuquiPrefs", script)
+        self.assertIn('user_pref("cuqui.', script)
+        self.assertIn("WritePurgeCachesMarker", script)
+        self.assertIn(r"\.purgecaches", script)
+        self.assertIn('[UninstallDelete]', script)
+        self.assertIn(r'Name: "{app}\browser\.purgecaches"', script)
+        self.assertIn("MarkUpdatedProfileForBinding", script)
+        self.assertIn(".cuqui-bind-install", script)
+        self.assertIn("SaveStringsToUTF8FileWithoutBOM", script)
+
+        branding = (scripts_dir / "windows_branding.py").read_text(encoding="utf-8")
+        self.assertIn("cuqui/browser/.purgecaches", branding)
+
+        chrome = (
+            scripts_dir.parent / "overlay/browser/components/cuqui/CuquiChrome.sys.mjs"
+        ).read_text(encoding="utf-8")
+        self.assertIn('Services.prefs.getBoolPref("cuqui.onboardingCompleted", false)', chrome)
+        self.assertIn("invalidateCachesOnRestart", chrome)
+        self.assertIn("CuquiUpdates.bindUpdatedInstallProfile()", chrome)
 
     def test_package_contains_current_preferences(self):
         with tempfile.TemporaryDirectory() as directory:

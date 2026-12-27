@@ -85,12 +85,48 @@ let preparedUpdate;
 let busy = false;
 let updateState = { status: "idle" };
 const AUTO_PREF = "cuqui.autoUpdates";
+const BIND_PROFILE_PREF = "cuqui.bindInstallProfile";
+const BIND_PROFILE_MARKER = ".cuqui-bind-install";
 const AUTO_INTERVAL_MS = 30 * 60 * 1000;
 const autoWindows = new Set();
 let autoStarted = false;
+let profileBindChecked = false;
 let autoTimer;
 let automaticTransfer;
 let autoBuild = {};
+
+function normalizeDirPath(value) {
+  if (typeof value !== "string") return "";
+  let normalized = value.replace(/^\uFEFF/, "").trim().replace(/[\\/]+/g, "/");
+  if (normalized.length > 1 && !/^[A-Za-z]:\/$/.test(normalized)) {
+    normalized = normalized.replace(/\/+$/, "");
+  }
+  return Services.appinfo.OS === "WINNT" ? normalized.toLowerCase() : normalized;
+}
+
+function sameDirPath(left, right) {
+  const a = normalizeDirPath(left);
+  const b = normalizeDirPath(right);
+  return Boolean(a) && a === b;
+}
+
+function findCurrentToolkitProfile(profileSvc, profD) {
+  if (profileSvc.currentProfile) return profileSvc.currentProfile;
+  if (typeof profileSvc.getProfileByDir === "function") {
+    try {
+      const matched = profileSvc.getProfileByDir(profD);
+      if (matched) return matched;
+    } catch {}
+  }
+  if (profileSvc.profiles) {
+    for (const candidate of profileSvc.profiles) {
+      if (sameDirPath(candidate?.rootDir?.path, profD.path)) {
+        return candidate;
+      }
+    }
+  }
+  return null;
+}
 
 function automaticEnabled() {
   return Services.prefs.getBoolPref(AUTO_PREF, false);
@@ -192,6 +228,69 @@ export const CuquiUpdates = {
   // another category. Only display metadata is shared with the settings page.
   getState() {
     return { ...updateState, automatic: supported() && automaticEnabled() };
+  },
+
+  async bindUpdatedInstallProfile() {
+    if (profileBindChecked || Services.env?.exists("CUQUI_SMOKE_TEST_OUT")) {
+      return false;
+    }
+    profileBindChecked = true;
+    const profD = Services.dirsvc.get("ProfD", Ci.nsIFile);
+    const appDir = Services.dirsvc.get("GreBinD", Ci.nsIFile).path;
+    const markerPath = PathUtils.join(profD.path, BIND_PROFILE_MARKER);
+    const hasMarker = await IOUtils.exists(markerPath);
+    const prefFlag = Services.prefs.getBoolPref(BIND_PROFILE_PREF, false);
+    if (!hasMarker && !prefFlag) {
+      return false;
+    }
+    if (hasMarker) {
+      const markerTarget = (await IOUtils.readUTF8(markerPath)).replace(/^\uFEFF/, "").trim();
+      // Leave the marker and pref intact if another installation opened this
+      // profile before the newly updated installation launched.
+      if (markerTarget && !sameDirPath(markerTarget, appDir)) {
+        return false;
+      }
+    }
+    const cleanup = async () => {
+      if (prefFlag) {
+        try {
+          Services.prefs.clearUserPref(BIND_PROFILE_PREF);
+        } catch {}
+      }
+      if (hasMarker) {
+        await IOUtils.remove(markerPath, { ignoreAbsent: true }).catch(() => {});
+      }
+    };
+    const profileSvc = Cc["@mozilla.org/toolkit/profile-service;1"]?.getService(
+      Ci.nsIToolkitProfileService
+    );
+    const targetProfile = profileSvc ? findCurrentToolkitProfile(profileSvc, profD) : null;
+    if (!targetProfile) {
+      await cleanup();
+      return false;
+    }
+    let currentDefault = null;
+    try {
+      currentDefault = profileSvc.defaultProfile;
+    } catch {}
+    const alreadyDefault = Boolean(
+      currentDefault &&
+      (currentDefault === targetProfile ||
+        sameDirPath(currentDefault.rootDir?.path, targetProfile.rootDir?.path))
+    );
+    if (!alreadyDefault) {
+      // Launching an updated install with -profile bypasses Gecko's dedicated
+      // profile binding in profiles.ini/installs.ini. Persist the default now
+      // so later launches (including -purgecaches) keep this profile.
+      profileSvc.defaultProfile = targetProfile;
+      if (typeof profileSvc.asyncFlush === "function") {
+        await profileSvc.asyncFlush();
+      } else {
+        profileSvc.flush();
+      }
+    }
+    await cleanup();
+    return !alreadyDefault;
   },
 
   init(win, build) {
@@ -404,6 +503,7 @@ export const CuquiUpdates = {
       });
       preparedUpdate = null;
       Services.prefs.setBoolPref("browser.sessionstore.resume_session_once", true);
+      Services.prefs.setBoolPref(BIND_PROFILE_PREF, true);
       Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit);
       return state;
     } catch (error) {

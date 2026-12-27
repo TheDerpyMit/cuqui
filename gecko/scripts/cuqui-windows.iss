@@ -37,6 +37,9 @@ Source: "{#BrandFolder}\installer-hero.png"; Flags: dontcopy
 Source: "{#BrandFolder}\installer-mark.png"; Flags: dontcopy
 Source: "{#PackageFolder}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[UninstallDelete]
+Type: files; Name: "{app}\browser\.purgecaches"
+
 [Icons]
 Name: "{autoprograms}\Cuqui Browser"; Filename: "{app}\cuqui.exe"
 
@@ -168,6 +171,50 @@ begin
   end;
 end;
 
+function ProfileHasCuquiPrefs(const PrefsPath: String): Boolean;
+var
+  Lines: TArrayOfString;
+  I: Integer;
+begin
+  Result := False;
+  if not FileExists(PrefsPath) then
+    Exit;
+  if not LoadStringsFromFile(PrefsPath, Lines) then
+    Exit;
+  for I := 0 to GetArrayLength(Lines) - 1 do
+  begin
+    if Pos('user_pref("cuqui.', Copy(Lines[I], 1, 32)) > 0 then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+
+procedure WritePurgeCachesMarker;
+var
+  BrowserDir: String;
+begin
+  BrowserDir := AddBackslash(ExpandConstant('{app}')) + 'browser';
+  if DirExists(BrowserDir) then
+    SaveStringToFile(BrowserDir + '\.purgecaches', '', False);
+end;
+
+procedure MarkUpdatedProfileForBinding;
+var
+  ProfileDir: String;
+  Lines: TArrayOfString;
+begin
+  if not IsBrowserUpdate then
+    Exit;
+  ProfileDir := ExpandConstant('{param:CUQUIPROFILE|}');
+  if (ProfileDir = '') or (Pos('"', ProfileDir) > 0) or not DirExists(ProfileDir) then
+    Exit;
+  SetArrayLength(Lines, 1);
+  Lines[0] := RemoveBackslashUnlessRoot(ExpandConstant('{app}'));
+  SaveStringsToUTF8FileWithoutBOM(AddBackslash(ProfileDir) + '.cuqui-bind-install', Lines, False);
+end;
+
 procedure PurgeCuquiStartupCaches;
 var
   AppDir, RoamingRoot, LocalRoot, ProfileDir, CacheDir: String;
@@ -196,6 +243,8 @@ begin
         begin
           if CompatibilityMatchesApp(
                AddBackslash(RoamingRoot) + FindRec.Name + '\compatibility.ini', AppDir) or
+             ProfileHasCuquiPrefs(
+               AddBackslash(RoamingRoot) + FindRec.Name + '\prefs.js') or
              ((ProfileDir <> '') and
               (CompareText(RemoveBackslashUnlessRoot(ProfileDir),
                 AddBackslash(RoamingRoot) + FindRec.Name) = 0)) then
@@ -498,6 +547,8 @@ begin
   begin
     WizardForm.Caption := 'Finishing Cuqui installation';
     WizardForm.StatusLabel.Caption := 'Finalizing installation...';
+    WritePurgeCachesMarker;
+    MarkUpdatedProfileForBinding;
     PurgeCuquiStartupCaches;
   end;
 end;
