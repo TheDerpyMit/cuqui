@@ -226,3 +226,14 @@ test("Unwanted Account and Help menu promos and items are hidden", () => {
   assert.match(chrome, /function hideUnwantedMenuItems\(win\)/);
   assert.match(chrome, /hideUnwantedMenuItems\(win\);/);
 });
+
+test("Window close button sits flush at the screen corner with crisp white hover contrast", () => {
+  const chrome = readFileSync(new URL("../overlay/browser/components/cuqui/CuquiChrome.sys.mjs", import.meta.url), "utf8");
+  const chromeCss = readFileSync(new URL("../overlay/browser/components/cuqui/content/cuqui-chrome.css", import.meta.url), "utf8");
+  assert.match(chromeCss, /#navigator-toolbox\s*\{[^}]*padding-inline:\s*0;/);
+  assert.doesNotMatch(chromeCss, /#navigator-toolbox\s*\{[^}]*padding-inline:\s*4px;/);
+  assert.match(chromeCss, /#navigator-toolbox\[tabs-hidden\]\s*>\s*#nav-bar\s*\{[^}]*margin:\s*0 0 4px 0 !important;/);
+  assert.match(chromeCss, /#navigator-toolbox \.titlebar-button\.titlebar-close:hover\s*\{[^}]*color:\s*#ffffff !important;/);
+  assert.doesNotMatch(chromeCss, /\.titlebar-close\[cuqui-corner\]::after/);
+  assert.match(chrome, /win\.addEventListener\("sizemodechange", update\)/);
+});

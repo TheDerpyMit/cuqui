@@ -224,6 +224,14 @@
   background: transparent !important;
   color: var(--cuqui-ink) !important;
   border-bottom: none !important;
+  padding-inline: 0;
+}
+
+#TabsToolbar-customization-target {
+  padding-inline-start: 4px;
+}
+
+#PersonalToolbar {
   padding-inline: 4px;
 }
 
@@ -244,8 +252,26 @@
   border-radius: 14px !important;
 }
 
-:root:is([data-cuqui-layout="vertical-sidebar"], [data-cuqui-layout="collapsed-sidebar"]):not([inFullscreen], [inDOMFullscreen]) #nav-bar {
-  margin-block-start: 10px !important;
+/* When horizontal tabs are hidden (vertical/collapsed sidebar), #nav-bar hosts
+   the native window controls and must sit flush at the top & screen corner so
+   Fitts's Law hits the close button at (screenWidth - 1, 0) with no dead gap. */
+:root:not([inFullscreen], [inDOMFullscreen]) #navigator-toolbox[tabs-hidden] > #nav-bar {
+  margin: 0 0 4px 0 !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  border-top: none !important;
+  border-inline: none !important;
+}
+
+:root:not([inFullscreen], [inDOMFullscreen]) #navigator-toolbox[tabs-hidden] > #nav-bar > #nav-bar-customization-target {
+  padding-block: 4px;
+  padding-inline-start: 8px;
+}
+
+:root:not([inFullscreen], [inDOMFullscreen]) #navigator-toolbox[tabs-hidden] > #nav-bar > .titlebar-buttonbox-container {
+  align-self: stretch !important;
+  margin: 0 !important;
+  padding: 0 !important;
 }
 
 :root:not([cuqui-native-theme]) #nav-bar {
@@ -324,10 +350,28 @@ sidebar-pins-promo,
   color: var(--cuqui-ink) !important;
 }
 
-#nav-bar toolbarbutton,
-#TabsToolbar toolbarbutton,
+#nav-bar toolbarbutton:not(.titlebar-button),
+#TabsToolbar toolbarbutton:not(.titlebar-button),
 sidebar-main toolbarbutton {
   color: var(--cuqui-ink-secondary);
+}
+
+#navigator-toolbox .titlebar-button {
+  color: var(--cuqui-ink-secondary);
+}
+
+#navigator-toolbox .titlebar-button:hover {
+  color: var(--cuqui-ink);
+}
+
+#navigator-toolbox .titlebar-button.titlebar-close:hover {
+  color: #ffffff !important;
+  background-color: hsl(355, 86%, 49%) !important;
+}
+
+#navigator-toolbox .titlebar-button.titlebar-close:hover:active {
+  color: #ffffff !important;
+  background-color: hsl(355, 82%, 69%) !important;
 }
 }
 
@@ -2099,8 +2143,15 @@ panel-list {
   padding: 1px 6px !important;
   border-radius: 10px !important;
 }
-:root[uidensity="compact"]:is([data-cuqui-layout="vertical-sidebar"], [data-cuqui-layout="collapsed-sidebar"]):not([inFullscreen], [inDOMFullscreen], [customizing]) #nav-bar {
-  margin-block-start: 6px !important;
+:root[uidensity="compact"]:not([inFullscreen], [inDOMFullscreen], [customizing]) #navigator-toolbox[tabs-hidden] > #nav-bar {
+  margin: 0 0 4px 0 !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+
+:root[uidensity="compact"]:not([inFullscreen], [inDOMFullscreen], [customizing]) #navigator-toolbox[tabs-hidden] > #nav-bar > #nav-bar-customization-target {
+  padding-block: 2px;
+  padding-inline-start: 8px;
 }
 
 :root[uidensity="compact"] #nav-bar :is(.cuqui-icon-btn, .cuqui-pill-btn) {
@@ -2119,20 +2170,21 @@ panel-list {
   padding-inline: 5px !important;
 }
 
-/* Keep the glyph in place while filling the outer toolbar inset. */
+/* Fallback if a theme or DPI rounding leaves a residual outer gap next to the
+   close button: extend the real button border-box (and Windows HTCLOSE hit rect
+   + red hover fill) into the corner while keeping the X glyph visually anchored. */
 #navigator-toolbox .titlebar-close[cuqui-corner] {
-  position: relative !important;
-  overflow: visible !important;
+  margin-top: calc(var(--cuqui-edge-y, 0px) * -1) !important;
+  padding-top: calc(8px + var(--cuqui-edge-y, 0px)) !important;
 }
-#navigator-toolbox .titlebar-close[cuqui-corner]::after {
-  content: "";
-  position: absolute;
-  inset: var(--cuqui-edge-y) 0 0;
-  pointer-events: auto;
-  -moz-window-dragging: no-drag;
+#navigator-toolbox .titlebar-close[cuqui-corner="right"] {
+  margin-right: calc(var(--cuqui-edge-x, 0px) * -1) !important;
+  padding-right: calc(18px + var(--cuqui-edge-x, 0px)) !important;
 }
-#navigator-toolbox .titlebar-close[cuqui-corner="right"]::after { right: var(--cuqui-edge-x); }
-#navigator-toolbox .titlebar-close[cuqui-corner="left"]::after { left: var(--cuqui-edge-x); }
+#navigator-toolbox .titlebar-close[cuqui-corner="left"] {
+  margin-left: calc(var(--cuqui-edge-x, 0px) * -1) !important;
+  padding-left: calc(18px + var(--cuqui-edge-x, 0px)) !important;
+}
 
 /* The opt-in page layer sits above the native Liquid Glass desktop backdrop. */
 @media (-moz-platform: windows) and (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
@@ -2246,6 +2298,14 @@ panel-list {
 
     &[uidensity="compact"] #nav-bar {
       border-radius: 12px !important;
+    }
+
+    & #navigator-toolbox[tabs-hidden] > #nav-bar {
+      margin: 0 0 4px 0 !important;
+      padding: 0 !important;
+      border-radius: 0 !important;
+      border-top: 0 !important;
+      border-inline: 0 !important;
     }
 
     & #PersonalToolbar:not([collapsed="true"]) {

@@ -3534,35 +3534,64 @@ async function runSmokeTest(win) {
   }
 }
 
-// Extend only the native close control nearest a screen corner. Never put a
-// close target over a tab, the menu bar, or the opposite side of the window.
+// Extend only the native close control nearest a screen corner if any theme or
+// DPI rounding still leaves a gap. Measure the parent .titlebar-buttonbox so
+// adjusting the close button's margin/padding never triggers a layout loop.
 function trackCloseCorner(win) {
   const doc = win.document;
   const toolbox = doc.getElementById("navigator-toolbox");
   if (!toolbox) return;
   const buttons = toolbox.querySelectorAll(".titlebar-close");
   const update = () => {
+    const disabled = win.fullScreen || doc.documentElement.hasAttribute("cuqui-setup");
     for (const button of buttons) {
+      const box = button.parentElement;
       const rect = button.getBoundingClientRect();
-      const right = win.innerWidth - rect.right;
-      const gap = Math.min(rect.left, right);
-      if (!rect.width || !rect.height || rect.top > 28 || gap > 32 ||
-          win.fullScreen || doc.documentElement.hasAttribute("cuqui-setup")) {
+      const boxRect = box ? box.getBoundingClientRect() : rect;
+      if (disabled || !rect.width || !rect.height || !boxRect.width || !boxRect.height) {
         button.removeAttribute("cuqui-corner");
+        button.style.removeProperty("--cuqui-edge-x");
+        button.style.removeProperty("--cuqui-edge-y");
         continue;
       }
-      button.setAttribute("cuqui-corner", gap === right ? "right" : "left");
-      button.style.setProperty("--cuqui-edge-x", -Math.ceil(Math.max(0, gap)) - 1 + "px");
-      button.style.setProperty("--cuqui-edge-y", -Math.ceil(Math.max(0, rect.top)) - 1 + "px");
+      const rightGap = Math.max(0, Math.ceil(win.innerWidth - boxRect.right));
+      const leftGap = Math.max(0, Math.ceil(boxRect.left));
+      const topGap = Math.max(0, Math.ceil(boxRect.top));
+      const edge = rightGap <= leftGap ? "right" : "left";
+      const xGap = edge === "right" ? rightGap : leftGap;
+      if (topGap > 28 || xGap > 32 || (xGap === 0 && topGap === 0)) {
+        button.removeAttribute("cuqui-corner");
+        button.style.removeProperty("--cuqui-edge-x");
+        button.style.removeProperty("--cuqui-edge-y");
+        continue;
+      }
+      button.setAttribute("cuqui-corner", edge);
+      button.style.setProperty("--cuqui-edge-x", xGap + "px");
+      button.style.setProperty("--cuqui-edge-y", topGap + "px");
     }
   };
   const observer = new win.ResizeObserver(update);
   observer.observe(toolbox);
-  for (const button of buttons) observer.observe(button);
+  for (const button of buttons) {
+    if (button.parentElement) observer.observe(button.parentElement);
+  }
+  const attrObserver = new win.MutationObserver(update);
+  attrObserver.observe(doc.documentElement, {
+    attributes: true,
+    attributeFilter: ["sizemode", "data-cuqui-layout", "uidensity", "cuqui-setup"],
+  });
+  attrObserver.observe(toolbox, {
+    attributes: true,
+    attributeFilter: ["tabs-hidden"],
+  });
   win.addEventListener("resize", update);
+  win.addEventListener("sizemodechange", update);
+  update();
   win.__cuquiClearCorner = () => {
     observer.disconnect();
+    attrObserver.disconnect();
     win.removeEventListener("resize", update);
+    win.removeEventListener("sizemodechange", update);
   };
 }
 
