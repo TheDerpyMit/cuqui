@@ -88,6 +88,11 @@ class InstallerBrandTests(unittest.TestCase):
                 ):
                     build_windows_installer.main()
 
+    def test_inno_setup_sets_publisher_and_clean_display_name(self):
+        iss = (Path(__file__).resolve().parent / "cuqui-windows.iss").read_text(encoding="utf-8")
+        self.assertIn("AppPublisher=TheDerpyMit\n", iss)
+        self.assertIn("UninstallDisplayName=Cuqui Browser\n", iss)
+
 
 if __name__ == "__main__":
     unittest.main()

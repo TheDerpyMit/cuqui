@@ -6,6 +6,8 @@
 AppId={{4EF8C539-35F3-4C53-9FAB-3245F0D9AC34}
 AppName=Cuqui Browser
 AppVersion={#CuquiVersion}
+AppPublisher=TheDerpyMit
+UninstallDisplayName=Cuqui Browser
 DefaultDirName={localappdata}\Programs\Cuqui Browser
 PrivilegesRequired=lowest
 ; Leave SetupMutex unset: multiple welcome wizards may be open together.
