@@ -510,7 +510,11 @@ fn create_backdrop_entry(state: &mut CompositorState, req: &mut CreateRequest) -
     let base_visual = state.compositor.CreateSpriteVisual()?;
     base_visual.SetSize(Vector2 { X: w, Y: h })?;
     base_visual.SetBrush(&base_brush)?;
-    base_visual.SetOpacity(if req.blur_radius > 0.01 { 1.0 } else { 0.0 })?;
+    base_visual.SetOpacity(if req.blur_radius <= 0.01 {
+        0.0
+    } else {
+        (req.blur_radius / 12.0).clamp(0.0, 1.0).powf(0.85)
+    })?;
 
     let children = root.Children()?;
     children.InsertAtTop(&base_visual)?;
@@ -590,7 +594,12 @@ unsafe extern "system" fn controller_wnd_proc(
                         let blur = req.blur_radius.clamp(0.0, 45.0);
                         entry.blur_radius = blur;
                         entry.reactive = req.reactive;
-                        let _ = entry.base_visual.SetOpacity(if blur > 0.01 { 1.0 } else { 0.0 });
+                        let opacity = if blur <= 0.01 {
+                            0.0
+                        } else {
+                            (blur / 12.0).clamp(0.0, 1.0).powf(0.85)
+                        };
+                        let _ = entry.base_visual.SetOpacity(opacity);
                         if let Ok(props) = entry.base_brush.Properties() {
                             let _ = props.InsertScalar(&HSTRING::from("Blur.BlurAmount"), blur);
                         }

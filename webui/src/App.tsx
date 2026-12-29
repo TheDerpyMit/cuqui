@@ -146,9 +146,7 @@ export function App() {
     root.style.setProperty('--pure-tint', geckoState.pureTint);
     root.style.setProperty(
       '--pure-blur',
-      geckoState.pureBlur === 0
-        ? '0px'
-        : Math.round(geckoState.pureBlur * 0.85 + geckoState.pureFrost * 0.12) + 'px',
+      Math.round(geckoState.pureBlur * 0.9) + 'px',
     );
     root.style.setProperty(
       '--pure-surface-alpha',
