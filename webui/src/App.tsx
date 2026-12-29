@@ -144,8 +144,18 @@ export function App() {
     root.toggleAttribute('data-reactive-glass', reactiveActive);
     root.toggleAttribute('data-glass-components', componentsActive);
     root.style.setProperty('--pure-tint', geckoState.pureTint);
-    root.style.setProperty('--pure-blur', Math.round(6 + geckoState.pureBlur * 0.7 + geckoState.pureFrost * 0.14) + 'px');
-    root.style.setProperty('--pure-surface-alpha', (0.09 + geckoState.pureFrost * 0.0038).toFixed(3));
+    root.style.setProperty(
+      '--pure-blur',
+      geckoState.pureBlur === 0
+        ? '0px'
+        : Math.round(geckoState.pureBlur * 0.85 + geckoState.pureFrost * 0.12) + 'px',
+    );
+    root.style.setProperty(
+      '--pure-surface-alpha',
+      geckoState.pureBlur === 0 && geckoState.pureFrost === 0
+        ? '0.02'
+        : (0.04 + geckoState.pureFrost * 0.0042).toFixed(3),
+    );
     const firefoxTheme = geckoState.firefoxTheme;
     const active = Boolean(firefoxTheme?.active || geckoState.customId);
     root.toggleAttribute('data-firefox-theme', active);
