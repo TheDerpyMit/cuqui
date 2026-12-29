@@ -288,8 +288,13 @@ test("Quick Search Liquid Glass supports toggling inverted edge reflections", ()
   const search = readFileSync(new URL("../overlay/browser/components/cuqui/CuquiSearch.sys.mjs", import.meta.url), "utf8");
   const glass = readFileSync(new URL("../overlay/browser/components/cuqui/CuquiSearchGlass.sys.mjs", import.meta.url), "utf8");
   const settings = readFileSync(new URL("../../webui/src/components/QuickSearchSettings.tsx", import.meta.url), "utf8");
+  const chrome = readFileSync(new URL("../overlay/browser/components/cuqui/CuquiChrome.sys.mjs", import.meta.url), "utf8");
+  const chromeCss = readFileSync(new URL("../overlay/browser/components/cuqui/content/cuqui-chrome.css", import.meta.url), "utf8");
   assert.match(search, /glassInvertedReflections/);
   assert.match(glass, /uniform float uInvertReflect/);
   assert.match(glass, /config\.glassInvertedReflections === false \? 0\.0 : 1\.0/);
   assert.match(settings, /Inverted edge reflections/);
+  assert.match(glass, /Math\.max\(0,\s*\(config\.glassBlur \?\? 55\) \/ 55\)/);
+  assert.match(chrome, /--cuqui-pure-blur/);
+  assert.match(chromeCss, /blur\(var\(--cuqui-pure-blur,/);
 });

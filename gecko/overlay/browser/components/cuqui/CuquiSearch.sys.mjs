@@ -903,7 +903,7 @@ function createSearch(win, openSettings) {
     dialog.dataset.position = currentConfig.position;
     dialog.dataset.density = currentConfig.density;
     dialog.style.setProperty("--qs-backdrop-dim", `${currentConfig.backdropDim}%`);
-    dialog.style.setProperty("--qs-blur-px", `${Math.round(8 + currentConfig.glassBlur * 0.34)}px`);
+    dialog.style.setProperty("--qs-blur-px", `${Math.round(currentConfig.glassBlur * 0.42)}px`);
 
     chipsBar.hidden = !currentConfig.showFilterChips;
     footerHints.hidden = !currentConfig.showFooterHints;

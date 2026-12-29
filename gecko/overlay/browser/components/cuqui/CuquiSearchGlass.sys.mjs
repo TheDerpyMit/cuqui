@@ -317,7 +317,8 @@ vec4 shadePanel(vec2 p) {
       if (pcov > 0.0) {
         float pdepth = max(-pd, 0.0);
         float pshift = -9.5 * uRefract * uInvertReflect * ppp * bevel(pdepth / max(9.0 * ppp, 1.0));
-        vec3 pc = sample_bg(p + pn * pshift, max(blur * 0.55, 1.2 * ppp));
+        float pblur = uBlurScale > 0.001 ? max(blur * 0.55, 1.2 * ppp) : 0.0;
+        vec3 pc = sample_bg(p + pn * pshift, pblur);
         float plum = luma(pc);
         pc = clamp(vec3(tone(plum, mix(0.80, 0.16, uDark), mix(1.0, 0.62, uDark), mix(0.24, 0.88, uDark)))
              + (pc - vec3(plum)) * 1.25, 0.0, 1.0);
@@ -699,7 +700,7 @@ export function createSearchGlass(win, canvas, panelEl, getActiveRow) {
 
     const matMode = config.glassMaterial === "clear" ? 0 : config.glassMaterial === "frosted" ? 2 : 1;
     const tintMix = matMode === 0 ? 0.08 : matMode === 2 ? 0.34 : 0.18;
-    const blurScale = Math.max(0.05, (config.glassBlur ?? 55) / 55);
+    const blurScale = Math.max(0, (config.glassBlur ?? 55) / 55);
     const refractScale = Math.max(0, (config.glassRefraction ?? 68) / 68);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);

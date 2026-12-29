@@ -1074,6 +1074,11 @@ function applyWindowBackdrop(win, { liveGlass, glassFollowTheme, frostColor, fro
   const root = win.document.documentElement;
   root.style.setProperty("--cuqui-window-tint", frostTint + "%");
   root.style.setProperty("--cuqui-window-color", glassFollowTheme ? "var(--cuqui-canvas)" : frostColor);
+  if (pureGlass) {
+    root.style.setProperty("--cuqui-pure-blur", `${Math.max(0, Math.round(pureBlur))}px`);
+  } else {
+    root.style.removeProperty?.("--cuqui-pure-blur");
+  }
   const mode = liveGlass ? "frost" : "solid";
   const reactive = Boolean(pureGlass && reactiveGlass && !lightweight);
   const key = `${mode}:${pureGlass ? 1 : 0}:${pureBlur}:${reactive ? 1 : 0}`;
